@@ -1,0 +1,67 @@
+"""What the narrower returns."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from plainwright.resolve.match.text import Tier
+from plainwright.resolve.snapshot import Node
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A node that could be what the target term means."""
+
+    # The matching node.
+    node: Node
+    # How tightly its label matched the target.
+    tier: Tier
+
+
+@dataclass(frozen=True)
+class ScopeEntry:
+    """One author scope, resolved to a region of the page."""
+
+    # 1 is the innermost scope, as written first in the instruction.
+    position: int
+    # The words the author wrote for this scope.
+    wording: str
+    # The node carrying those words (a heading, a named element, a legend or a caption).
+    label_node: Node
+    # The node whose subtree the scope covers.
+    region_node: Node
+    # How the label node labels the region: "self", "heading", "legend" or "caption".
+    label_kind: str
+
+
+@dataclass(frozen=True)
+class CandidateGroup:
+    """Candidates that share the same chain of scope regions."""
+
+    # The resolved scopes, inner first. Empty when the instruction had no scope.
+    scopes: tuple[ScopeEntry, ...]
+    # The candidates in this group, best first.
+    candidates: tuple[Candidate, ...]
+
+
+@dataclass
+class NarrowResult:
+    """The outcome of narrowing one instruction."""
+
+    # Candidates grouped by the scope regions they sit in, in page order.
+    groups: list[CandidateGroup] = field(default_factory=list)
+    # One line per decision, such as "[dropped] <button 'Save'> is not inside every scope".
+    # It explains an empty or surprising result.
+    trace: list[str] = field(default_factory=list)
+
+    @property
+    def candidates(self) -> list[Candidate]:
+        """Every candidate from every group."""
+        found: list[Candidate] = []
+        for group in self.groups:
+            found.extend(group.candidates)
+        return found
+
+    def trace_text(self) -> str:
+        """The trace as plain text, one line per decision."""
+        return "\n".join(self.trace)

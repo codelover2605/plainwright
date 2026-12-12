@@ -1,0 +1,229 @@
+from plainwright.instruction import Instruction, Term
+from plainwright.resolve.match import Narrower, NarrowResult
+from snapshot_helpers import load_tree
+
+
+def narrow(page: str, target: str, *scopes: str, action: str = "click", **term_kwargs) -> NarrowResult:
+    """Narrow a fixture page for a target and optional scopes (inner scope first)."""
+    instruction = Instruction(
+        action=action,
+        target=Term(target, **term_kwargs),
+        scopes=tuple(Term(s) for s in scopes),
+    )
+    return Narrower(load_tree(page)).find_candidates(instruction)
+
+
+def roles(result: NarrowResult) -> list[str]:
+    """The role of each candidate, in result order."""
+    return [c.node.role for c in result.candidates]
+
+
+# --- no scope -------------------------------------------------------------------------------
+
+
+def test_without_scope_every_match_is_kept_in_one_group() -> None:
+    """With no scope, all matches share one unscoped group."""
+    result = narrow("login_register", "Save")
+    assert len(result.candidates) == 3
+    assert len(result.groups) == 1
+    assert result.groups[0].scopes == ()
+
+
+def test_clickable_generic_is_a_candidate_through_cursor_pointer() -> None:
+    """A role-less element is a target when it shows a pointer cursor."""
+    result = narrow("kitchen_sink", "Legacy Save")
+    (candidate,) = result.candidates
+    assert candidate.node.role == "generic"
+    assert candidate.node.is_clickable
+
+
+def test_labels_that_are_not_operable_are_not_candidates() -> None:
+    # "First Name" is both a textbox name and a text label; only the textbox can be targeted.
+    """Plain label text next to a field is not a target; the field is."""
+    result = narrow("kitchen_sink", "First Name")
+    assert roles(result) == ["textbox"]
+
+
+def test_no_match_reports_a_miss() -> None:
+    """A term found nowhere gives no candidates and a miss in the trace."""
+    result = narrow("kitchen_sink", "Does not exist")
+    assert result.candidates == []
+    assert "miss" in result.trace_text()
+
+
+def test_iframe_content_is_reachable() -> None:
+    """Elements inside an iframe are found, with their frame ref."""
+    (candidate,) = narrow("kitchen_sink", "Inside frame").candidates
+    assert candidate.node.ref == "f1e2"
+
+
+# --- scopes ---------------------------------------------------------------------------------
+
+
+def test_heading_scope_picks_the_right_section() -> None:
+    """A heading scope keeps only the matches inside that section."""
+    login = narrow("login_register", "Save", "Login")
+    assert len(login.groups) == 1
+    assert len(login.candidates) == 2  # the button and the clickable div, both in Login
+    register = narrow("login_register", "Save", "Register")
+    assert roles(register) == ["button"]
+
+
+def test_login_text_and_level_one_heading_are_not_scope_markers() -> None:
+    """Prose, links and the level-1 heading do not count as the Login scope.
+
+    The page has an h1 "Login", prose mentioning Login and a "Login help" link.
+    """
+    result = narrow("login_register", "Username", "Login")
+    (entry,) = result.groups[0].scopes
+    assert entry.label_kind == "heading"
+    assert entry.label_node.level == 2
+    assert "scope-skip" in result.trace_text()
+
+
+def test_scope_that_matches_nothing_yields_no_candidates() -> None:
+    """An unknown scope drops every candidate instead of being skipped."""
+    result = narrow("login_register", "Save", "Billing")
+    assert result.candidates == []
+    assert "0 region marker" in result.trace_text()
+
+
+def test_any_named_aria_role_can_scope_its_contents() -> None:
+    """No container list: a group, a list or any other named role scopes its own subtree."""
+    from plainwright.resolve.snapshot import SnapshotParser
+
+    tree = SnapshotParser().parse(
+        '- group "Billing" [ref=e1]:\n  - button "Save" [ref=e2]\n'
+        '- list "Actions" [ref=e3]:\n  - button "Save" [ref=e4]'
+    )
+    for scope, expected_ref in (("Billing", "e2"), ("Actions", "e4")):
+        result = Narrower(tree).find_candidates(
+            Instruction(action="click", target=Term("Save"), scopes=(Term(scope),))
+        )
+        assert [c.node.ref for c in result.candidates] == [expected_ref]
+        assert result.groups[0].scopes[0].label_kind == "self"
+
+
+def test_text_without_an_accessible_name_is_not_a_scope() -> None:
+    """A node with no accessible name labels no region, even if its text matches."""
+    from plainwright.resolve.snapshot import SnapshotParser
+
+    tree = SnapshotParser().parse(
+        '- paragraph [ref=e1]: Billing\n- button "Save" [ref=e2]'
+    )
+    result = Narrower(tree).find_candidates(
+        Instruction(action="click", target=Term("Save"), scopes=(Term("Billing"),))
+    )
+    assert result.candidates == []
+    assert "scope-skip" in result.trace_text()
+
+
+def test_named_container_is_a_scope() -> None:
+    """A named dialog scopes its contents."""
+    result = narrow("kitchen_sink", "Save", "Edit applicant")
+    (candidate,) = result.candidates
+    assert candidate.node.name == "Save"
+    assert result.groups[0].scopes[0].label_kind == "self"
+    assert result.groups[0].scopes[0].region_node.role == "dialog"
+
+
+def test_nested_scopes_resolve_inner_to_outer() -> None:
+    """Each scope's region must enclose the previous one."""
+    result = narrow("applicants", "First Name", "Individual 1", "Applicant Details")
+    (region,) = result.groups
+    assert [e.wording for e in region.scopes] == ["Individual 1", "Applicant Details"]
+    assert region.scopes[0].region_node.is_ancestor_of(region.candidates[0].node)
+    assert region.scopes[1].region_node.is_ancestor_of(region.scopes[0].region_node)
+    assert len(result.candidates) == 1
+
+
+def test_same_heading_text_in_two_sections_needs_the_outer_scope() -> None:
+    """A repeated inner heading is told apart by the outer scope."""
+    assert len(narrow("applicants", "First Name", "Individual 1").groups) == 2
+    both = narrow("applicants", "First Name", "Individual 1", "Guarantor Details")
+    assert len(both.candidates) == 1
+
+
+def test_scopes_that_do_not_nest_drop_the_candidate() -> None:
+    # Individual 2 exists only under Applicant Details.
+    """Scopes that do not enclose each other drop the candidate."""
+    result = narrow("applicants", "First Name", "Individual 2", "Guarantor Details")
+    assert result.candidates == []
+    assert "dropped" in result.trace_text()
+
+
+def test_scopes_in_the_wrong_order_do_not_match() -> None:
+    """Writing the scopes outer-first finds nothing."""
+    result = narrow("applicants", "First Name", "Applicant Details", "Individual 1")
+    assert result.candidates == []
+
+
+def test_scope_digits_are_never_fuzzy() -> None:
+    """A scope with a different number matches nothing."""
+    assert narrow("applicants", "First Name", "Individual 3").candidates == []
+
+
+def test_partial_scope_matches_a_changing_heading() -> None:
+    """A partial scope matches a heading by a stable fragment."""
+    tree_result = Narrower(load_tree("applicants")).find_candidates(
+        Instruction(
+            action="type",
+            target=Term("First Name"),
+            scopes=(Term("Individual 2"), Term("Applicant", partial=True)),
+        )
+    )
+    assert len(tree_result.candidates) == 1
+
+
+# --- control words and ordering -------------------------------------------------------------
+
+
+def test_control_word_does_not_affect_narrowing() -> None:
+    """Authors and pages use different words, so the narrower ignores the control word.
+
+    A link, a button and a div are all named 'Go'. Whatever the author calls the control
+    ("button", "dropdown" or nothing), all three stay candidates, in page order.
+    """
+    from plainwright.resolve.snapshot import SnapshotParser
+
+    tree = SnapshotParser().parse(
+        '- link "Go" [ref=e1] [cursor=pointer]\n- button "Go" [ref=e2]\n'
+        "- generic [ref=e3] [cursor=pointer]: Go"
+    )
+    for control in (None, "button", "dropdown"):
+        result = Narrower(tree).find_candidates(
+            Instruction(action="click", target=Term("Go", control=control))
+        )
+        assert [c.node.ref for c in result.candidates] == ["e1", "e2", "e3"]
+
+
+def test_aria_roles_come_from_playwright() -> None:
+    """The role list is read from Playwright, not hand-written."""
+    from plainwright.resolve.match.narrower import ARIA_ROLES
+
+    assert {"button", "link", "combobox", "menuitem"} <= ARIA_ROLES
+    assert "dropdown" not in ARIA_ROLES  # not an ARIA role, so it can only ever be ignored
+
+
+def test_any_named_role_can_be_a_target() -> None:
+    # No role list: a heading or a cell is targetable like a button when the author names it.
+    """Headings and cells are targets like buttons when the author names them."""
+    assert roles(narrow("kitchen_sink", "Notes")) == ["heading"]
+    assert roles(narrow("kitchen_sink", "Live")) == ["cell"]
+
+
+def test_options_without_a_ref_are_not_targets() -> None:
+    # Playwright gives <option> no ref, so a radio "Mr" is the only addressable "Mr".
+    """Options have no ref in the snapshot, so they cannot be targets."""
+    assert roles(narrow("kitchen_sink", "Mr")) == ["radio"]
+
+
+def test_a_wrapper_around_a_matching_node_is_not_a_second_candidate() -> None:
+    """An outer node that only wraps a match is dropped for the inner one."""
+    from plainwright.resolve.snapshot import SnapshotParser
+
+    tree = SnapshotParser().parse(
+        '- generic [ref=e1] [cursor=pointer]:\n  - link "Go" [ref=e2] [cursor=pointer]'
+    )
+    result = Narrower(tree).find_candidates(Instruction(action="click", target=Term("Go")))
+    assert [c.node.ref for c in result.candidates] == ["e2"]
