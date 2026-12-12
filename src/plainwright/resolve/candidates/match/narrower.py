@@ -17,13 +17,13 @@ from typing import get_args, get_type_hints
 from playwright.async_api import Page
 
 from plainwright.instruction import Instruction, Term
-from plainwright.resolve.match.models import (
+from plainwright.resolve.candidates.match.models import (
     Candidate,
     CandidateGroup,
     NarrowResult,
     ScopeEntry,
 )
-from plainwright.resolve.match.text import TextMatcher
+from plainwright.resolve.candidates.match.text import TextMatcher
 from plainwright.resolve.snapshot import Node, SnapshotTree
 
 # Every ARIA role Playwright accepts, read from the type of get_by_role's ``role`` argument
@@ -118,6 +118,8 @@ class Narrower:
             f"[target] {term.text!r}: {len(innermost)} node(s) match ({len(matches)} before dedupe)"
         )
         if not innermost:
+            labels = [node.label for node in self._tree.nodes if node.can_be_target and node.label]
+            result.suggestions = matcher.suggest_similar(labels)
             result.trace.append(f"[miss] nothing on the page matches {term.text!r}")
         return innermost
 

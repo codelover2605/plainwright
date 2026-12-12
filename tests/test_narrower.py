@@ -1,5 +1,5 @@
 from plainwright.instruction import Instruction, Term
-from plainwright.resolve.match import Narrower, NarrowResult
+from plainwright.resolve.candidates.match import Narrower, NarrowResult
 from snapshot_helpers import load_tree
 
 
@@ -199,7 +199,7 @@ def test_control_word_does_not_affect_narrowing() -> None:
 
 def test_aria_roles_come_from_playwright() -> None:
     """The role list is read from Playwright, not hand-written."""
-    from plainwright.resolve.match.narrower import ARIA_ROLES
+    from plainwright.resolve.candidates.match.narrower import ARIA_ROLES
 
     assert {"button", "link", "combobox", "menuitem"} <= ARIA_ROLES
     assert "dropdown" not in ARIA_ROLES  # not an ARIA role, so it can only ever be ignored

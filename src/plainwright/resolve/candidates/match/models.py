@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from plainwright.resolve.match.text import Tier
+from plainwright.resolve.candidates.match.text import Tier
 from plainwright.resolve.snapshot import Node
 
 
@@ -53,6 +53,8 @@ class NarrowResult:
     # One line per decision, such as "[dropped] <button 'Save'> is not inside every scope".
     # It explains an empty or surprising result.
     trace: list[str] = field(default_factory=list)
+    # When the target matched nothing: the nearest labels on the page, for the error message.
+    suggestions: list[str] = field(default_factory=list)
 
     @property
     def candidates(self) -> list[Candidate]:
