@@ -1,0 +1,19 @@
+- generic [active] [ref=e1]:
+  - heading "Login" [level=1] [ref=e2]
+  - main [ref=e3]:
+    - paragraph [ref=e4]:
+      - text: Please Login to continue.
+      - link "Login help" [ref=e5] [cursor=pointer]:
+        - /url: "#"
+    - generic [ref=e6]:
+      - heading "Login" [level=2] [ref=e7]
+      - generic [ref=e8]:
+        - generic [ref=e10]:
+          - text: Username
+          - textbox "Username" [ref=e11]
+        - generic [ref=e12]:
+          - button "Save" [ref=e13]
+          - generic [ref=e14] [cursor=pointer]: Save
+    - generic [ref=e15]:
+      - heading "Register" [level=2] [ref=e16]
+      - button "Save" [ref=e18]

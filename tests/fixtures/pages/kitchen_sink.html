@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<body>
+<h1>Account</h1>
+<nav aria-label="Main"><ul><li><a href="/home">Home</a></li><li><a href="/help">Help</a></li></ul></nav>
+<main>
+  <section>
+    <h2>Applicant Details</h2>
+    <div>
+      <h3>Individual 1</h3>
+      <div><label>First Name <input value="Ann" placeholder="e.g. Ann"></label></div>
+      <div><label><input type="checkbox" checked> Subscribed</label></div>
+      <div>
+        <label><input type="radio" name="t" checked> Mr</label>
+        <label><input type="radio" name="t"> Mrs</label>
+      </div>
+      <div><label>Title <select><option>Mr</option><option selected>Mrs</option></select></label></div>
+      <button disabled>Save draft</button>
+      <button aria-expanded="false">More</button>
+      <button data-testid="close-icon"><svg width="8" height="8" aria-hidden="true"></svg></button>
+      <div onclick="x()" style="cursor:pointer">Legacy Save</div>
+    </div>
+  </section>
+  <section>
+    <h2>Notes</h2>
+    <p>Total: 5 items. Say "hi" to the team.</p>
+    <img alt="Company logo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+    <table>
+      <caption>Recent</caption>
+      <tr><th>Name</th><th>Status</th></tr>
+      <tr><td>Ann</td><td>Live</td></tr>
+    </table>
+    <textarea aria-label="Comment">hello
+world</textarea>
+  </section>
+  <dialog open aria-label="Edit applicant"><button>Save</button></dialog>
+  <iframe srcdoc="<button>Inside frame</button>"></iframe>
+</main>
+</body>
+</html>

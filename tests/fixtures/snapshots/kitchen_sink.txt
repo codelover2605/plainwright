@@ -1,0 +1,57 @@
+- generic [active] [ref=e1]:
+  - heading "Account" [level=1] [ref=e2]
+  - navigation "Main" [ref=e3]:
+    - list [ref=e4]:
+      - listitem [ref=e5]:
+        - link "Home" [ref=e6] [cursor=pointer]:
+          - /url: /home
+      - listitem [ref=e7]:
+        - link "Help" [ref=e8] [cursor=pointer]:
+          - /url: /help
+  - main [ref=e9]:
+    - generic [ref=e10]:
+      - heading "Applicant Details" [level=2] [ref=e11]
+      - generic [ref=e12]:
+        - heading "Individual 1" [level=3] [ref=e13]
+        - generic [ref=e15]:
+          - text: First Name
+          - textbox "First Name" [ref=e16]:
+            - /placeholder: e.g. Ann
+            - text: Ann
+        - generic [ref=e18]:
+          - checkbox "Subscribed" [checked] [ref=e19]
+          - text: Subscribed
+        - generic [ref=e20]:
+          - generic [ref=e21]:
+            - radio "Mr" [checked] [ref=e22]
+            - text: Mr
+          - generic [ref=e23]:
+            - radio "Mrs" [ref=e24]
+            - text: Mrs
+        - generic [ref=e26]:
+          - text: Title
+          - combobox "Title" [ref=e27]:
+            - option "Mr"
+            - option "Mrs" [selected]
+        - button "Save draft" [disabled] [ref=e28]
+        - button "More" [ref=e29]
+        - button [ref=e30]
+        - generic [ref=e32] [cursor=pointer]: Legacy Save
+    - generic [ref=e33]:
+      - heading "Notes" [level=2] [ref=e34]
+      - paragraph [ref=e35]: "Total: 5 items. Say \"hi\" to the team."
+      - img "Company logo" [ref=e36]
+      - table "Recent" [ref=e37]:
+        - caption [ref=e38]: Recent
+        - rowgroup [ref=e39]:
+          - row [ref=e40]:
+            - columnheader "Name" [ref=e41]
+            - columnheader "Status" [ref=e42]
+          - row [ref=e43]:
+            - cell "Ann" [ref=e44]
+            - cell "Live" [ref=e45]
+      - textbox "Comment" [ref=e46]: hello world
+    - dialog "Edit applicant" [ref=e47]:
+      - button "Save" [ref=e48]
+    - iframe [ref=e49]:
+      - button "Inside frame" [ref=f1e2]
