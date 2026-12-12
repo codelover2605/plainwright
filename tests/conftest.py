@@ -9,9 +9,25 @@ import pytest
 def project_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Run each test in an empty directory with none of the config env vars set."""
     monkeypatch.chdir(tmp_path)
-    for var in ("BROWSER", "HEADLESS", "VIEWPORT"):
+    for var in ("BROWSER", "HEADLESS", "VIEWPORT", "LLM_MODEL", "LLM_MAX_CANDIDATES"):
         monkeypatch.delenv(var, raising=False)
+    # Pydantic AI prints a banner and checks for updates online unless told not to.
+    monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
+    monkeypatch.setenv("PYDANTIC_AI_NO_VERSION_CHECK", "1")
     return tmp_path
+
+
+@pytest.fixture
+def write_llm_config(project_root: Path) -> Callable[[dict], None]:
+    """Write config/llm.json in the test's project root."""
+
+    def write(settings: dict) -> None:
+        """Write config/llm.json under the test's project root."""
+        folder = project_root / "config"
+        folder.mkdir(exist_ok=True)
+        (folder / "llm.json").write_text(json.dumps(settings))
+
+    return write
 
 
 @pytest.fixture

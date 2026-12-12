@@ -23,3 +23,51 @@ class SnapshotParseError(PlainwrightError):
         self.line_no = line_no
         self.line = line
         self.reason = reason
+
+
+class NotFoundError(PlainwrightError):
+    """Nothing on the page matches the instruction."""
+
+    # The words the author wrote for the target.
+    wanted: str
+    # The nearest labels on the page, to help fix a typo. May be empty.
+    suggestions: list[str]
+    # The narrower's trace, which says where the search came up empty.
+    trace: str
+
+    def __init__(self, wanted: str, suggestions: list[str], trace: str) -> None:
+        """Build a message with the nearest labels and the trace."""
+        lines = [f"Nothing on the page matches {wanted!r}."]
+        if suggestions:
+            lines.append("Nearest labels on the page: " + ", ".join(repr(s) for s in suggestions))
+        lines.append("What was checked:")
+        lines.append(trace)
+        super().__init__("\n".join(lines))
+        self.wanted = wanted
+        self.suggestions = suggestions
+        self.trace = trace
+
+
+class AmbiguousError(PlainwrightError):
+    """More than one element could be meant and none was chosen.
+
+    plainwright never picks by position, so the author must make the instruction sharper:
+    add a scope, change the wording, or give a ``selector``.
+    """
+
+    # Why no single element was chosen.
+    reason: str
+    # One line per candidate, so the author can see what matched.
+    options: list[str]
+
+    def __init__(self, reason: str, options: list[str]) -> None:
+        """Build a message that lists every candidate."""
+        lines = [reason, "Candidates:"]
+        lines.extend(f"  - {option}" for option in options)
+        super().__init__("\n".join(lines))
+        self.reason = reason
+        self.options = options
+
+
+class ChoiceError(PlainwrightError):
+    """The model's answer could not be used, for example an id that was never offered."""
