@@ -24,15 +24,22 @@ _CONFIG_DIR = "config"  # <consumer root>/config/<browser>.json
 
 
 class _Viewport(BaseModel):
+    """A fixed browser viewport size."""
+
     model_config = ConfigDict(extra="forbid")
 
+    # Width in pixels.
     width: int
+    # Height in pixels.
     height: int
 
 
 class _Settings(BaseModel):
+    """The validated browser settings."""
+
     model_config = ConfigDict(extra="forbid")
 
+    # Run without a visible window.
     headless: bool = False
     # None = no fixed viewport: the page fills the browser window (maximised when headed).
     viewport: _Viewport | None = None
@@ -63,17 +70,25 @@ class PlaywrightManager:
     """
 
     def __init__(self) -> None:
+        """Read the browser name and settings. Nothing is launched until start()."""
+        # chromium, firefox or webkit, from the BROWSER env var.
         self._browser_name = self._resolve_browser_name()
+        # Headless and viewport after layering defaults, the config file and env vars.
         self._settings = self._load_settings(self._browser_name)
+        # The Playwright driver process. Set by start(), cleared by stop().
         self._playwright: Playwright | None = None
+        # The launched browser.
         self._browser: Browser | None = None
+        # The browser context the page lives in.
         self._context: BrowserContext | None = None
+        # The page tests drive.
         self._page: Page | None = None
 
     # --- configuration -------------------------------------------------------------------
 
     @staticmethod
     def _resolve_browser_name() -> str:
+        """Pick the browser from BROWSER (default chromium) and reject unknown names."""
         name = (os.environ.get("BROWSER") or _DEFAULT_BROWSER).strip().lower()
         if name not in _SUPPORTED_BROWSERS:
             supported = ", ".join(_SUPPORTED_BROWSERS)
@@ -82,6 +97,7 @@ class PlaywrightManager:
 
     @staticmethod
     def _load_settings(browser_name: str) -> _Settings:
+        """Layer packaged defaults, config/<browser>.json and env vars, then validate."""
         merged: dict[str, Any] = json.loads(
             resources.files("plainwright")
             .joinpath("assets", "browser_config.json")
@@ -106,12 +122,14 @@ class PlaywrightManager:
 
     @property
     def context(self) -> BrowserContext:
+        """The browser context. Raises if start() has not run."""
         if self._context is None:
             raise RuntimeError("PlaywrightManager not started; call start() first.")
         return self._context
 
     @property
     def page(self) -> Page:
+        """The page. Raises if start() has not run."""
         if self._page is None:
             raise RuntimeError("PlaywrightManager not started; call start() first.")
         return self._page
@@ -152,8 +170,10 @@ class PlaywrightManager:
         self._context = self._browser = self._page = self._playwright = None
 
     async def __aenter__(self) -> Self:
+        """Start the browser when entering ``async with``."""
         await self.start()
         return self
 
     async def __aexit__(self, *_: object) -> None:
+        """Stop the browser when leaving ``async with``, even after an error."""
         await self.stop()

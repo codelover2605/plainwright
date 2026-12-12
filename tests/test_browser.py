@@ -12,6 +12,7 @@ WriteConfig = Callable[[str, dict], None]
 
 
 def test_packaged_defaults() -> None:
+    """With no config or env vars, the browser is chromium and headed."""
     manager = PlaywrightManager()
     assert manager._browser_name == "chromium"
     assert manager._settings.headless is False
@@ -19,17 +20,20 @@ def test_packaged_defaults() -> None:
 
 
 def test_browser_env_var_is_used_case_insensitively(monkeypatch: pytest.MonkeyPatch) -> None:
+    """BROWSER=Firefox selects firefox."""
     monkeypatch.setenv("BROWSER", "Firefox")
     assert PlaywrightManager()._browser_name == "firefox"
 
 
 def test_unknown_browser_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unsupported BROWSER value is rejected with a clear error."""
     monkeypatch.setenv("BROWSER", "netscape")
     with pytest.raises(ValueError, match="Unsupported browser"):
         PlaywrightManager()
 
 
 def test_user_file_overrides_defaults(write_browser_config: WriteConfig) -> None:
+    """config/<browser>.json replaces the packaged defaults."""
     write_browser_config("chromium", {"headless": True})
     assert PlaywrightManager()._settings.headless is True
 
@@ -37,6 +41,7 @@ def test_user_file_overrides_defaults(write_browser_config: WriteConfig) -> None
 def test_only_the_selected_browsers_file_is_read(
     write_browser_config: WriteConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A webkit config file is ignored when chromium is selected."""
     write_browser_config("chromium", {"headless": True})
     write_browser_config("firefox", {"viewport": {"width": 1000, "height": 700}})
     monkeypatch.setenv("BROWSER", "firefox")
@@ -49,6 +54,7 @@ def test_only_the_selected_browsers_file_is_read(
 def test_env_vars_beat_user_file(
     write_browser_config: WriteConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """HEADLESS and VIEWPORT override the config file."""
     write_browser_config("chromium", {"headless": False, "viewport": {"width": 1, "height": 1}})
     monkeypatch.setenv("HEADLESS", "TRUE")
     monkeypatch.setenv("VIEWPORT", "1280x720")
@@ -60,24 +66,28 @@ def test_env_vars_beat_user_file(
 
 @pytest.mark.parametrize("value", ["1280", "wide", "1280x", "x720"])
 def test_bad_viewport_env_var_raises(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A VIEWPORT that is not WIDTHxHEIGHT is rejected."""
     monkeypatch.setenv("VIEWPORT", value)
     with pytest.raises(ValueError, match="VIEWPORT"):
         PlaywrightManager()
 
 
 def test_bad_headless_env_var_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A HEADLESS value that is not a boolean is rejected."""
     monkeypatch.setenv("HEADLESS", "maybe")
     with pytest.raises(ValueError):
         PlaywrightManager()
 
 
 def test_unknown_key_in_user_file_raises(write_browser_config: WriteConfig) -> None:
+    """A misspelt key in the config file is an error, not ignored."""
     write_browser_config("chromium", {"headles": True})
     with pytest.raises(ValueError):
         PlaywrightManager()
 
 
 def test_page_before_start_raises() -> None:
+    """Reading page or context before start() raises."""
     with pytest.raises(RuntimeError):
         _ = PlaywrightManager().page
 
@@ -86,6 +96,7 @@ def test_page_before_start_raises() -> None:
 
 
 async def _start(manager: PlaywrightManager) -> PlaywrightManager:
+    """Start a manager, or skip the test when the browser is not installed."""
     try:
         await manager.start()
     except Error as exc:
@@ -94,6 +105,7 @@ async def _start(manager: PlaywrightManager) -> PlaywrightManager:
 
 
 async def test_launches_without_viewport(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no viewport the page launches and can render content."""
     monkeypatch.setenv("HEADLESS", "true")
     async with await _start(PlaywrightManager()) as pw:
         await pw.page.set_content("<h1>hi</h1>")
@@ -101,6 +113,7 @@ async def test_launches_without_viewport(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 async def test_launches_with_viewport(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A configured viewport is applied to the page."""
     monkeypatch.setenv("HEADLESS", "true")
     monkeypatch.setenv("VIEWPORT", "800x600")
     async with await _start(PlaywrightManager()) as pw:

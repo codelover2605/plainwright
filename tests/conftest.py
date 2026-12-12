@@ -19,6 +19,7 @@ def write_browser_config(project_root: Path) -> Callable[[str, dict], None]:
     """Write config/<browser>.json in the test's project root."""
 
     def write(browser: str, settings: dict) -> None:
+        """Write config/<browser>.json under the test's project root."""
         folder = project_root / "config"
         folder.mkdir(exist_ok=True)
         (folder / f"{browser}.json").write_text(json.dumps(settings))
