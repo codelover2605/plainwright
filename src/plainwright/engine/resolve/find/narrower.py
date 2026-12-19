@@ -16,15 +16,15 @@ from typing import get_args, get_type_hints
 
 from playwright.async_api import Page
 
-from plainwright.instruction import Instruction, Term
-from plainwright.resolve.candidates.match.models import (
+from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.resolve.find.models import (
     Candidate,
     CandidateGroup,
     NarrowResult,
     ScopeEntry,
 )
-from plainwright.resolve.candidates.match.text import TextMatcher
-from plainwright.resolve.snapshot import Node, SnapshotTree
+from plainwright.engine.resolve.find.text import TextMatcher
+from plainwright.engine.resolve.snapshot import Node, SnapshotTree
 
 # Every ARIA role Playwright accepts, read from the type of get_by_role's ``role`` argument
 # so the list always matches the installed Playwright and is never maintained by hand.

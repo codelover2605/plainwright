@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from plainwright.engine.parser import Instruction
+from plainwright.engine.resolve.choose.candidate_view import CandidateView
+from plainwright.engine.resolve.choose.picker import CandidatePicker
+from plainwright.engine.resolve.choose.renderer import JsonViewRenderer, ViewRenderer
+from plainwright.engine.resolve.choose.selection import Selection
+from plainwright.engine.resolve.find import NarrowResult
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
-from plainwright.instruction import Instruction
-from plainwright.resolve.candidates.choose.picker import CandidatePicker
-from plainwright.resolve.candidates.choose.selection import Selection
-from plainwright.resolve.candidates.match import NarrowResult
-from plainwright.resolve.candidates.view import CandidateView, JsonViewRenderer, ViewRenderer
 
 
 class CandidateChooser:

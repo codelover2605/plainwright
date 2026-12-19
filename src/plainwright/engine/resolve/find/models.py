@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from plainwright.resolve.candidates.match.text import Tier
-from plainwright.resolve.snapshot import Node
+from plainwright.engine.resolve.find.text import Tier
+from plainwright.engine.resolve.snapshot import Node
 
 
 @dataclass(frozen=True)

@@ -1,11 +1,11 @@
-from plainwright.resolve.candidates.match.models import (
+from plainwright.engine.resolve.find.models import (
     Candidate,
     CandidateGroup,
     NarrowResult,
     ScopeEntry,
 )
-from plainwright.resolve.candidates.match.narrower import ARIA_ROLES, Narrower
-from plainwright.resolve.candidates.match.text import TextMatcher, Tier
+from plainwright.engine.resolve.find.narrower import ARIA_ROLES, Narrower
+from plainwright.engine.resolve.find.text import TextMatcher, Tier
 
 __all__ = [
     "ARIA_ROLES",

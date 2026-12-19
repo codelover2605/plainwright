@@ -9,11 +9,11 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.models import Model, infer_model
 
+from plainwright.engine.parser import Instruction
+from plainwright.engine.resolve.choose.picker import Pick
+from plainwright.engine.resolve.choose.prompt import PICK_INSTRUCTIONS
 from plainwright.errors import ChoiceError
-from plainwright.instruction import Instruction
 from plainwright.llm import LlmSettings
-from plainwright.resolve.candidates.choose.picker import Pick
-from plainwright.resolve.candidates.choose.prompt import PICK_INSTRUCTIONS
 
 
 class _Choice(BaseModel):

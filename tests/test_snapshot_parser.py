@@ -1,7 +1,7 @@
 import pytest
 
+from plainwright.engine.resolve.snapshot import SnapshotParser
 from plainwright.errors import SnapshotParseError
-from plainwright.resolve.snapshot import SnapshotParser
 from snapshot_helpers import find, find_all, load_tree
 
 
@@ -105,7 +105,7 @@ def test_single_quoted_and_plain_scalars() -> None:
 
 def test_blank_lines_are_ignored() -> None:
     """Blank lines do not create nodes."""
-    assert len(SnapshotParser().parse("\n- main:\n\n  - button \"A\"\n").nodes) == 2
+    assert len(SnapshotParser().parse('\n- main:\n\n  - button "A"\n').nodes) == 2
 
 
 def test_unknown_shape_fails_loudly_with_line_number() -> None:

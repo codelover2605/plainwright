@@ -2,10 +2,10 @@ from collections.abc import Sequence
 
 import pytest
 
+from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.resolve.choose import CandidateChooser, Pick
+from plainwright.engine.resolve.find import Narrower
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
-from plainwright.instruction import Instruction, Term
-from plainwright.resolve.candidates.choose import CandidateChooser, Pick
-from plainwright.resolve.candidates.match import Narrower
 from snapshot_helpers import load_tree
 
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from typing import Protocol
 
-from plainwright.instruction import Instruction
-from plainwright.resolve.candidates.match import Candidate
-from plainwright.resolve.candidates.view.candidate_view import CandidateView
+from plainwright.engine.parser import Instruction
+from plainwright.engine.resolve.choose.candidate_view import CandidateView
+from plainwright.engine.resolve.find import Candidate
 
 
 class ViewRenderer(Protocol):

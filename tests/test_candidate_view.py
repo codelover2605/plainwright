@@ -1,8 +1,8 @@
 import json
 
-from plainwright.instruction import Instruction, Term
-from plainwright.resolve.candidates.match import Narrower
-from plainwright.resolve.candidates.view import CandidateView, JsonViewRenderer
+from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.resolve.choose import CandidateView, JsonViewRenderer
+from plainwright.engine.resolve.find import Narrower
 from snapshot_helpers import load_tree
 
 

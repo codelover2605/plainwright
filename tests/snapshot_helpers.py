@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from plainwright.resolve.snapshot import Node, SnapshotParser, SnapshotTree
+from plainwright.engine.resolve.snapshot import Node, SnapshotParser, SnapshotTree
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

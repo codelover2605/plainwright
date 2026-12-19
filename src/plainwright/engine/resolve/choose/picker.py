@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from plainwright.instruction import Instruction
+from plainwright.engine.parser import Instruction
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
 import pytest
 
-from plainwright.resolve.candidates.match import TextMatcher, Tier
+from plainwright.engine.resolve.find import TextMatcher, Tier
 
 
 @pytest.mark.parametrize(

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from plainwright.resolve.candidates.match import Candidate, CandidateGroup
-from plainwright.resolve.snapshot import Node
+from plainwright.engine.resolve.find import Candidate, CandidateGroup
+from plainwright.engine.resolve.snapshot import Node
 
 
 class CandidateView:

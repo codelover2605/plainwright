@@ -3,10 +3,10 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
+from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.resolve.choose import CandidateChooser, PydanticAIPicker
+from plainwright.engine.resolve.find import Narrower
 from plainwright.errors import AmbiguousError, ChoiceError
-from plainwright.instruction import Instruction, Term
-from plainwright.resolve.candidates.choose import CandidateChooser, PydanticAIPicker
-from plainwright.resolve.candidates.match import Narrower
 from snapshot_helpers import load_tree
 
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plainwright.resolve.candidates.choose.picker import Pick
-from plainwright.resolve.candidates.match import Candidate, CandidateGroup
+from plainwright.engine.resolve.choose.picker import Pick
+from plainwright.engine.resolve.find import Candidate, CandidateGroup
 
 
 @dataclass(frozen=True)
@@ -21,5 +21,5 @@ class Selection:
 
     @property
     def how(self) -> str:
-        """"only-match" when a single candidate was found, "picker" when a model chose."""
+        """ "only-match" when a single candidate was found, "picker" when a model chose."""
         return "only-match" if self.pick is None else "picker"

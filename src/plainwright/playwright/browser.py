@@ -99,7 +99,7 @@ class PlaywrightManager:
     def _load_settings(browser_name: str) -> _Settings:
         """Layer packaged defaults, config/<browser>.json and env vars, then validate."""
         merged: dict[str, Any] = json.loads(
-            resources.files("plainwright")
+            resources.files("plainwright.playwright")
             .joinpath("assets", "browser_config.json")
             .read_text("utf-8")
         )

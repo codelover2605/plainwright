@@ -1,9 +1,11 @@
-from plainwright.instruction import Instruction, Term
-from plainwright.resolve.candidates.match import Narrower, NarrowResult
+from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.resolve.find import Narrower, NarrowResult
 from snapshot_helpers import load_tree
 
 
-def narrow(page: str, target: str, *scopes: str, action: str = "click", **term_kwargs) -> NarrowResult:
+def narrow(
+    page: str, target: str, *scopes: str, action: str = "click", **term_kwargs
+) -> NarrowResult:
     """Narrow a fixture page for a target and optional scopes (inner scope first)."""
     instruction = Instruction(
         action=action,
@@ -90,7 +92,7 @@ def test_scope_that_matches_nothing_yields_no_candidates() -> None:
 
 def test_any_named_aria_role_can_scope_its_contents() -> None:
     """No container list: a group, a list or any other named role scopes its own subtree."""
-    from plainwright.resolve.snapshot import SnapshotParser
+    from plainwright.engine.resolve.snapshot import SnapshotParser
 
     tree = SnapshotParser().parse(
         '- group "Billing" [ref=e1]:\n  - button "Save" [ref=e2]\n'
@@ -106,11 +108,9 @@ def test_any_named_aria_role_can_scope_its_contents() -> None:
 
 def test_text_without_an_accessible_name_is_not_a_scope() -> None:
     """A node with no accessible name labels no region, even if its text matches."""
-    from plainwright.resolve.snapshot import SnapshotParser
+    from plainwright.engine.resolve.snapshot import SnapshotParser
 
-    tree = SnapshotParser().parse(
-        '- paragraph [ref=e1]: Billing\n- button "Save" [ref=e2]'
-    )
+    tree = SnapshotParser().parse('- paragraph [ref=e1]: Billing\n- button "Save" [ref=e2]')
     result = Narrower(tree).find_candidates(
         Instruction(action="click", target=Term("Save"), scopes=(Term("Billing"),))
     )
@@ -184,7 +184,7 @@ def test_control_word_does_not_affect_narrowing() -> None:
     A link, a button and a div are all named 'Go'. Whatever the author calls the control
     ("button", "dropdown" or nothing), all three stay candidates, in page order.
     """
-    from plainwright.resolve.snapshot import SnapshotParser
+    from plainwright.engine.resolve.snapshot import SnapshotParser
 
     tree = SnapshotParser().parse(
         '- link "Go" [ref=e1] [cursor=pointer]\n- button "Go" [ref=e2]\n'
@@ -199,7 +199,7 @@ def test_control_word_does_not_affect_narrowing() -> None:
 
 def test_aria_roles_come_from_playwright() -> None:
     """The role list is read from Playwright, not hand-written."""
-    from plainwright.resolve.candidates.match.narrower import ARIA_ROLES
+    from plainwright.engine.resolve.find.narrower import ARIA_ROLES
 
     assert {"button", "link", "combobox", "menuitem"} <= ARIA_ROLES
     assert "dropdown" not in ARIA_ROLES  # not an ARIA role, so it can only ever be ignored
@@ -220,7 +220,7 @@ def test_options_without_a_ref_are_not_targets() -> None:
 
 def test_a_wrapper_around_a_matching_node_is_not_a_second_candidate() -> None:
     """An outer node that only wraps a match is dropped for the inner one."""
-    from plainwright.resolve.snapshot import SnapshotParser
+    from plainwright.engine.resolve.snapshot import SnapshotParser
 
     tree = SnapshotParser().parse(
         '- generic [ref=e1] [cursor=pointer]:\n  - link "Go" [ref=e2] [cursor=pointer]'

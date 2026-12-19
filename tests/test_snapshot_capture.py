@@ -4,7 +4,7 @@ import pytest
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
-from plainwright.resolve.snapshot.capture import SnapshotCapturer
+from plainwright.engine.resolve.snapshot.capture import SnapshotCapturer
 from snapshot_helpers import find
 
 

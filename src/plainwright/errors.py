@@ -69,5 +69,24 @@ class AmbiguousError(PlainwrightError):
         self.options = options
 
 
+class ActionError(PlainwrightError):
+    """The chosen element was found but the action could not be performed on it.
+
+    Raised for an action plainwright does not know, a missing value (typing with no text), and a
+    Playwright failure such as the element never becoming clickable.
+    """
+
+    # The verb that failed, such as "click".
+    action: str
+    # Why it failed.
+    reason: str
+
+    def __init__(self, action: str, reason: str) -> None:
+        """Build a message from the action and the reason."""
+        super().__init__(f"Could not {action}: {reason}")
+        self.action = action
+        self.reason = reason
+
+
 class ChoiceError(PlainwrightError):
     """The model's answer could not be used, for example an id that was never offered."""

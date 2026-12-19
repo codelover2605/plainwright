@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plainwright.resolve.snapshot.node import Node
+from plainwright.engine.resolve.snapshot.node import Node
 
 
 @dataclass

@@ -8,8 +8,8 @@ from collections.abc import Awaitable, Callable
 
 from playwright.async_api import Page
 
-from plainwright.resolve.snapshot.parser import SnapshotParser
-from plainwright.resolve.snapshot.tree import SnapshotTree
+from plainwright.engine.resolve.snapshot.parser import SnapshotParser
+from plainwright.engine.resolve.snapshot.tree import SnapshotTree
 
 # A function that returns the page's snapshot text.
 TakeText = Callable[[], Awaitable[str]]

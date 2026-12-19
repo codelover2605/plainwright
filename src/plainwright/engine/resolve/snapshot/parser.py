@@ -6,9 +6,9 @@ import json
 
 import yaml
 
+from plainwright.engine.resolve.snapshot.node import Node
+from plainwright.engine.resolve.snapshot.tree import SnapshotTree
 from plainwright.errors import SnapshotParseError
-from plainwright.resolve.snapshot.node import Node
-from plainwright.resolve.snapshot.tree import SnapshotTree
 
 # PyYAML's C parser when libyaml is available (much faster), else the pure-Python one.
 # The Base loaders keep every value as text, so "true", "5" and "null" stay as written.

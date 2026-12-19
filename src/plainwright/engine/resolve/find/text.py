@@ -82,7 +82,9 @@ class TextMatcher:
             return None
         if self._wanted == have:
             return Tier.EXACT
-        if self._ignore_spacing and self._without_spaces(self._wanted) == self._without_spaces(have):
+        if self._ignore_spacing and self._without_spaces(self._wanted) == self._without_spaces(
+            have
+        ):
             return Tier.SPACING_IGNORED
         if self._partial and self._contains_whole_words(have):
             return Tier.FRAGMENT
