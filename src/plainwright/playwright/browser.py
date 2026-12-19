@@ -84,42 +84,6 @@ class PlaywrightManager:
         # The page tests drive.
         self._page: Page | None = None
 
-    # --- configuration -------------------------------------------------------------------
-
-    @staticmethod
-    def _resolve_browser_name() -> str:
-        """Pick the browser from BROWSER (default chromium) and reject unknown names."""
-        name = (os.environ.get("BROWSER") or _DEFAULT_BROWSER).strip().lower()
-        if name not in _SUPPORTED_BROWSERS:
-            supported = ", ".join(_SUPPORTED_BROWSERS)
-            raise ValueError(f"Unsupported browser {name!r}. Supported: {supported}")
-        return name
-
-    @staticmethod
-    def _load_settings(browser_name: str) -> _Settings:
-        """Layer packaged defaults, config/<browser>.json and env vars, then validate."""
-        merged: dict[str, Any] = json.loads(
-            resources.files("plainwright.playwright")
-            .joinpath("assets", "browser_config.json")
-            .read_text("utf-8")
-        )
-
-        user_file = Path.cwd() / _CONFIG_DIR / f"{browser_name}.json"
-        if user_file.is_file():
-            merged.update(json.loads(user_file.read_text("utf-8")))
-
-        if headless := os.environ.get("HEADLESS"):
-            merged["headless"] = headless  # pydantic coerces "true"/"false"/"1"/"0"/...
-        if viewport := os.environ.get("VIEWPORT"):
-            match = re.fullmatch(r"\s*(\d+)\s*[xX]\s*(\d+)\s*", viewport)
-            if not match:
-                raise ValueError(f"VIEWPORT must look like 1280x720, got {viewport!r}")
-            merged["viewport"] = {"width": int(match[1]), "height": int(match[2])}
-
-        return _Settings(**merged)
-
-    # --- public API ----------------------------------------------------------------------
-
     @property
     def context(self) -> BrowserContext:
         """The browser context. Raises if start() has not run."""
@@ -177,3 +141,37 @@ class PlaywrightManager:
     async def __aexit__(self, *_: object) -> None:
         """Stop the browser when leaving ``async with``, even after an error."""
         await self.stop()
+
+    # --- private helpers ---------------------------------------------------------------------
+
+    @staticmethod
+    def _resolve_browser_name() -> str:
+        """Pick the browser from BROWSER (default chromium) and reject unknown names."""
+        name = (os.environ.get("BROWSER") or _DEFAULT_BROWSER).strip().lower()
+        if name not in _SUPPORTED_BROWSERS:
+            supported = ", ".join(_SUPPORTED_BROWSERS)
+            raise ValueError(f"Unsupported browser {name!r}. Supported: {supported}")
+        return name
+
+    @staticmethod
+    def _load_settings(browser_name: str) -> _Settings:
+        """Layer packaged defaults, config/<browser>.json and env vars, then validate."""
+        merged: dict[str, Any] = json.loads(
+            resources.files("plainwright.playwright")
+            .joinpath("assets", "browser_config.json")
+            .read_text("utf-8")
+        )
+
+        user_file = Path.cwd() / _CONFIG_DIR / f"{browser_name}.json"
+        if user_file.is_file():
+            merged.update(json.loads(user_file.read_text("utf-8")))
+
+        if headless := os.environ.get("HEADLESS"):
+            merged["headless"] = headless  # pydantic coerces "true"/"false"/"1"/"0"/...
+        if viewport := os.environ.get("VIEWPORT"):
+            match = re.fullmatch(r"\s*(\d+)\s*[xX]\s*(\d+)\s*", viewport)
+            if not match:
+                raise ValueError(f"VIEWPORT must look like 1280x720, got {viewport!r}")
+            merged["viewport"] = {"width": int(match[1]), "height": int(match[2])}
+
+        return _Settings(**merged)

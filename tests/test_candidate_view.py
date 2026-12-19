@@ -1,6 +1,6 @@
 import json
 
-from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.choose import CandidateView, JsonViewRenderer
 from plainwright.engine.resolve.find import Narrower
 from snapshot_helpers import load_tree
@@ -10,8 +10,8 @@ def build(page: str, target: str, *scopes: str):
     """Narrow a fixture page and build the view, returning the instruction too."""
     instruction = Instruction(
         action="click",
-        target=Term(target),
-        scopes=tuple(Term(s) for s in scopes),
+        target=Element(target),
+        scopes=tuple(Element(s) for s in scopes),
     )
     result = Narrower(load_tree(page)).find_candidates(instruction)
     return instruction, result, CandidateView(result.groups)

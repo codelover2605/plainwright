@@ -25,6 +25,23 @@ class SnapshotParseError(PlainwrightError):
         self.reason = reason
 
 
+class InstructionError(PlainwrightError):
+    """The instruction could not be read into an action, a target and its scopes."""
+
+    # The sentence the author wrote.
+    raw: str
+    # What was wrong with the reading, one problem per line.
+    problems: list[str]
+
+    def __init__(self, raw: str, problems: list[str]) -> None:
+        """Build a message that quotes the sentence and lists each problem."""
+        lines = [f"Could not read the instruction {raw!r}:"]
+        lines.extend(f"  - {problem}" for problem in problems)
+        super().__init__("\n".join(lines))
+        self.raw = raw
+        self.problems = problems
+
+
 class NotFoundError(PlainwrightError):
     """Nothing on the page matches the instruction."""
 

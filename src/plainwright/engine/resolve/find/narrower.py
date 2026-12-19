@@ -1,7 +1,7 @@
 """Narrow a snapshot to the elements an instruction could mean. No LLM, no guessing.
 
 Bottom up: find the nodes that match the target, then check that each one sits inside a region
-labelled by every scope, inner scope first. A candidate that cannot satisfy all scopes is dropped.
+labelled by every scope, in any order. A candidate that cannot satisfy all scopes is dropped.
 Scopes are never relaxed or skipped, because a dropped scope turns "Save within Login" into
 "every Save on the page".
 
@@ -16,7 +16,7 @@ from typing import get_args, get_type_hints
 
 from playwright.async_api import Page
 
-from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.find.models import (
     Candidate,
     CandidateGroup,
@@ -92,9 +92,9 @@ class Narrower:
 
     # --- targets -----------------------------------------------------------------------------
 
-    def _find_target_candidates(self, term: Term, result: NarrowResult) -> list[Candidate]:
-        """Find every node the target term could mean, whatever its role."""
-        matcher = TextMatcher(term.text, partial=term.partial)
+    def _find_target_candidates(self, target: Element, result: NarrowResult) -> list[Candidate]:
+        """Find every node the target could mean, whatever its role."""
+        matcher = TextMatcher(target.text, partial=target.partial)
         matches: list[Candidate] = []
         for node in self._tree.nodes:
             if not node.can_be_target:
@@ -115,18 +115,18 @@ class Narrower:
                 innermost.append(candidate)
 
         result.trace.append(
-            f"[target] {term.text!r}: {len(innermost)} node(s) match ({len(matches)} before dedupe)"
+            f"[target] {target.text!r}: {len(innermost)} node(s) match ({len(matches)} before dedupe)"
         )
         if not innermost:
             labels = [node.label for node in self._tree.nodes if node.can_be_target and node.label]
             result.suggestions = matcher.suggest_similar(labels)
-            result.trace.append(f"[miss] nothing on the page matches {term.text!r}")
+            result.trace.append(f"[miss] nothing on the page matches {target.text!r}")
         return innermost
 
     # --- scopes ------------------------------------------------------------------------------
 
     def _find_scope_markers(
-        self, scopes: tuple[Term, ...], result: NarrowResult
+        self, scopes: tuple[Element, ...], result: NarrowResult
     ) -> list[list[_ScopeMarker]]:
         """For each scope term, find the nodes that label a region with those words.
 
@@ -184,51 +184,52 @@ class Narrower:
     def _resolve_scope_chain(
         self,
         target: Node,
-        scopes: tuple[Term, ...],
+        scopes: tuple[Element, ...],
         markers: list[list[_ScopeMarker]],
     ) -> tuple[ScopeEntry, ...] | None:
-        """Pick one marker per scope, inner first, each region enclosing the one before.
+        """Find a region around the target for every scope, then arrange them inner first.
 
-        Example: for ``"First Name" within "Individual 1" within "Applicant Details"`` this finds
-        an "Individual 1" region around the field, then an "Applicant Details" region around that.
-        Returns None when no such chain exists for this target.
+        The author may list the scopes in any order. Every region that encloses the target lies
+        on the target's chain of ancestors, so the order is read from the page: the deeper the
+        region, the closer it is to the target.
+
+        For each scope the region closest to the target is taken. Two scopes never share a
+        region: if the closest one is already used by another scope, the next one out is taken.
+        Returns None when some scope has no region around this target.
+
+        Example: ``"First Name" within "Applicant Details" within "Individual 1"`` and the same
+        with the scopes swapped both give Individual 1 first, then Applicant Details.
         """
-        return self._pick_markers_from(0, target, target, scopes, markers)
+        used: set[int] = set()
+        chosen: list[tuple[Element, _ScopeMarker]] = []
+        for position, scope in enumerate(scopes):
+            around_target = []
+            for marker in markers[position]:
+                if marker.region.is_ancestor_of(target) and marker.node is not target:
+                    around_target.append(marker)
+            # Regions around one node are all its ancestors, so a later index is deeper.
+            around_target.sort(key=lambda marker: -marker.region.index)
 
-    def _pick_markers_from(
-        self,
-        position: int,
-        inner: Node,
-        target: Node,
-        scopes: tuple[Term, ...],
-        markers: list[list[_ScopeMarker]],
-    ) -> tuple[ScopeEntry, ...] | None:
-        """Choose the marker for scope ``position`` around ``inner``, then the ones outside it.
+            picked: _ScopeMarker | None = None
+            for marker in around_target:
+                if id(marker.region) not in used:
+                    picked = marker
+                    break
+            if picked is None:
+                return None
+            used.add(id(picked.region))
+            chosen.append((scope, picked))
 
-        ``inner`` is the node the next region must enclose: the target for the first scope, then
-        the region chosen for the scope before. It tries the deepest region first and moves to a
-        wider one if the scopes further out cannot be satisfied around it.
-        """
-        if position == len(scopes):
-            return ()
-        # Markers whose region encloses ``inner``. The target is never its own scope.
-        fits = [
-            marker
-            for marker in markers[position]
-            if marker.region.is_ancestor_of(inner) and marker.node is not target
-        ]
-        # Regions that all contain ``inner`` lie on its ancestor path, so a later index is deeper.
-        fits.sort(key=lambda marker: -marker.region.index)
-        for marker in fits:
-            outer = self._pick_markers_from(position + 1, marker.region, target, scopes, markers)
-            if outer is None:
-                continue
-            entry = ScopeEntry(
-                position=position + 1,
-                wording=scopes[position].text,
-                label_node=marker.node,
-                region_node=marker.region,
-                label_kind=marker.kind,
+        chosen.sort(key=lambda pair: -pair[1].region.index)
+        entries: list[ScopeEntry] = []
+        for rank, (scope, marker) in enumerate(chosen, start=1):
+            entries.append(
+                ScopeEntry(
+                    position=rank,
+                    wording=scope.text,
+                    label_node=marker.node,
+                    region_node=marker.region,
+                    label_kind=marker.kind,
+                )
             )
-            return (entry, *outer)
-        return None
+        return tuple(entries)

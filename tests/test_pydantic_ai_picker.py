@@ -1,33 +1,18 @@
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
-from plainwright.engine.parser import Instruction, Term
+from llm_helpers import scripted_model
+from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.choose import CandidateChooser, PydanticAIPicker
 from plainwright.engine.resolve.find import Narrower
 from plainwright.errors import AmbiguousError, ChoiceError
 from snapshot_helpers import load_tree
 
 
-def scripted_model(*answers: dict) -> tuple[FunctionModel, list[str]]:
-    """A model that gives each answer in turn and records every prompt it was sent."""
-    prompts: list[str] = []
-    remaining = list(answers)
-
-    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        """Return the next scripted answer as the structured output."""
-        prompts.append(str(messages[-1]))
-        args = remaining.pop(0) if len(remaining) > 1 else remaining[0]
-        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
-
-    return FunctionModel(respond), prompts
-
-
 def narrow(target: str, *scopes: str):
     """Narrow the login/register fixture, returning the instruction and the result."""
     instruction = Instruction(
-        action="click", target=Term(target), scopes=tuple(Term(s) for s in scopes)
+        action="click", target=Element(target), scopes=tuple(Element(s) for s in scopes)
     )
     return instruction, Narrower(load_tree("login_register")).find_candidates(instruction)
 

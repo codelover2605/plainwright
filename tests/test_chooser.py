@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.choose import CandidateChooser, Pick
 from plainwright.engine.resolve.find import Narrower
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
@@ -37,7 +37,7 @@ class ScriptedPicker:
 def narrow(page: str, target: str, *scopes: str):
     """Narrow a fixture page, returning the instruction and the result."""
     instruction = Instruction(
-        action="click", target=Term(target), scopes=tuple(Term(s) for s in scopes)
+        action="click", target=Element(target), scopes=tuple(Element(s) for s in scopes)
     )
     return instruction, Narrower(load_tree(page)).find_candidates(instruction)
 

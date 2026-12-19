@@ -1,4 +1,4 @@
-from plainwright.engine.parser import Instruction, Term
+from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.find import Narrower, NarrowResult
 from snapshot_helpers import load_tree
 
@@ -9,8 +9,8 @@ def narrow(
     """Narrow a fixture page for a target and optional scopes (inner scope first)."""
     instruction = Instruction(
         action=action,
-        target=Term(target, **term_kwargs),
-        scopes=tuple(Term(s) for s in scopes),
+        target=Element(target, **term_kwargs),
+        scopes=tuple(Element(s) for s in scopes),
     )
     return Narrower(load_tree(page)).find_candidates(instruction)
 
@@ -100,7 +100,7 @@ def test_any_named_aria_role_can_scope_its_contents() -> None:
     )
     for scope, expected_ref in (("Billing", "e2"), ("Actions", "e4")):
         result = Narrower(tree).find_candidates(
-            Instruction(action="click", target=Term("Save"), scopes=(Term(scope),))
+            Instruction(action="click", target=Element("Save"), scopes=(Element(scope),))
         )
         assert [c.node.ref for c in result.candidates] == [expected_ref]
         assert result.groups[0].scopes[0].label_kind == "self"
@@ -112,7 +112,7 @@ def test_text_without_an_accessible_name_is_not_a_scope() -> None:
 
     tree = SnapshotParser().parse('- paragraph [ref=e1]: Billing\n- button "Save" [ref=e2]')
     result = Narrower(tree).find_candidates(
-        Instruction(action="click", target=Term("Save"), scopes=(Term("Billing"),))
+        Instruction(action="click", target=Element("Save"), scopes=(Element("Billing"),))
     )
     assert result.candidates == []
     assert "scope-skip" in result.trace_text()
@@ -152,9 +152,21 @@ def test_scopes_that_do_not_nest_drop_the_candidate() -> None:
     assert "dropped" in result.trace_text()
 
 
-def test_scopes_in_the_wrong_order_do_not_match() -> None:
-    """Writing the scopes outer-first finds nothing."""
-    result = narrow("applicants", "First Name", "Applicant Details", "Individual 1")
+def test_scopes_can_be_written_in_any_order() -> None:
+    """Outer-first and inner-first give the same element, arranged by the page's nesting."""
+    inner_first = narrow("applicants", "First Name", "Individual 2", "Applicant Details")
+    outer_first = narrow("applicants", "First Name", "Applicant Details", "Individual 2")
+    assert len(outer_first.candidates) == 1
+    assert outer_first.candidates[0].node.ref == inner_first.candidates[0].node.ref
+    for result in (inner_first, outer_first):
+        (group,) = result.groups
+        assert [e.wording for e in group.scopes] == ["Individual 2", "Applicant Details"]
+        assert [e.position for e in group.scopes] == [1, 2]
+
+
+def test_two_scopes_never_share_one_region() -> None:
+    """Naming the same region twice cannot be satisfied by a single region."""
+    result = narrow("applicants", "First Name", "Individual 2", "Individual 2")
     assert result.candidates == []
 
 
@@ -168,8 +180,8 @@ def test_partial_scope_matches_a_changing_heading() -> None:
     tree_result = Narrower(load_tree("applicants")).find_candidates(
         Instruction(
             action="type",
-            target=Term("First Name"),
-            scopes=(Term("Individual 2"), Term("Applicant", partial=True)),
+            target=Element("First Name"),
+            scopes=(Element("Individual 2"), Element("Applicant", partial=True)),
         )
     )
     assert len(tree_result.candidates) == 1
@@ -192,7 +204,7 @@ def test_control_word_does_not_affect_narrowing() -> None:
     )
     for control in (None, "button", "dropdown"):
         result = Narrower(tree).find_candidates(
-            Instruction(action="click", target=Term("Go", control=control))
+            Instruction(action="click", target=Element("Go", control=control))
         )
         assert [c.node.ref for c in result.candidates] == ["e1", "e2", "e3"]
 
@@ -225,5 +237,5 @@ def test_a_wrapper_around_a_matching_node_is_not_a_second_candidate() -> None:
     tree = SnapshotParser().parse(
         '- generic [ref=e1] [cursor=pointer]:\n  - link "Go" [ref=e2] [cursor=pointer]'
     )
-    result = Narrower(tree).find_candidates(Instruction(action="click", target=Term("Go")))
+    result = Narrower(tree).find_candidates(Instruction(action="click", target=Element("Go")))
     assert [c.node.ref for c in result.candidates] == ["e2"]

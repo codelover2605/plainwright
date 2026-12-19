@@ -1,7 +1,4 @@
-"""What the instruction parser hands to the rest of the pipeline.
-
-The parser itself comes later; these models are the contract it will fill.
-"""
+"""What the instruction parser hands to the rest of the pipeline."""
 
 from __future__ import annotations
 
@@ -9,14 +6,14 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class Term:
-    """A quoted name from the instruction."""
+class Element:
+    """Something on the page the author named: the element to act on, or a region around it."""
 
-    # The words the author wrote, such as "First Name".
+    # The words the author wrote, such as "First Name" or "Applicant Details".
     text: str
-    # The control word from wording like "Login button". Matching ignores it, because authors
-    # and pages do not always use the same words. The stage that chooses among candidates
-    # reads it, with the real roles in front of it.
+    # The author's word for the kind of thing it is, from wording like "Login button" or
+    # "Login dialog". Matching ignores it, because authors and pages do not always use the same
+    # words. The stage that chooses among candidates reads it, with the real roles in front of it.
     control: str | None = None
     # True when the text is a stable fragment of a name that changes between runs.
     partial: bool = False
@@ -24,14 +21,35 @@ class Term:
 
 @dataclass(frozen=True)
 class Instruction:
-    """``type "Value" in "First Name" within "Individual 1" within "Applicant Details"``."""
+    """``type "Ada" into "First Name" within "Individual 1" within "Applicant Details"``."""
 
     # The verb: click, type, select, check.
     action: str
     # The element to act on.
-    target: Term
-    # Regions the target must sit in, inner first: each one labels a region that contains
-    # the one before it.
-    scopes: tuple[Term, ...] = ()
+    target: Element
+    # The regions the target must sit inside, in any order. The resolver finds each one around
+    # the target and arranges them by their real nesting on the page.
+    scopes: tuple[Element, ...] = ()
     # The text to type or the option to select, when the action takes one.
     value: str | None = None
+
+
+@dataclass(frozen=True)
+class ParseResult:
+    """The ways one sentence may be read, best first.
+
+    Free-form wording can be read more than one way: "save changes button in billing" may name
+    "save changes" or just "save". The resolver tries the readings in order and uses the first
+    whose target is found on the page. A later reading is a fallback for "nothing found", never
+    a way to choose between several matches.
+    """
+
+    # Every valid reading, best first. Never empty.
+    instructions: tuple[Instruction, ...]
+    # Why any reading the model offered was rejected, for the step trace.
+    rejected: tuple[str, ...] = ()
+
+    @property
+    def best(self) -> Instruction:
+        """The reading the model thought most likely."""
+        return self.instructions[0]

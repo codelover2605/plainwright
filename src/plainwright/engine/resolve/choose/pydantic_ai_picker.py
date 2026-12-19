@@ -58,16 +58,6 @@ class PydanticAIPicker:
         """
         return cls(infer_model(settings.model), retries=settings.retries)
 
-    @staticmethod
-    def _check_offered(ctx: RunContext[frozenset[str]], answer: _Choice) -> _Choice:
-        """Reject an id that was not in the view, so the model can correct itself."""
-        if answer.candidate_id is not None and answer.candidate_id not in ctx.deps:
-            offered = ", ".join(sorted(ctx.deps))
-            raise ModelRetry(
-                f"{answer.candidate_id!r} is not a candidate. Answer with one of: {offered}."
-            )
-        return answer
-
     async def pick(
         self, instruction: Instruction, view_text: str, offered_ids: Sequence[str]
     ) -> Pick:
@@ -83,3 +73,13 @@ class PydanticAIPicker:
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
         )
+
+    @staticmethod
+    def _check_offered(ctx: RunContext[frozenset[str]], answer: _Choice) -> _Choice:
+        """Reject an id that was not in the view, so the model can correct itself."""
+        if answer.candidate_id is not None and answer.candidate_id not in ctx.deps:
+            offered = ", ".join(sorted(ctx.deps))
+            raise ModelRetry(
+                f"{answer.candidate_id!r} is not a candidate. Answer with one of: {offered}."
+            )
+        return answer

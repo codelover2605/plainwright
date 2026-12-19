@@ -10,7 +10,7 @@ from plainwright.engine.resolve.snapshot import Node
 
 @dataclass(frozen=True)
 class Candidate:
-    """A node that could be what the target term means."""
+    """A node that could be what the target means."""
 
     # The matching node.
     node: Node
@@ -22,7 +22,8 @@ class Candidate:
 class ScopeEntry:
     """One author scope, resolved to a region of the page."""
 
-    # 1 is the innermost scope, as written first in the instruction.
+    # Where the region sits among the scopes: 1 is the innermost, 2 the next one out, and so on.
+    # It follows the page, not the order the author wrote the scopes in.
     position: int
     # The words the author wrote for this scope.
     wording: str
