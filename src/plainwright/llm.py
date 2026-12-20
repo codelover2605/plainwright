@@ -8,12 +8,12 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
 from pydantic_ai.models import Model, infer_model
 from pydantic_ai.usage import RunUsage
 
 from plainwright.config import ProjectConfig
-from plainwright.errors import ModelAnswerError
+from plainwright.errors import ModelAnswerError, ModelUnavailableError
 from plainwright.usage import ModelCall, UsageLedger
 
 # What a call is given besides its prompt (the sentence, the offered ids) and what it returns.
@@ -140,12 +140,17 @@ class LlmRunner(Generic[Deps, Output]):
         """Send the prompt and return the checked answer.
 
         Raises ``ModelAnswerError`` when the model still gives no usable answer after its
-        retries. The tokens are recorded whenever a ledger was given.
+        retries, and ``ModelUnavailableError`` when the provider cannot be reached or refuses
+        the request. The tokens are recorded whenever a ledger was given.
         """
         try:
             run = await self._agent.run(prompt, deps=deps)
         except UnexpectedModelBehavior as error:
             raise ModelAnswerError(str(error)) from error
+        except ModelAPIError as error:
+            raise ModelUnavailableError(
+                f"The model {self._model_name} could not be used: {error}"
+            ) from error
         if self._ledger is not None:
             self._ledger.record(self._call_from(run.usage))
         return run.output

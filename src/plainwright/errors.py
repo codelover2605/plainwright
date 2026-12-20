@@ -106,6 +106,14 @@ class ActionError(PlainwrightError):
         self.reason = reason
 
 
+class ModelUnavailableError(PlainwrightError):
+    """The model could not be reached: no credit, a bad key, a rate limit or a network failure.
+
+    Nothing is wrong with the sentence or the page, so this is raised as it is and never
+    retried or turned into another error.
+    """
+
+
 class ModelAnswerError(PlainwrightError):
     """A model call ended without an answer the program can use, even after its retries."""
 

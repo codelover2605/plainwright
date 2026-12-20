@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from plainwright.engine.resolve.choose.offer import Offer
+from plainwright.engine.resolve.choose.selection import Selection
 from plainwright.engine.resolve.find import Candidate, CandidateGroup, ScopeMarkers
 from plainwright.engine.resolve.snapshot import Node
 
@@ -110,11 +111,7 @@ class CandidateView:
 
     def describe(self, candidate: Candidate) -> str:
         """A one-line description for error messages, such as `button "Save" in Login`."""
-        node = candidate.node
-        what = f'{node.role} "{node.label or ""}"'
-        scopes = self.group_of(candidate).scopes
-        if scopes:
-            what += " in " + " > ".join(scope.wording for scope in scopes)
+        what = Selection(candidate, self.group_of(candidate)).description
         around = self.surroundings(candidate)
         if around:
             what += " under " + ", ".join(around)

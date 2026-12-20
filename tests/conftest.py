@@ -1,8 +1,10 @@
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import Page, async_playwright
 
 # Every variable plainwright, or the providers it uses, reads.
 _ENVIRONMENT = (
@@ -57,3 +59,16 @@ def write_browser_config(project_root: Path) -> Callable[[str, dict], None]:
         (folder / f"{browser}.json").write_text(json.dumps(settings))
 
     return write
+
+
+@pytest.fixture
+async def browser_page() -> AsyncIterator[Page]:
+    """A headless chromium page, or skip the test when chromium is not installed."""
+    async with async_playwright() as pw:
+        try:
+            browser = await pw.chromium.launch(headless=True)
+        except PlaywrightError:
+            pytest.skip("chromium is not installed")
+        page = await browser.new_page()
+        yield page
+        await browser.close()

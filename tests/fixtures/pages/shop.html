@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<body>
+<h1>Shop</h1>
+<main>
+  <section>
+    <h2>Sign in</h2>
+    <div><label>Username <input id="user"></label></div>
+    <div><label>Password <input id="pass" type="password"></label></div>
+    <div><label><input type="checkbox"> Remember me</label></div>
+    <button type="button" onclick="document.getElementById('status').textContent = 'Logged in as ' + document.getElementById('user').value">Login</button>
+    <button type="button" disabled>Reset</button>
+  </section>
+  <section>
+    <h2>Products</h2>
+    <label>Sort by
+      <select id="sort"><option>Name</option><option>Price</option></select>
+    </label>
+  </section>
+  <p id="status" role="status"></p>
+  <div id="later"></div>
+</main>
+<script>
+  // A button that appears 800 ms after the page loads, like a section that renders late.
+  setTimeout(function () {
+    var button = document.createElement("button");
+    button.textContent = "Late action";
+    button.onclick = function () { document.getElementById("status").textContent = "late clicked"; };
+    document.getElementById("later").append(button);
+  }, 800);
+</script>
+</body>
+</html>

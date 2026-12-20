@@ -21,6 +21,15 @@ class Selection:
     pick: Pick | None = None
 
     @property
+    def description(self) -> str:
+        """The element in one line for messages, such as `button "Save" in Login`."""
+        node = self.candidate.node
+        text = f'{node.role} "{node.label or ""}"'
+        if self.group.scopes:
+            text += " in " + " > ".join(scope.wording for scope in self.group.scopes)
+        return text
+
+    @property
     def how(self) -> Literal["only-match", "picker"]:
         """ "only-match" when a single candidate was found, "picker" when a model chose."""
         return "only-match" if self.pick is None else "picker"

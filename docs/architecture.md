@@ -16,11 +16,17 @@ sentence
                -> NarrowResult: candidates in groups, one group per set of scope regions
   4. choose    CandidateChooser       a model is asked only when two or more candidates remain
                -> Selection: the one node, and the group (so the scopes) it sits in
-  5. act       (next)                 perform the action on the selected node's ref
+  5. act       ActionPerformer        click, type, select or check the selected node, by its ref
+               -> ActResult: the reading used, the element, how it was chosen, the rounds
 ```
 
+`Resolver` runs stages 1 to 4 and `Act` adds stage 5. `Plainwright(page).act("...")` is the entry
+point, and it also owns the usage ledger.
+
 Stages 2 to 4 are tried for each reading, best first. A later reading is used only when an
-earlier one finds nothing. It is never used to break a tie.
+earlier one finds nothing. It is never used to break a tie. When no reading finds anything, the
+page is captured again until the wait (5 seconds by default) is over, because a section can render
+a moment after the page loads. Only "nothing found" is retried.
 
 ## Rules the code keeps
 
@@ -32,7 +38,9 @@ earlier one finds nothing. It is never used to break a tie.
   that names something that was not offered, or a candidate outside the group it came with,
   is sent back once and then fails.
 - **Every error says what to change.** `NotFoundError` names what is missing (the target, a
-  scope, or the two together) and the nearest labels on the page.
+  scope, or the two together) and the nearest labels on the page. `ModelUnavailableError` is
+  raised as it is when the provider refuses a call (no credit, a bad key), because the sentence
+  and the page are not at fault.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
 - **Words are the author's.** `DraftChecker` rejects any name or control word that is not
   wording from the sentence, so a model that paraphrases cannot reach the page.
@@ -45,6 +53,9 @@ earlier one finds nothing. It is never used to break a tie.
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, the YAML view, `Offer`, and `llm_picker/` |
+| `engine/resolve/resolver.py` | `Resolver`: sentence to one element, with reading fallback and the wait |
+| `engine/act/` | `Act`, `ActResult` and `ActionPerformer` |
+| `plainwright.py` | `Plainwright`: the entry point authors use |
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |
@@ -74,5 +85,7 @@ There is no default model, so nothing is billed until one is chosen.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's `PROMPT_VERSION` when its
   wording changes, so token use can be compared before and after.
-- Tests use scripted models and fixture pages, so they need no network and no key.
-  Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
+- Tests use scripted models and fixture pages in real Chromium, so they need no network and no
+  key. Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
+- `tests/live/` uses the real model and a real site (Swag Labs). It is skipped unless
+  `PLAINWRIGHT_LIVE=1`, and its login test reads the demo account from the environment.

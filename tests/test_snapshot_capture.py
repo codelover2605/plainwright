@@ -1,9 +1,3 @@
-from collections.abc import AsyncIterator
-
-import pytest
-from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import async_playwright
-
 from plainwright.engine.resolve.snapshot.capture import SnapshotCapturer
 from snapshot_helpers import find
 
@@ -55,19 +49,6 @@ async def test_page_that_never_settles_returns_latest_after_timeout() -> None:
     assert not captured.settled
     assert captured.tree.nodes[0].name.startswith("tick")
     assert "tick" in captured.text
-
-
-@pytest.fixture
-async def browser_page() -> AsyncIterator:
-    """A headless chromium page, or skip when chromium is not installed."""
-    async with async_playwright() as pw:
-        try:
-            browser = await pw.chromium.launch(headless=True)
-        except PlaywrightError:
-            pytest.skip("chromium is not installed")
-        page = await browser.new_page()
-        yield page
-        await browser.close()
 
 
 async def test_captures_a_live_page(browser_page) -> None:
