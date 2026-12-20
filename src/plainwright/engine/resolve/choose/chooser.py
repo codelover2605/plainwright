@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
-from plainwright.engine.resolve.choose.picker import CandidatePicker
-from plainwright.engine.resolve.choose.renderer import JsonViewRenderer, ViewRenderer
+from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
+from plainwright.engine.resolve.choose.pick import CandidatePicker
+from plainwright.engine.resolve.choose.renderer import ViewRenderer, YamlViewRenderer
 from plainwright.engine.resolve.choose.selection import Selection
 from plainwright.engine.resolve.find import NarrowResult
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
+from plainwright.llm import LlmSettings
+from plainwright.usage import UsageLedger
 
 
 class CandidateChooser:
@@ -20,8 +23,9 @@ class CandidateChooser:
       - too many candidates: AmbiguousError, because an instruction that broad needs a scope
     Only two or more candidates, within the cap, go to the picker.
 
-    The picker may answer with an id or say it cannot decide. An id that was never offered is a
-    ChoiceError, and "cannot decide" is an AmbiguousError. The chooser never picks by position.
+    The picker answers with a group and a candidate in it, or says it cannot decide. An answer
+    that was never offered, or a candidate outside the group named with it, is a ChoiceError,
+    and "cannot decide" is an AmbiguousError. The chooser never picks by position.
     """
 
     # Asked when two or more candidates remain. None means "never ask", so several candidates
@@ -42,7 +46,15 @@ class CandidateChooser:
         """Set the picker (optional), the candidate cap and the view format."""
         self._picker = picker
         self._max_candidates = max_candidates
-        self._renderer = renderer or JsonViewRenderer()
+        self._renderer = renderer or YamlViewRenderer()
+
+    @classmethod
+    def from_settings(
+        cls, settings: LlmSettings, *, ledger: UsageLedger | None = None
+    ) -> CandidateChooser:
+        """A chooser that asks the configured model, within the configured candidate cap."""
+        picker = LlmCandidatePicker.from_settings(settings, ledger=ledger)
+        return cls(picker, max_candidates=settings.max_candidates)
 
     async def choose(self, instruction: Instruction, result: NarrowResult) -> Selection:
         """Return the one candidate the instruction means. Raises if that cannot be decided."""
@@ -50,8 +62,7 @@ class CandidateChooser:
         entries = view.candidates
 
         if not entries:
-            raise NotFoundError(instruction.target.text, result.suggestions, result.trace_text())
-
+            raise NotFoundError(result.missing, result.suggestions, result.trace_text())
         if len(entries) == 1:
             return Selection(entries[0], view.group_of(entries[0]))
 
@@ -66,16 +77,22 @@ class CandidateChooser:
             raise AmbiguousError(
                 f"{len(entries)} elements match and no picker is configured.", options
             )
+        return await self._ask_picker(self._picker, instruction, view, options)
 
-        pick = await self._picker.pick(
-            instruction, self._renderer.render(instruction, view), view.ids
-        )
+    async def _ask_picker(
+        self,
+        picker: CandidatePicker,
+        instruction: Instruction,
+        view: CandidateView,
+        options: list[str],
+    ) -> Selection:
+        """Show the picker the view and turn its answer into a Selection, or an error."""
+        offer = view.offer()
+        pick = await picker.pick(self._renderer.render(instruction, view), offer)
         if pick.candidate_id is None:
             raise AmbiguousError(f"Could not decide between the matches: {pick.reason}", options)
+        problem = offer.problem_with(pick.group_id, pick.candidate_id)
+        if problem is not None:
+            raise ChoiceError(f"The picker's answer cannot be used. {problem}")
         chosen = view.find(pick.candidate_id)
-        if chosen is None:
-            raise ChoiceError(
-                f"The picker answered {pick.candidate_id!r}, which was not one of the candidates "
-                f"({', '.join(view.ids)})."
-            )
         return Selection(chosen, view.group_of(chosen), pick)

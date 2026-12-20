@@ -54,7 +54,10 @@ class NarrowResult:
     # One line per decision, such as "[dropped] <button 'Save'> is not inside every scope".
     # It explains an empty or surprising result.
     trace: list[str] = field(default_factory=list)
-    # When the target matched nothing: the nearest labels on the page, for the error message.
+    # What was not found when there are no groups, such as "the target 'Save'", "the scope
+    # 'Login'" or "'Save' inside 'Login'". Empty when something was found.
+    missing: str = ""
+    # When nothing was found: the nearest labels on the page, for the error message.
     suggestions: list[str] = field(default_factory=list)
 
     @property

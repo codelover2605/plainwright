@@ -1,10 +1,11 @@
+from plainwright.engine.resolve.find.markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
 from plainwright.engine.resolve.find.models import (
     Candidate,
     CandidateGroup,
     NarrowResult,
     ScopeEntry,
 )
-from plainwright.engine.resolve.find.narrower import ARIA_ROLES, Narrower
+from plainwright.engine.resolve.find.narrower import Narrower
 from plainwright.engine.resolve.find.text import TextMatcher, Tier
 
 __all__ = [
@@ -14,6 +15,8 @@ __all__ = [
     "NarrowResult",
     "Narrower",
     "ScopeEntry",
+    "ScopeMarker",
+    "ScopeMarkers",
     "TextMatcher",
     "Tier",
 ]

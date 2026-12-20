@@ -4,13 +4,29 @@ from pathlib import Path
 
 import pytest
 
+# Every variable plainwright, or the providers it uses, reads.
+_ENVIRONMENT = (
+    "BROWSER",
+    "HEADLESS",
+    "VIEWPORT",
+    "LLM_PROVIDER",
+    "LLM_MODEL",
+    "LLM_MAX_CANDIDATES",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+)
+
 
 @pytest.fixture(autouse=True)
 def project_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Run each test in an empty directory with none of the config env vars set."""
     monkeypatch.chdir(tmp_path)
-    for var in ("BROWSER", "HEADLESS", "VIEWPORT", "LLM_MODEL", "LLM_MAX_CANDIDATES"):
-        monkeypatch.delenv(var, raising=False)
+    for var in _ENVIRONMENT:
+        # Setting first makes pytest restore the variable afterwards, even if a test's
+        # .env file adds it again.
+        monkeypatch.setenv(var, "")
+        monkeypatch.delenv(var)
     # Pydantic AI prints a banner and checks for updates online unless told not to.
     monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
     monkeypatch.setenv("PYDANTIC_AI_NO_VERSION_CHECK", "1")

@@ -70,6 +70,7 @@ class DraftChecker:
             target=self._to_element(target),
             scopes=tuple(self._to_element(scope) for scope in scopes),
             value=draft.value,
+            source=raw,
         )
 
     def _clean(self, element: DraftElement) -> DraftElement:

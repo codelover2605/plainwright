@@ -4,33 +4,40 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from plainwright.engine.resolve.find import Candidate, CandidateGroup
+from plainwright.engine.resolve.choose.offer import Offer
+from plainwright.engine.resolve.find import Candidate, CandidateGroup, ScopeMarkers
 from plainwright.engine.resolve.snapshot import Node
 
 
 class CandidateView:
-    """Gives every candidate a short id (c1, c2, ...) and answers questions about them.
+    """Gives every group an id (g1, g2, ...) and every candidate one (c1, c2, ...).
 
     It adds no copy of the narrower's data. Groups, scopes and candidates are the same objects
-    the narrower returned, so a chosen id leads straight back to the real node.
+    the narrower returned, so a chosen id leads straight back to the real node. A candidate is
+    in exactly one group, and the group holds the scope regions around it, so choosing a
+    candidate also chooses its scopes.
     """
 
-    # How many named elements around a candidate to show.
+    # How many labelled regions around a candidate or a scope region to show.
     _MAX_SURROUNDINGS = 2
 
     # The narrower's groups, in page order.
     _groups: list[CandidateGroup]
+    # Groups by their id, in numbering order.
+    _groups_by_id: dict[str, CandidateGroup]
     # Candidates by their id, in numbering order.
     _by_id: dict[str, Candidate]
     # The id of each candidate. Candidates are compared by identity of their node.
     _ids: dict[Candidate, str]
 
     def __init__(self, groups: Sequence[CandidateGroup]) -> None:
-        """Number the candidates c1, c2, ... across all groups, in page order."""
+        """Number the groups g1, g2, ... and the candidates c1, c2, ... in page order."""
         self._groups = list(groups)
+        self._groups_by_id = {}
         self._by_id = {}
         self._ids = {}
         for group in self._groups:
+            self._groups_by_id[f"g{len(self._groups_by_id) + 1}"] = group
             for candidate in group.candidates:
                 candidate_id = f"c{len(self._by_id) + 1}"
                 self._by_id[candidate_id] = candidate
@@ -48,12 +55,28 @@ class CandidateView:
 
     @property
     def ids(self) -> list[str]:
-        """Every id that was offered."""
+        """Every candidate id that was offered."""
         return list(self._by_id)
+
+    def offer(self) -> Offer:
+        """The group and candidate ids in this view, for checking an answer against."""
+        return Offer(
+            {
+                group_id: [self._ids[candidate] for candidate in group.candidates]
+                for group_id, group in self._groups_by_id.items()
+            }
+        )
 
     def id_of(self, candidate: Candidate) -> str:
         """The id given to this candidate."""
         return self._ids[candidate]
+
+    def group_id_of(self, group: CandidateGroup) -> str:
+        """The id given to this group."""
+        for group_id, known in self._groups_by_id.items():
+            if known is group:
+                return group_id
+        raise ValueError("this group is not in the view")
 
     def find(self, candidate_id: str) -> Candidate | None:
         """The candidate with this id, or None if it was never offered."""
@@ -67,19 +90,23 @@ class CandidateView:
         raise ValueError(f"candidate {self._ids.get(candidate)} is not in this view")
 
     def surroundings(self, candidate: Candidate) -> list[str]:
-        """The nearest named elements around a candidate, nearest first, as `role "name"`.
+        """The nearest labelled regions around a candidate, nearest first, as `role "name"`.
 
         The search stops at the candidate's innermost scope, which the view already states.
         """
         group = self.group_of(candidate)
         boundary: Node | None = group.scopes[0].region_node if group.scopes else None
-        found: list[str] = []
-        for ancestor in candidate.node.ancestors():
-            if ancestor is boundary or len(found) == self._MAX_SURROUNDINGS:
-                break
-            if ancestor.name:
-                found.append(f'{ancestor.role} "{ancestor.name}"')
-        return found
+        return self._context(candidate.node, boundary)
+
+    def region_surroundings(self, group: CandidateGroup, index: int) -> list[str]:
+        """The nearest labelled regions around one scope region of a group, nearest first.
+
+        The search stops at the next scope region out, which the view already states. This is
+        what tells two regions with the same name apart, such as the "Individual 1" under
+        "Applicant Details" and the one under "Guarantor Details".
+        """
+        outer = group.scopes[index + 1].region_node if index + 1 < len(group.scopes) else None
+        return self._context(group.scopes[index].region_node, outer)
 
     def describe(self, candidate: Candidate) -> str:
         """A one-line description for error messages, such as `button "Save" in Login`."""
@@ -92,3 +119,14 @@ class CandidateView:
         if around:
             what += " under " + ", ".join(around)
         return what
+
+    def _context(self, node: Node, boundary: Node | None) -> list[str]:
+        """Labelled ancestors of a node, nearest first, stopping at the boundary or the limit."""
+        found: list[str] = []
+        for ancestor in node.ancestors():
+            if ancestor is boundary or len(found) == self._MAX_SURROUNDINGS:
+                break
+            marker = ScopeMarkers.labelling(ancestor)
+            if marker is not None:
+                found.append(f'{marker.node.role} "{marker.node.label}"')
+        return found

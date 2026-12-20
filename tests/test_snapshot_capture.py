@@ -22,10 +22,10 @@ def scripted(*texts: str):
 async def test_stable_page_takes_two_snapshots() -> None:
     """A page that is already stable settles after two snapshots."""
     capturer = SnapshotCapturer(scripted('- button "A" [ref=e1]'), interval=0)
-    tree = await capturer.capture()
-    assert capturer.last_attempts == 2
-    assert capturer.last_settled
-    assert tree.nodes[0].name == "A"
+    captured = await capturer.capture()
+    assert captured.attempts == 2
+    assert captured.settled
+    assert captured.tree.nodes[0].name == "A"
 
 
 async def test_waits_until_the_page_stops_changing() -> None:
@@ -34,10 +34,10 @@ async def test_waits_until_the_page_stops_changing() -> None:
         scripted('- button "A" [ref=e1]', '- button "B" [ref=e1]', '- button "C" [ref=e1]'),
         interval=0,
     )
-    tree = await capturer.capture()
-    assert tree.nodes[0].name == "C"
-    assert capturer.last_attempts == 4
-    assert capturer.last_settled
+    captured = await capturer.capture()
+    assert captured.tree.nodes[0].name == "C"
+    assert captured.attempts == 4
+    assert captured.settled
 
 
 async def test_page_that_never_settles_returns_latest_after_timeout() -> None:
@@ -51,10 +51,10 @@ async def test_page_that_never_settles_returns_latest_after_timeout() -> None:
         return f'- button "tick {counter}" [ref=e1]'
 
     capturer = SnapshotCapturer(take, timeout=0.05, interval=0.01)
-    tree = await capturer.capture()
-    assert not capturer.last_settled
-    assert tree.nodes[0].name.startswith("tick")
-    assert capturer.last_text is not None
+    captured = await capturer.capture()
+    assert not captured.settled
+    assert captured.tree.nodes[0].name.startswith("tick")
+    assert "tick" in captured.text
 
 
 @pytest.fixture
@@ -73,15 +73,14 @@ async def browser_page() -> AsyncIterator:
 async def test_captures_a_live_page(browser_page) -> None:
     """Capturing a real page finds its button with a ref."""
     await browser_page.set_content("<h1>Hi</h1><button>Go</button>")
-    capturer = SnapshotCapturer.for_page(browser_page, interval=0.01)
-    tree = await capturer.capture()
-    assert find(tree, "button", "Go").ref is not None
-    assert capturer.last_settled
+    captured = await SnapshotCapturer.for_page(browser_page, interval=0.01).capture()
+    assert find(captured.tree, "button", "Go").ref is not None
+    assert captured.settled
 
 
 async def test_refs_resolve_to_the_same_element(browser_page) -> None:
     """A ref from the snapshot locates the element it described."""
     await browser_page.set_content("<button>One</button><button>Two</button>")
-    tree = await SnapshotCapturer.for_page(browser_page, interval=0.01).capture()
-    ref = find(tree, "button", "Two").ref
+    captured = await SnapshotCapturer.for_page(browser_page, interval=0.01).capture()
+    ref = find(captured.tree, "button", "Two").ref
     assert await browser_page.locator(f"aria-ref={ref}").text_content() == "Two"

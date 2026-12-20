@@ -211,7 +211,7 @@ def test_control_word_does_not_affect_narrowing() -> None:
 
 def test_aria_roles_come_from_playwright() -> None:
     """The role list is read from Playwright, not hand-written."""
-    from plainwright.engine.resolve.find.narrower import ARIA_ROLES
+    from plainwright.engine.resolve.find.markers import ARIA_ROLES
 
     assert {"button", "link", "combobox", "menuitem"} <= ARIA_ROLES
     assert "dropdown" not in ARIA_ROLES  # not an ARIA role, so it can only ever be ignored

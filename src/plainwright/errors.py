@@ -45,7 +45,8 @@ class InstructionError(PlainwrightError):
 class NotFoundError(PlainwrightError):
     """Nothing on the page matches the instruction."""
 
-    # The words the author wrote for the target.
+    # What was not found, in words that fit the message: "the target 'Save'", "the scope
+    # 'Login'", or "'Save' inside 'Login'" when each exists but not together.
     wanted: str
     # The nearest labels on the page, to help fix a typo. May be empty.
     suggestions: list[str]
@@ -54,7 +55,7 @@ class NotFoundError(PlainwrightError):
 
     def __init__(self, wanted: str, suggestions: list[str], trace: str) -> None:
         """Build a message with the nearest labels and the trace."""
-        lines = [f"Nothing on the page matches {wanted!r}."]
+        lines = [f"Nothing on the page matches {wanted}."]
         if suggestions:
             lines.append("Nearest labels on the page: " + ", ".join(repr(s) for s in suggestions))
         lines.append("What was checked:")
@@ -105,5 +106,9 @@ class ActionError(PlainwrightError):
         self.reason = reason
 
 
+class ModelAnswerError(PlainwrightError):
+    """A model call ended without an answer the program can use, even after its retries."""
+
+
 class ChoiceError(PlainwrightError):
-    """The model's answer could not be used, for example an id that was never offered."""
+    """The picker's answer could not be used, for example an id that was never offered."""

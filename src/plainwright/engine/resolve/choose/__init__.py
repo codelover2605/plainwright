@@ -1,17 +1,30 @@
+"""Choose the one candidate an instruction means, asking a model only when code cannot.
+
+chooser.py         CandidateChooser: the decision, with the code shortcuts
+candidate_view.py  gives every group and candidate a short id
+renderer.py        writes the view as YAML for the model
+offer.py           what was shown, and the one check of an answer against it
+pick.py            Pick (an answer) and CandidatePicker (what answers)
+selection.py       Selection: the outcome
+llm_picker/        the picker that asks a model
+"""
+
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.chooser import CandidateChooser
-from plainwright.engine.resolve.choose.picker import CandidatePicker, Pick
-from plainwright.engine.resolve.choose.pydantic_ai_picker import PydanticAIPicker
-from plainwright.engine.resolve.choose.renderer import JsonViewRenderer, ViewRenderer
+from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
+from plainwright.engine.resolve.choose.offer import Offer
+from plainwright.engine.resolve.choose.pick import CandidatePicker, Pick
+from plainwright.engine.resolve.choose.renderer import ViewRenderer, YamlViewRenderer
 from plainwright.engine.resolve.choose.selection import Selection
 
 __all__ = [
     "CandidateChooser",
     "CandidatePicker",
     "CandidateView",
-    "JsonViewRenderer",
+    "LlmCandidatePicker",
+    "Offer",
     "Pick",
-    "PydanticAIPicker",
     "Selection",
     "ViewRenderer",
+    "YamlViewRenderer",
 ]

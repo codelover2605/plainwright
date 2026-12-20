@@ -1,31 +1,43 @@
-"""Which model plainwright asks, and how many candidates it may be shown."""
+"""Which model plainwright asks, and the one way every model call is made."""
 
 from __future__ import annotations
 
-import json
 import os
-from pathlib import Path
-from typing import Any
+from collections.abc import Callable
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic_ai.models import Model, infer_model
+from pydantic_ai.usage import RunUsage
 
-# <consumer root>/config/llm.json
-_CONFIG_FILE = Path("config") / "llm.json"
+from plainwright.config import ProjectConfig
+from plainwright.errors import ModelAnswerError
+from plainwright.usage import ModelCall, UsageLedger
+
+# What a call is given besides its prompt (the sentence, the offered ids) and what it returns.
+Deps = TypeVar("Deps")
+Output = TypeVar("Output", bound=BaseModel)
 
 
 class LlmSettings(BaseModel):
     """The validated model settings.
 
-    Layered, lowest to highest: ``config/llm.json`` in the working directory (the consumer's
-    project root), then the ``LLM_MODEL`` and ``LLM_MAX_CANDIDATES`` environment variables.
-    There is no default model, so nothing is billed until the author picks one.
-    API keys are never read here. The provider's own environment variable supplies them
-    (for OpenAI, ``OPENAI_API_KEY``).
+    Read from ``.env`` and the environment, and from ``config/llm.json``. Environment variables
+    win over the file. The model is named in one of two ways:
+
+      - ``LLM_PROVIDER=google`` and ``LLM_MODEL=gemini-3.5-flash-lite``
+      - ``LLM_MODEL=google:gemini-3.5-flash-lite``, with no provider variable
+
+    There is no default model, so nothing is billed until the author picks one. API keys are
+    never read here: the provider's own variable supplies them (``GEMINI_API_KEY``,
+    ``OPENAI_API_KEY``).
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    # The model as "provider:name", such as "openai:<model name>".
+    # The model as "provider:name", such as "google:gemini-3.5-flash-lite".
     model: str
     # The most candidates that may be sent to the model for one step. It bounds the prompt.
     max_candidates: int = Field(default=25, ge=2)
@@ -35,17 +47,117 @@ class LlmSettings(BaseModel):
     @classmethod
     def load(cls) -> LlmSettings:
         """Read the settings. Raises ValueError, with what to do, when no model is set."""
-        merged: dict[str, Any] = {}
-        user_file = Path.cwd() / _CONFIG_FILE
-        if user_file.is_file():
-            merged.update(json.loads(user_file.read_text("utf-8")))
-        if model := os.environ.get("LLM_MODEL"):
-            merged["model"] = model
-        if max_candidates := os.environ.get("LLM_MAX_CANDIDATES"):
-            merged["max_candidates"] = max_candidates  # pydantic turns "25" into 25
-        if not merged.get("model"):
-            raise ValueError(
-                "No model is configured. Set LLM_MODEL (for example openai:<model name>) "
-                f"or add a 'model' to {_CONFIG_FILE.as_posix()}."
-            )
+        ProjectConfig.load_env_file()
+        merged = ProjectConfig.read_json("llm")
+        for variable, key in (
+            ("LLM_PROVIDER", "provider"),
+            ("LLM_MODEL", "model"),
+            ("LLM_MAX_CANDIDATES", "max_candidates"),
+        ):
+            if value := os.environ.get(variable):
+                merged[key] = value  # pydantic turns "25" into 25
+
+        provider = merged.pop("provider", None)
+        merged["model"] = cls._join_provider(provider, merged.get("model"))
         return cls(**merged)
+
+    @staticmethod
+    def _join_provider(provider: str | None, model: str | None) -> str:
+        """Make "provider:name" from the two parts, or accept a model that already has both."""
+        if not model:
+            raise ValueError(
+                "No model is configured. Set LLM_PROVIDER and LLM_MODEL (for example "
+                "google and gemini-3.5-flash-lite), in .env, the environment or "
+                f"{ProjectConfig.describe_json('llm')}."
+            )
+        if ":" in model:
+            return model
+        if not provider:
+            raise ValueError(
+                f"The model {model!r} has no provider. Set LLM_PROVIDER (for example google or "
+                "openai), or write the model as provider:name."
+            )
+        return f"{provider}:{model}"
+
+
+class LlmRunner(Generic[Deps, Output]):
+    """Makes one kind of model call: sends a prompt, checks the answer, records the tokens.
+
+    The parser and the picker each own one runner. They supply what differs: the prompt, the
+    shape of the answer, and a check on it. The runner supplies everything else, so every
+    model call in plainwright is made, retried and counted the same way.
+    """
+
+    # The Pydantic AI agent that sends the requests.
+    _agent: Agent[Deps, Output]
+    # What the call is for, such as "parse" or "pick". Recorded with its usage.
+    _stage: str
+    # The version of the prompt, recorded with its usage.
+    _prompt_version: int
+    # The model's name, recorded with its usage.
+    _model_name: str
+    # Where token use is recorded. None records nothing.
+    _ledger: UsageLedger | None
+
+    def __init__(
+        self,
+        *,
+        stage: str,
+        prompt_version: int,
+        model: Model | str,
+        output_type: type[Output],
+        instructions: str,
+        deps_type: type[Deps],
+        check: Callable[[RunContext[Deps], Output], Output],
+        retries: int,
+        ledger: UsageLedger | None,
+    ) -> None:
+        """Set up the call.
+
+        ``model`` is a "provider:name" string or a Pydantic AI model object. A string is turned
+        into a model now, so a missing API key fails here with the provider's own message and
+        not in the middle of a test run.
+
+        ``check`` looks at each answer. It returns the answer when it is fine, and raises
+        ``ModelRetry`` with the reason when it is not, which sends the reason back to the model.
+        After ``retries`` such corrections the call fails.
+        """
+        model_object = infer_model(model) if isinstance(model, str) else model
+        self._stage = stage
+        self._prompt_version = prompt_version
+        self._model_name = UsageLedger.label_of(model_object)
+        self._ledger = ledger
+        self._agent = Agent(
+            model_object,
+            output_type=output_type,
+            instructions=instructions,
+            deps_type=deps_type,
+            retries=retries,
+        )
+        self._agent.output_validator(check)
+
+    async def run(self, prompt: str, deps: Deps) -> Output:
+        """Send the prompt and return the checked answer.
+
+        Raises ``ModelAnswerError`` when the model still gives no usable answer after its
+        retries. The tokens are recorded whenever a ledger was given.
+        """
+        try:
+            run = await self._agent.run(prompt, deps=deps)
+        except UnexpectedModelBehavior as error:
+            raise ModelAnswerError(str(error)) from error
+        if self._ledger is not None:
+            self._ledger.record(self._call_from(run.usage))
+        return run.output
+
+    def _call_from(self, usage: RunUsage) -> ModelCall:
+        """The ledger entry for one finished run."""
+        return ModelCall(
+            stage=self._stage,
+            model=self._model_name,
+            prompt_version=self._prompt_version,
+            requests=usage.requests,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            details=dict(usage.details or {}),
+        )

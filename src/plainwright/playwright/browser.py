@@ -6,7 +6,6 @@ import json
 import os
 import re
 from importlib import resources
-from pathlib import Path
 from typing import Any, Self
 
 from playwright.async_api import (
@@ -18,9 +17,10 @@ from playwright.async_api import (
 )
 from pydantic import BaseModel, ConfigDict
 
+from plainwright.config import ProjectConfig
+
 _SUPPORTED_BROWSERS = ("chromium", "firefox", "webkit")
 _DEFAULT_BROWSER = "chromium"
-_CONFIG_DIR = "config"  # <consumer root>/config/<browser>.json
 
 
 class _Viewport(BaseModel):
@@ -54,7 +54,8 @@ class PlaywrightManager:
       1. packaged defaults (``assets/browser_config.json``)
       2. ``config/<browser>.json`` in the working directory (the consumer's project root);
          top-level keys replace the defaults, so give a complete ``viewport`` if you set one
-      3. ``HEADLESS`` (``true``/``false``) and ``VIEWPORT`` (``1280x720``) env vars
+      3. ``HEADLESS`` (``true``/``false``) and ``VIEWPORT`` (``1280x720``) env vars, which can
+         also be set in a ``.env`` file in the working directory
 
     Usage::
 
@@ -71,6 +72,7 @@ class PlaywrightManager:
 
     def __init__(self) -> None:
         """Read the browser name and settings. Nothing is launched until start()."""
+        ProjectConfig.load_env_file()
         # chromium, firefox or webkit, from the BROWSER env var.
         self._browser_name = self._resolve_browser_name()
         # Headless and viewport after layering defaults, the config file and env vars.
@@ -162,9 +164,7 @@ class PlaywrightManager:
             .read_text("utf-8")
         )
 
-        user_file = Path.cwd() / _CONFIG_DIR / f"{browser_name}.json"
-        if user_file.is_file():
-            merged.update(json.loads(user_file.read_text("utf-8")))
+        merged.update(ProjectConfig.read_json(browser_name))
 
         if headless := os.environ.get("HEADLESS"):
             merged["headless"] = headless  # pydantic coerces "true"/"false"/"1"/"0"/...

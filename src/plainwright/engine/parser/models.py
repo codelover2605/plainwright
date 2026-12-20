@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,9 @@ class Instruction:
     scopes: tuple[Element, ...] = ()
     # The text to type or the option to select, when the action takes one.
     value: str | None = None
+    # The sentence the author wrote, so a later stage can read the intent as worded. It is left
+    # out of comparisons: two readings with the same parts are the same instruction.
+    source: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)

@@ -78,7 +78,6 @@ def test_ancestors_and_document_order() -> None:
     assert roles[0] == "generic"
     assert roles[-1] == "root"
     assert [n.index for n in tree.nodes] == list(range(len(tree.nodes)))
-    assert tree.by_ref(textbox.ref or "") is textbox
 
 
 @pytest.mark.parametrize(

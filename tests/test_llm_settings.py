@@ -52,3 +52,47 @@ def test_candidate_cap_must_allow_a_choice(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("LLM_MAX_CANDIDATES", "1")
     with pytest.raises(ValidationError):
         LlmSettings.load()
+
+
+def test_provider_and_model_are_joined(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LLM_PROVIDER and LLM_MODEL together make the provider:name that Pydantic AI expects."""
+    monkeypatch.setenv("LLM_PROVIDER", "google")
+    monkeypatch.setenv("LLM_MODEL", "gemini-3.5-flash-lite")
+    assert LlmSettings.load().model == "google:gemini-3.5-flash-lite"
+
+
+def test_a_model_that_already_has_a_provider_is_left_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """provider:name in LLM_MODEL wins, so there is one obvious way to be exact."""
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "google:gemini-3.5-flash-lite")
+    assert LlmSettings.load().model == "google:gemini-3.5-flash-lite"
+
+
+def test_a_model_without_a_provider_says_what_to_do(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bare model name cannot be guessed at, so the error names the variable to set."""
+    monkeypatch.setenv("LLM_MODEL", "gemini-3.5-flash-lite")
+    with pytest.raises(ValueError, match="LLM_PROVIDER"):
+        LlmSettings.load()
+
+
+def test_the_env_file_is_read(project_root) -> None:
+    """A .env file in the project root configures the model, so no shell setup is needed."""
+    (project_root / ".env").write_text("LLM_PROVIDER=google\nLLM_MODEL=gemini-3.5-flash-lite\n")
+    assert LlmSettings.load().model == "google:gemini-3.5-flash-lite"
+
+
+def test_real_environment_variables_beat_the_env_file(
+    project_root, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CI and the shell can override a developer's local .env."""
+    (project_root / ".env").write_text("LLM_MODEL=openai:from-file\n")
+    monkeypatch.setenv("LLM_MODEL", "openai:from-shell")
+    assert LlmSettings.load().model == "openai:from-shell"
+
+
+def test_the_provider_can_come_from_the_config_file(write_llm_config) -> None:
+    """config/llm.json may split the model the same way."""
+    write_llm_config({"provider": "google", "model": "gemini-3.5-flash-lite"})
+    assert LlmSettings.load().model == "google:gemini-3.5-flash-lite"

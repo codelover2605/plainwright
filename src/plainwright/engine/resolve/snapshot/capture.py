@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 from playwright.async_api import Page
 
@@ -13,6 +14,21 @@ from plainwright.engine.resolve.snapshot.tree import SnapshotTree
 
 # A function that returns the page's snapshot text.
 TakeText = Callable[[], Awaitable[str]]
+
+
+@dataclass(frozen=True)
+class CapturedSnapshot:
+    """A page snapshot and how it was taken."""
+
+    # The parsed snapshot.
+    tree: SnapshotTree
+    # The raw snapshot text, for traces and debugging.
+    text: str
+    # How many snapshots were taken before this one was accepted.
+    attempts: int
+    # True when two snapshots in a row matched. False when the page never went quiet and the
+    # latest snapshot was used after the timeout.
+    settled: bool
 
 
 class SnapshotCapturer:
@@ -24,12 +40,12 @@ class SnapshotCapturer:
     a page with a spinner or clock never goes quiet, and a step should still be attempted.
     """
 
-    # The raw text of the last capture, for traces and debugging.
-    last_text: str | None
-    # How many snapshots the last capture took.
-    last_attempts: int
-    # Whether the last capture ended because two snapshots matched.
-    last_settled: bool
+    # Where the snapshot text comes from.
+    _take_text: TakeText
+    # How long to wait for the page to settle, in seconds.
+    _timeout: float
+    # The pause between two looks, in seconds.
+    _interval: float
 
     def __init__(
         self,
@@ -42,9 +58,6 @@ class SnapshotCapturer:
         self._take_text = take_text
         self._timeout = timeout
         self._interval = interval
-        self.last_text = None
-        self.last_attempts = 0
-        self.last_settled = False
 
     @classmethod
     def for_page(cls, page: Page, **kwargs: float) -> SnapshotCapturer:
@@ -56,7 +69,7 @@ class SnapshotCapturer:
 
         return cls(take, **kwargs)
 
-    async def capture(self) -> SnapshotTree:
+    async def capture(self) -> CapturedSnapshot:
         """Snapshot the page until it stops changing, then parse it."""
         deadline = time.monotonic() + self._timeout
         previous = await self._take_text()
@@ -70,7 +83,5 @@ class SnapshotCapturer:
                 settled = True
                 break
             previous = current
-        self.last_text = previous
-        self.last_attempts = attempts
-        self.last_settled = settled
-        return SnapshotParser().parse(previous)
+        tree = SnapshotParser().parse(previous)
+        return CapturedSnapshot(tree=tree, text=previous, attempts=attempts, settled=settled)

@@ -1,27 +1,33 @@
-import json
+import yaml
 
 from plainwright.engine.parser import Element, Instruction
-from plainwright.engine.resolve.choose import CandidateView, JsonViewRenderer
+from plainwright.engine.resolve.choose import CandidateView, YamlViewRenderer
 from plainwright.engine.resolve.find import Narrower
 from snapshot_helpers import load_tree
 
 
-def build(page: str, target: str, *scopes: str):
+def build(page: str, target: str, *scopes: str, source: str = ""):
     """Narrow a fixture page and build the view, returning the instruction too."""
     instruction = Instruction(
         action="click",
         target=Element(target),
         scopes=tuple(Element(s) for s in scopes),
+        source=source,
     )
     result = Narrower(load_tree(page)).find_candidates(instruction)
     return instruction, result, CandidateView(result.groups)
 
 
+def render_parsed(page: str, target: str, *scopes: str, source: str = "") -> dict:
+    """Render the view, then read it back with a real YAML parser."""
+    instruction, _, view = build(page, target, *scopes, source=source)
+    return yaml.safe_load(YamlViewRenderer().render(instruction, view))
+
+
 def rendered_candidates(page: str, target: str, *scopes: str) -> list[dict]:
-    """Render the view and return each candidate line as a dict."""
-    instruction, _, view = build(page, target, *scopes)
-    lines = JsonViewRenderer().render(instruction, view).splitlines()
-    return [json.loads(line) for line in lines if line.startswith("  ")]
+    """Render the view and return every candidate, across groups, as a dict."""
+    parsed = render_parsed(page, target, *scopes)
+    return [item for group in parsed["candidates"] for item in group["items"]]
 
 
 def test_ids_run_across_groups_in_page_order() -> None:
@@ -83,14 +89,75 @@ def test_describe_names_the_scopes() -> None:
     assert view.describe(result.candidates[0]) == 'button "Save" in Register'
 
 
-def test_json_rendering_is_compact_and_drops_empty_fields() -> None:
-    """One JSON object per line, with no nulls, falses or empty lists."""
-    instruction, _, view = build("login_register", "Save", "Login")
-    lines = JsonViewRenderer().render(instruction, view).splitlines()
-    assert json.loads(lines[0]) == {
-        "task": {"action": "click", "target": "Save", "scopes": ["Login"]}
+def test_rendering_is_valid_yaml_in_three_parts() -> None:
+    """The sentence, the parsed task, and the candidates, each readable by a YAML parser."""
+    parsed = render_parsed(
+        "login_register", "Save", "Login", source='click the Save button within "Login"'
+    )
+    assert parsed["instruction"] == 'click the Save button within "Login"'
+    assert parsed["task"] == {
+        "action": "click",
+        "target": {"text": "Save"},
+        "scopes": [{"id": "s1", "text": "Login"}],
     }
-    assert json.loads(lines[1]) == {"in": [{"label": "Login", "kind": "heading"}]}
-    assert json.loads(lines[2]) == {"id": "c1", "role": "button", "name": "Save"}
-    assert lines[2].startswith("  ")
-    assert '": ' not in lines[2]  # no padding after colons
+    (group,) = parsed["candidates"]
+    assert group["group"] == "g1"
+    assert group["within"] == [{"scope": "s1", "label": "heading"}]
+    assert group["items"][0] == {"id": "c1", "role": "button", "name": "Save"}
+
+
+def test_same_named_regions_are_told_apart_by_what_surrounds_them() -> None:
+    """Both "Individual 1" regions carry the heading of the section they sit in."""
+    parsed = render_parsed("applicants", "First Name", "Individual 1")
+    first, second = parsed["candidates"]
+    assert (first["group"], second["group"]) == ("g1", "g2")
+    assert first["within"] == [
+        {"scope": "s1", "label": "heading", "under": ['heading "Applicant Details"']}
+    ]
+    assert second["within"] == [
+        {"scope": "s1", "label": "heading", "under": ['heading "Guarantor Details"']}
+    ]
+
+
+def test_the_offer_maps_each_group_to_its_candidates() -> None:
+    """What a picker's answer is checked against."""
+    _, _, view = build("applicants", "First Name", "Individual 1")
+    assert view.offer().groups == {"g1": ["c1"], "g2": ["c2"]}
+
+
+def test_the_target_and_scopes_share_the_element_shape() -> None:
+    """Control words and partial survive for the target and for scopes alike."""
+    instruction = Instruction(
+        action="type",
+        target=Element("First Name", control="field"),
+        scopes=(Element("Individual 1", control="section", partial=True),),
+        value="Ada",
+    )
+    result = Narrower(load_tree("applicants")).find_candidates(instruction)
+    parsed = yaml.safe_load(YamlViewRenderer().render(instruction, CandidateView(result.groups)))
+    assert parsed["task"]["target"] == {"text": "First Name", "control": "field"}
+    assert parsed["task"]["scopes"] == [
+        {"id": "s1", "text": "Individual 1", "control": "section", "partial": True}
+    ]
+    assert parsed["task"]["value"] == "Ada"
+
+
+def test_each_group_points_back_to_its_scopes_by_id() -> None:
+    """With two scopes written in either order, a group names both ids, innermost first."""
+    parsed = render_parsed("applicants", "First Name", "Applicant Details", "Individual 1")
+    ids = {scope["text"]: scope["id"] for scope in parsed["task"]["scopes"]}
+    assert ids == {"Applicant Details": "s1", "Individual 1": "s2"}
+    for group in parsed["candidates"]:
+        assert [entry["scope"] for entry in group["within"]] == ["s2", "s1"]
+        assert "under" not in group["within"][1]  # nothing labelled sits above Applicant Details
+
+
+def test_awkward_labels_cannot_break_the_structure() -> None:
+    """Colons, quotes and YAML keywords in what the page wrote stay inside their quotes."""
+    instruction = Instruction(
+        action="click", target=Element('Yes: "please"'), source='click Yes: "please"'
+    )
+    view = CandidateView([])
+    parsed = yaml.safe_load(YamlViewRenderer().render(instruction, view))
+    assert parsed["instruction"] == 'click Yes: "please"'
+    assert parsed["task"]["target"] == {"text": 'Yes: "please"'}

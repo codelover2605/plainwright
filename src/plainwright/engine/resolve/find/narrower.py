@@ -11,12 +11,8 @@ always use the same words, so the stage that chooses among candidates reads it i
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import get_args, get_type_hints
-
-from playwright.async_api import Page
-
 from plainwright.engine.parser import Element, Instruction
+from plainwright.engine.resolve.find.markers import ScopeMarker, ScopeMarkers
 from plainwright.engine.resolve.find.models import (
     Candidate,
     CandidateGroup,
@@ -25,22 +21,6 @@ from plainwright.engine.resolve.find.models import (
 )
 from plainwright.engine.resolve.find.text import TextMatcher
 from plainwright.engine.resolve.snapshot import Node, SnapshotTree
-
-# Every ARIA role Playwright accepts, read from the type of get_by_role's ``role`` argument
-# so the list always matches the installed Playwright and is never maintained by hand.
-ARIA_ROLES: frozenset[str] = frozenset(get_args(get_type_hints(Page.get_by_role)["role"]))
-
-
-@dataclass(frozen=True)
-class _ScopeMarker:
-    """A node whose words label a region of the page, and the region it labels."""
-
-    # The node carrying the words (a heading, a named element, a legend or a caption).
-    node: Node
-    # The node whose subtree the words cover.
-    region: Node
-    # How the node labels the region: "self", "heading", "legend" or "caption".
-    kind: str
 
 
 class Narrower:
@@ -84,6 +64,8 @@ class Narrower:
             members.sort(key=lambda candidate: (candidate.tier, candidate.node.index))
             result.groups.append(CandidateGroup(scopes=chain, candidates=tuple(members)))
         result.groups.sort(key=lambda group: group.candidates[0].node.index)
+        if not result.groups:
+            self._explain_missing(instruction, markers, result)
 
         result.trace.append(
             f"[result] {len(result.candidates)} candidate(s) in {len(result.groups)} group(s)"
@@ -120,6 +102,7 @@ class Narrower:
         if not innermost:
             labels = [node.label for node in self._tree.nodes if node.can_be_target and node.label]
             result.suggestions = matcher.suggest_similar(labels)
+            result.missing = f"the target {target.text!r}"
             result.trace.append(f"[miss] nothing on the page matches {target.text!r}")
         return innermost
 
@@ -127,20 +110,20 @@ class Narrower:
 
     def _find_scope_markers(
         self, scopes: tuple[Element, ...], result: NarrowResult
-    ) -> list[list[_ScopeMarker]]:
+    ) -> list[list[ScopeMarker]]:
         """For each scope term, find the nodes that label a region with those words.
 
         The result has one list per scope, in the same order as ``scopes``.
         """
-        markers_per_scope: list[list[_ScopeMarker]] = []
+        markers_per_scope: list[list[ScopeMarker]] = []
         for position, term in enumerate(scopes, start=1):
-            markers: list[_ScopeMarker] = []
+            markers: list[ScopeMarker] = []
             # Scopes never ignore spacing, so "identity verification" cannot match a camelCase name.
             matcher = TextMatcher(term.text, partial=term.partial, ignore_spacing=False)
             for node in self._tree.nodes:
                 if matcher.match(node.label) is None:
                     continue
-                marker = self._marker_for(node)
+                marker = ScopeMarkers.of(node)
                 if marker is None:
                     result.trace.append(
                         f"[scope-skip] scope {position} {term.text!r}: "
@@ -154,38 +137,35 @@ class Narrower:
             markers_per_scope.append(markers)
         return markers_per_scope
 
-    @staticmethod
-    def _marker_for(node: Node) -> _ScopeMarker | None:
-        """Say which region this node labels, or None if it labels none.
+    def _explain_missing(
+        self,
+        instruction: Instruction,
+        markers: list[list[ScopeMarker]],
+        result: NarrowResult,
+    ) -> None:
+        """Say what is missing when targets exist but no candidate sits inside every scope.
 
-        - A heading, legend or caption labels the element it sits in. A level-1 heading does
-          not: it sits beside every section instead of heading one.
-        - Any other node with an ARIA role and an accessible name labels itself: a dialog, a
-          group, a table, a list. The role does not matter, only that the page named it.
-        - Prose, which has text but no accessible name, never labels a region. That is why a
-          paragraph mentioning "Login" does not count as the Login section.
+        Either a scope labels no region at all, which is a wording problem the nearest labels
+        can help with, or each part exists on its own but never together.
         """
-        if node.role not in ARIA_ROLES:
-            return None
-        parent = node.parent
-        has_parent_element = parent is not None and parent.role != "root"
-        if node.role == "heading":
-            if node.level == 1 or not has_parent_element:
-                return None
-            return _ScopeMarker(node, parent, "heading")
-        if node.role == "legend" and has_parent_element:
-            return _ScopeMarker(node, parent, "legend")
-        if node.role == "caption" and has_parent_element:
-            return _ScopeMarker(node, parent, "caption")
-        if node.name:
-            return _ScopeMarker(node, node, "self")
-        return None
+        for scope, scope_markers in zip(instruction.scopes, markers, strict=True):
+            if scope_markers:
+                continue
+            labels = [node.label for node in self._tree.nodes if ScopeMarkers.of(node)]
+            matcher = TextMatcher(scope.text, partial=scope.partial, ignore_spacing=False)
+            result.missing = f"the scope {scope.text!r}"
+            result.suggestions = matcher.suggest_similar(label for label in labels if label)
+            result.trace.append(f"[miss] no region on the page is labelled {scope.text!r}")
+            return
+        scopes = " and ".join(repr(scope.text) for scope in instruction.scopes)
+        result.missing = f"{instruction.target.text!r} inside {scopes}"
+        result.trace.append(f"[miss] {instruction.target.text!r} exists, but not inside {scopes}")
 
     def _resolve_scope_chain(
         self,
         target: Node,
         scopes: tuple[Element, ...],
-        markers: list[list[_ScopeMarker]],
+        markers: list[list[ScopeMarker]],
     ) -> tuple[ScopeEntry, ...] | None:
         """Find a region around the target for every scope, then arrange them inner first.
 
@@ -201,7 +181,7 @@ class Narrower:
         with the scopes swapped both give Individual 1 first, then Applicant Details.
         """
         used: set[int] = set()
-        chosen: list[tuple[Element, _ScopeMarker]] = []
+        chosen: list[tuple[Element, ScopeMarker]] = []
         for position, scope in enumerate(scopes):
             around_target = []
             for marker in markers[position]:
@@ -210,7 +190,7 @@ class Narrower:
             # Regions around one node are all its ancestors, so a later index is deeper.
             around_target.sort(key=lambda marker: -marker.region.index)
 
-            picked: _ScopeMarker | None = None
+            picked: ScopeMarker | None = None
             for marker in around_target:
                 if id(marker.region) not in used:
                     picked = marker
