@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, async_playwright
+from pydantic_ai import models
 
 # Every variable plainwright, or the providers it uses, reads.
 _ENVIRONMENT = (
@@ -25,6 +26,8 @@ _ENVIRONMENT = (
 def project_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Run each test in an empty directory with none of the config env vars set."""
     monkeypatch.chdir(tmp_path)
+    # A request to a real model raises, whatever keys the machine has.
+    monkeypatch.setattr(models, "ALLOW_MODEL_REQUESTS", False)
     for var in _ENVIRONMENT:
         # Setting first makes pytest restore the variable afterwards, even if a test's
         # .env file adds it again.

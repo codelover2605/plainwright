@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from pydantic_ai import models
+
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "plainwright"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -68,3 +70,8 @@ def test_private_methods_come_last() -> None:
             elif seen_private:
                 misplaced.append(f"{name}: {cls.name}.{item.name}")
     assert misplaced == []
+
+
+def test_offline_tests_cannot_call_a_real_model() -> None:
+    """A test that forgets to script its model fails instead of spending money."""
+    assert models.ALLOW_MODEL_REQUESTS is False

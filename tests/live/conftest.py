@@ -1,14 +1,27 @@
 """Live tests use a real model and a real website, so they run only on purpose.
 
-Run them with `PLAINWRIGHT_LIVE=1`, after setting the model and its key in `.env`.
+Run them with `PLAINWRIGHT_LIVE=1`, after setting the model and its key in `.env`. Without it,
+every test in this folder is skipped.
 """
 
+import os
 from pathlib import Path
 
 import pytest
 
 # The repository root, where .env and config/ live.
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Skip this whole folder unless live tests were asked for."""
+    if os.environ.get("PLAINWRIGHT_LIVE") == "1":
+        return
+    here = Path(__file__).parent
+    skip = pytest.mark.skip(reason="live test: set PLAINWRIGHT_LIVE=1 to run it")
+    for item in items:
+        if here in item.path.parents:
+            item.add_marker(skip)
 
 
 @pytest.fixture(autouse=True)

@@ -22,11 +22,6 @@ from playwright.async_api import Page
 
 from plainwright import Plainwright
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("PLAINWRIGHT_LIVE") != "1",
-    reason="live test: set PLAINWRIGHT_LIVE=1 to run it",
-)
-
 SITE = "https://www.saucedemo.com"
 
 
