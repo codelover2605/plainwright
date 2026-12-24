@@ -90,6 +90,21 @@ class Narrower:
         ]
         return kept, ""
 
+    def longer_labels(self, instruction: Instruction) -> list[str]:
+        """Labels holding the target's name together with a word the reading ignored."""
+        name = " ".join(instruction.target.text.casefold().split())
+        phrases = [
+            phrase
+            for word in instruction.ignored
+            for phrase in (f"{word} {name}", f"{name} {word}")
+        ]
+        found = []
+        for node in self._tree.nodes:
+            label = f" {' '.join((node.label or '').casefold().split())} "
+            if any(f" {phrase} " in label for phrase in phrases):
+                found.append(node.label)
+        return list(dict.fromkeys(found))
+
     # --- targets -----------------------------------------------------------------------------
 
     def _find_target_candidates(

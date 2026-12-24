@@ -290,7 +290,9 @@ class SentenceCoverage:
                 continue
             # After the target's name, a condition says what is asked, so no word is harmless.
             asks = self._is_condition and any(covered[:position])
-            if asks or self._says_which_one(words, covered, position):
+            # A word straight after a name or value may be the rest of it: "Delete draft".
+            extends = position > 0 and covered[position - 1]
+            if asks or extends or self._says_which_one(words, covered, position):
                 lost.append(word.text)
             else:
                 ignored.append(word.text)
@@ -301,7 +303,8 @@ class SentenceCoverage:
             missing = " ".join(dict.fromkeys(lost))
             problems.append(
                 f"the reading leaves out or changes {missing!r}. If those words say which "
-                "element is meant, give them as a scope. Do not make a name longer to hold them."
+                "element is meant, give them as a scope. Words that are part of a name belong in the "
+                "name, and no other words do."
             )
         outside = [word.text for word, taken in zip(words, covered, strict=True) if not taken]
         problems.extend(self._verb_problems(verb, outside))

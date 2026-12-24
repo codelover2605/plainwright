@@ -28,7 +28,8 @@ class DraftChecker:
 
     The rules for each reading:
       - the name and the control word of the target and of each scope must appear in the
-        sentence. Case and spacing are ignored, because the page match ignores them too
+        sentence, as whole words: "C" is not a name in "click C#". Case and runs of spaces are
+        ignored, because the page match ignores them too
       - the value must appear exactly, including case, because it is typed or selected as given
       - ``type``, ``select``, ``has_value`` and ``contains`` need a value, and no other verb
         may have one
@@ -36,7 +37,8 @@ class DraftChecker:
       - a scope must be introduced by a word such as "within", or followed by a kind of
         container such as "row", so that "not" or "double" cannot pose as one
       - a control word must be a word for a kind of thing, never "not" or "next to Alice"
-      - a name is partial only when the sentence says so, such as "containing"
+      - a name is partial only when the sentence says so about that name, such as
+        "containing 'Ord'"
       - nothing the sentence says may be lost or changed (``SentenceCoverage``)
 
     Authors are free to use quotation marks or not. If the model leaves the marks around a
@@ -58,10 +60,13 @@ class DraftChecker:
     )
 
     # Words that say a name is only a fragment.
-    _PARTIAL_CUES = re.compile(
+    _PARTIAL_CUES = (
         r"\b(contain|containing|contains|start|starting|starts|begin|"
         r"beginning|begins|end|ending|ends|like|partial)\b"
     )
+
+    # What may stand between such a word and the fragment, as in "starting with the text".
+    _BEFORE_FRAGMENT = r"\s+((a|an|in|of|text|the|with|word|words)\s+)*[\"'\u2018\u201c]?"
 
     # Which words a sentence of this kind may use outside its names and value.
     _coverage: SentenceCoverage
@@ -112,11 +117,10 @@ class DraftChecker:
 
         if problems:
             raise InstructionError(raw, problems)
-        may_be_partial = bool(self._PARTIAL_CUES.search(sentence))
         return Instruction(
             action=draft.action,
-            target=self._to_element(target, may_be_partial),
-            scopes=tuple(self._to_element(scope, may_be_partial) for scope in scopes),
+            target=self._to_element(target, sentence),
+            scopes=tuple(self._to_element(scope, sentence) for scope in scopes),
             value=draft.value,
             source=raw,
             ignored=ignored,
@@ -133,7 +137,8 @@ class DraftChecker:
         self, label: str, element: DraftElement, sentence: str, problems: list[str]
     ) -> None:
         """An element's name, and its control word if it has one, must be wording from the sentence."""
-        self._check_name(label, element.text, sentence, problems)
+        fragment = element.partial and self._is_called_partial(element.text, sentence)
+        self._check_name(label, element.text, sentence, problems, fragment=fragment)
         if element.control is None:
             return
         self._check_name(f"{label}'s control word", element.control, sentence, problems)
@@ -147,11 +152,19 @@ class DraftChecker:
                 f"the {label}'s control word {element.control!r} is not a kind of thing."
             )
 
-    def _check_name(self, label: str, text: str, sentence: str, problems: list[str]) -> None:
-        """A name must be non-empty and wording from the sentence."""
+    def _check_name(
+        self,
+        label: str,
+        text: str,
+        sentence: str,
+        problems: list[str],
+        *,
+        fragment: bool = False,
+    ) -> None:
+        """A name must be non-empty and whole words from the sentence, unless a ``fragment``."""
         if not text.strip():
             problems.append(f"the {label} is empty.")
-        elif self._fold(text) not in sentence:
+        elif not self._is_written(self._fold(text), sentence, fragment=fragment):
             problems.append(
                 f"the {label} {text!r} is not wording from the instruction. "
                 "Copy it exactly, and do not invent or correct names."
@@ -164,7 +177,7 @@ class DraftChecker:
         containers = "|".join(sorted(Vocabulary.CONTAINERS))
         # "within the section containing Alice" introduces Alice.
         described = rf"(({'|'.join(sorted(Vocabulary.KINDS))})\s+)?"
-        fragment = rf"(({self._PARTIAL_CUES.pattern})\s+)?"
+        fragment = rf"(({self._PARTIAL_CUES})\s+)?"
         before = rf"{self._INTRODUCES_SCOPE}{described}{fragment}{quote}{name}(?!\w)"
         after = rf"(?<!\w){name}{quote}\s+({containers})\b"
         if not re.search(before, sentence) and not re.search(after, sentence):
@@ -173,10 +186,22 @@ class DraftChecker:
                 "within or in introduce one."
             )
 
+    def _is_called_partial(self, name: str, sentence: str) -> bool:
+        """True when the sentence says this name is only a fragment."""
+        written = re.escape(self._fold(name))
+        return bool(re.search(self._PARTIAL_CUES + self._BEFORE_FRAGMENT + written, sentence))
+
     @staticmethod
-    def _to_element(draft: DraftElement, may_be_partial: bool) -> Element:
+    def _is_written(name: str, sentence: str, *, fragment: bool) -> bool:
+        """True when the name is in the sentence and, unless a fragment, is not cut out of a word."""
+        if fragment:
+            return name in sentence
+        pattern = rf"(?<![\w\-+#]){re.escape(name)}(?![\w\-+#%])"
+        return re.search(pattern, sentence) is not None
+
+    def _to_element(self, draft: DraftElement, sentence: str) -> Element:
         """The checked draft element as the Element the rest of the pipeline uses."""
-        partial = draft.partial and may_be_partial
+        partial = draft.partial and self._is_called_partial(draft.text, sentence)
         return Element(draft.text, control=draft.control, partial=partial)
 
     @staticmethod

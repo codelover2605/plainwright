@@ -6,6 +6,7 @@ from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose import CandidateChooser, PickMemory, Selection
 from plainwright.engine.resolve.find import Narrower, NarrowResult
 from plainwright.engine.resolve.snapshot import Node, SnapshotTree
+from plainwright.errors import AmbiguousError
 
 
 class PageView:
@@ -34,7 +35,18 @@ class PageView:
         return self._tree
 
     def match(self, instruction: Instruction, *, readable: bool = False) -> NarrowResult:
-        """Every element the instruction could mean. ``readable`` includes plain text."""
+        """Every element the instruction could mean. ``readable`` includes plain text.
+
+        Raises ``AmbiguousError`` when a word that was ignored belongs to a longer label on the
+        page: "click delete draft" may not click "draft" while there is a "Delete draft".
+        """
+        longer = self._narrower.longer_labels(instruction)
+        if longer:
+            raise AmbiguousError(
+                f"a word was left out of the name {instruction.target.text!r}, and the page has "
+                "a longer label that includes it. Put the whole name in quotation marks.",
+                [repr(label) for label in longer],
+            )
         return self._narrower.find_candidates(instruction, readable=readable)
 
     def within_scopes(self, nodes: list[Node], instruction: Instruction) -> tuple[list[Node], str]:

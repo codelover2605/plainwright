@@ -53,7 +53,10 @@ class ConditionSearch:
         best = self._parsed.best
         if best.action in PRESENCE_VERBS:
             return await self._look_for_presence(view)
-        found = view.match(best, readable=True)
+        try:
+            found = view.match(best, readable=True)
+        except AmbiguousError as error:
+            return Outcome(False, best, actual=error.reason, miss=error)
         if not found.candidates:
             actual = f"nothing matches {found.missing}"
             if found.suggestions:
