@@ -16,8 +16,8 @@ CheckVerb = Literal[
     "visible", "hidden", "enabled", "disabled", "checked", "unchecked", "has_value", "contains"
 ]
 
-# The same conditions as a tuple.
-CHECK_VERBS: tuple[str, ...] = get_args(CheckVerb)
+# Conditions about whether something is on the page. They need no single element.
+PRESENCE_VERBS: frozenset[str] = frozenset({"visible", "hidden"})
 
 # The one verb of an extract sentence: read the element's value or text.
 ReadVerb = Literal["read"]

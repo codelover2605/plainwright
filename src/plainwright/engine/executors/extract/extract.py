@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from playwright.async_api import Error as PlaywrightError
 
 from plainwright.engine.executors.base import Executor, StepResult
-from plainwright.engine.page import ElementReader
+from plainwright.engine.page import ElementReader, PageElements
 from plainwright.engine.parser import LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 from plainwright.errors import ExtractError
@@ -47,7 +47,7 @@ class Extract(Executor[ExtractResult]):
         """Find the element and read it."""
         outcome = await self._resolver.find(parsed, seconds, readable=True)
         try:
-            value = await self._reader.value(outcome.selection.candidate.node)
+            value = await self._reader.value(outcome.selection.node)
         except PlaywrightError as error:
-            raise ExtractError(str(error).strip().splitlines()[0]) from error
-        return ExtractResult(value=value, **self._common(sentence, parsed, outcome))
+            raise ExtractError(PageElements.reason_of(error)) from error
+        return ExtractResult(value=value, **self._step_fields(sentence, parsed, outcome))

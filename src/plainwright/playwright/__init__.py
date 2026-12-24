@@ -1,4 +1,7 @@
-"""Abstraction layer over Playwright. All direct Playwright usage lives in this package."""
+"""Browser lifecycle: start Playwright, a browser, a context and a page.
+
+Working with elements on a page is in ``plainwright.engine.page``.
+"""
 
 from plainwright.playwright.browser import PlaywrightManager
 

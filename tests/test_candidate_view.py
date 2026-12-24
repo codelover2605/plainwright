@@ -33,7 +33,7 @@ def rendered_candidates(page: str, target: str, *scopes: str) -> list[dict]:
 def test_ids_run_across_groups_in_page_order() -> None:
     """Candidates are numbered c1, c2, ... over every group."""
     _, result, view = build("applicants", "First Name", "Individual 1")
-    assert view.ids == ["c1", "c2"]
+    assert [view.id_of(candidate) for candidate in view.candidates] == ["c1", "c2"]
     assert view.candidates == result.candidates
     assert len(view.groups) == 2
 

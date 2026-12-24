@@ -60,14 +60,16 @@ class SnapshotCapturer:
         self._interval = interval
 
     @classmethod
-    def for_page(cls, page: Page, **kwargs: float) -> SnapshotCapturer:
+    def for_page(
+        cls, page: Page, *, timeout: float = 3.0, interval: float = 0.15
+    ) -> SnapshotCapturer:
         """A capturer that reads the AI-mode snapshot of a live Playwright page."""
 
         async def take() -> str:
             """Read the AI-mode snapshot text from the page."""
             return await page.aria_snapshot(mode="ai")
 
-        return cls(take, **kwargs)
+        return cls(take, timeout=timeout, interval=interval)
 
     async def capture(self) -> CapturedSnapshot:
         """Snapshot the page until it stops changing, then parse it."""

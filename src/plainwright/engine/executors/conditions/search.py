@@ -5,13 +5,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from plainwright.engine.executors.conditions.judge import ConditionJudge
-from plainwright.engine.parser import Instruction, ParseResult
+from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
 from plainwright.engine.resolve.choose import Selection
 from plainwright.engine.resolve.find import NarrowResult
-
-# Conditions about whether something is on the page. They need no single element.
-_PRESENCE = ("visible", "hidden")
 
 
 class ConditionSearch:
@@ -46,7 +43,7 @@ class ConditionSearch:
             if not found.candidates:
                 first_miss = first_miss or f"nothing matches {found.missing}"
                 continue
-            if instruction.action in _PRESENCE:
+            if instruction.action in PRESENCE_VERBS:
                 return Outcome(
                     instruction.action == "visible",
                     instruction,

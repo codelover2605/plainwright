@@ -7,12 +7,12 @@ from pathlib import Path
 from playwright.async_api import Page
 
 from llm_helpers import scripted_model
-from plainwright.engine.executors.act import Act, ActionPerformer
+from plainwright.engine.executors.act import Act
 from plainwright.engine.executors.assertion import Assert
 from plainwright.engine.executors.conditions import ConditionJudge
 from plainwright.engine.executors.extract import Extract
 from plainwright.engine.executors.wait import Wait
-from plainwright.engine.page import ElementReader
+from plainwright.engine.page import ActionPerformer, ElementReader, PageElements
 from plainwright.engine.parser import (
     ACT_PARSING,
     CONDITION_PARSING,
@@ -79,7 +79,7 @@ class Scripted:
 
     def act(self, *, seconds: float = 3.0, action_timeout_ms: int = 1000) -> Act:
         """An Act executor."""
-        performer = ActionPerformer(self._page, timeout_ms=action_timeout_ms)
+        performer = ActionPerformer(PageElements(self._page), timeout_ms=action_timeout_ms)
         return Act(self._parser(ACT_PARSING), self._resolver, performer, seconds=seconds)
 
     def wait(self, *, seconds: float = 4.0) -> Wait:
@@ -94,7 +94,7 @@ class Scripted:
 
     def extract(self, *, seconds: float = 0.2) -> Extract:
         """An Extract executor."""
-        reader = ElementReader(self._page)
+        reader = ElementReader(PageElements(self._page))
         return Extract(self._parser(EXTRACT_PARSING), self._resolver, reader, seconds=seconds)
 
     def _parser(self, task: object) -> LlmInstructionParser:
@@ -103,4 +103,4 @@ class Scripted:
 
     def _judge(self) -> ConditionJudge:
         """A judge for this page."""
-        return ConditionJudge(ElementReader(self._page))
+        return ConditionJudge(ElementReader(PageElements(self._page)))

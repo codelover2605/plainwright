@@ -6,6 +6,6 @@ choose/    pick the one candidate, asking a model only when code cannot
 resolver/  look at the page until a step has what it needs
 """
 
-from plainwright.engine.resolve.resolver import Outcome, PageView, Resolver
+from plainwright.engine.resolve.resolver import Outcome, PageView, Resolver, Search
 
-__all__ = ["Outcome", "PageView", "Resolver"]
+__all__ = ["Outcome", "PageView", "Resolver", "Search"]

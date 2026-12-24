@@ -7,6 +7,7 @@ from typing import Literal
 
 from plainwright.engine.resolve.choose.pick import Pick
 from plainwright.engine.resolve.find import Candidate, CandidateGroup
+from plainwright.engine.resolve.snapshot import Node
 
 
 @dataclass(frozen=True)
@@ -21,9 +22,14 @@ class Selection:
     pick: Pick | None = None
 
     @property
+    def node(self) -> Node:
+        """The chosen element's node in the snapshot."""
+        return self.candidate.node
+
+    @property
     def description(self) -> str:
         """The element in one line for messages, such as `button "Save" in Login`."""
-        node = self.candidate.node
+        node = self.node
         text = f'{node.role} "{node.label or ""}"'
         if self.group.scopes:
             text += " in " + " > ".join(scope.wording for scope in self.group.scopes)

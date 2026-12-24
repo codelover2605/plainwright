@@ -75,14 +75,6 @@ class Node:
             node = node.parent
         return found
 
-    def descendants(self) -> list[Node]:
-        """Everything below this node, in document order."""
-        found: list[Node] = []
-        for child in self.children:
-            found.append(child)
-            found.extend(child.descendants())
-        return found
-
     def is_ancestor_of(self, other: Node) -> bool:
         """True when ``other`` sits somewhere below this node."""
         node = other.parent

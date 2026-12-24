@@ -32,6 +32,20 @@ was chosen, the number of looks and the rejected readings.
 Every step also raises `InstructionError` for a sentence that cannot be read, `AmbiguousError`
 or `ChoiceError` when one element cannot be chosen, and act and extract raise `NotFoundError`.
 
+### Following one step through the code
+
+Read these in order to follow `pw.act("click Save within Login")`:
+
+1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
+2. `engine/executors/base.py`: `Executor.run` parses the sentence, then calls `_execute`.
+3. `engine/executors/act/act.py`: `_execute` asks the resolver for the element, then acts.
+4. `engine/resolve/resolver/resolver.py`: `until` captures the page and runs a `Search` on it.
+5. `engine/resolve/resolver/element_search.py`: tries each reading: match, then select.
+6. `engine/resolve/find/narrower.py` and `engine/resolve/choose/chooser.py`: match and select.
+7. `engine/page/action_performer.py`: performs the click.
+
+Wait and Assert differ at steps 3 and 5: `conditions/base.py` and `conditions/search.py`.
+
 Readings are tried in order, best first. A later one is used only when an earlier one finds
 nothing, never to break a tie. A page can render a section a moment after it loads, so a look
 that is not done is repeated on a fresh capture.
@@ -91,10 +105,10 @@ name), comparisons such as "greater than", counts, and table rows.
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, the YAML view, `Offer`, and `llm_picker/` |
-| `engine/resolve/resolver/` | `Resolver` (capture and look until done), `PageView`, `Outcome`, `ElementSearch` |
-| `engine/page/` | `ElementReader`: the value and state of a live element |
+| `engine/resolve/resolver/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
+| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, `ActionPerformer` |
 | `engine/executors/base.py` | `Executor` and `StepResult`: the shape of every executor |
-| `engine/executors/act/` | `Act`, `ActResult` and `ActionPerformer` |
+| `engine/executors/act/` | `Act` and `ActResult` |
 | `engine/executors/wait/` | `Wait` and `WaitResult` |
 | `engine/executors/assertion/` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
 | `engine/executors/extract/` | `Extract` and `ExtractResult` |
@@ -103,7 +117,7 @@ name), comparisons such as "greater than", counts, and table rows.
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |
-| `playwright/` | `PlaywrightManager`: browser, context and page |
+| `playwright/` | `PlaywrightManager`: starts the browser, context and page |
 
 ## Configuration
 
@@ -127,6 +141,10 @@ There is no default model, so nothing is billed until one is chosen.
   under `engine/executors/`.
 - Every method has a docstring and every class field has a comment above it.
 - Public methods come first and private ones (leading underscore) last.
+- A constant used by one class is a class attribute. One shared by several modules is a
+  module-level constant.
+- Behaviour that depends on a verb is a dictionary from verb to method, not an `if` chain.
+- `tests/test_conventions.py` checks the structure rules, so they cannot drift.
 - No hardcoded lists of ARIA roles. They are read from Playwright's own types.
 - No regular expressions in the snapshot parser.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is

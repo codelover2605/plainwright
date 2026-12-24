@@ -19,9 +19,6 @@ from pydantic import BaseModel, ConfigDict
 
 from plainwright.config import ProjectConfig
 
-_SUPPORTED_BROWSERS = ("chromium", "firefox", "webkit")
-_DEFAULT_BROWSER = "chromium"
-
 
 class _Viewport(BaseModel):
     """A fixed browser viewport size."""
@@ -70,21 +67,32 @@ class PlaywrightManager:
         await manager.stop()
     """
 
+    # The browsers that can be asked for, and the one used when none is.
+    _SUPPORTED_BROWSERS = ("chromium", "firefox", "webkit")
+    _DEFAULT_BROWSER = "chromium"
+
+    # chromium, firefox or webkit, from the BROWSER env var.
+    _browser_name: str
+    # Headless and viewport after layering defaults, the config file and env vars.
+    _settings: _Settings
+    # The Playwright driver process. Set by start(), cleared by stop().
+    _playwright: Playwright | None
+    # The launched browser.
+    _browser: Browser | None
+    # The browser context the page lives in.
+    _context: BrowserContext | None
+    # The page tests drive.
+    _page: Page | None
+
     def __init__(self) -> None:
         """Read the browser name and settings. Nothing is launched until start()."""
         ProjectConfig.load_env_file()
-        # chromium, firefox or webkit, from the BROWSER env var.
         self._browser_name = self._resolve_browser_name()
-        # Headless and viewport after layering defaults, the config file and env vars.
         self._settings = self._load_settings(self._browser_name)
-        # The Playwright driver process. Set by start(), cleared by stop().
-        self._playwright: Playwright | None = None
-        # The launched browser.
-        self._browser: Browser | None = None
-        # The browser context the page lives in.
-        self._context: BrowserContext | None = None
-        # The page tests drive.
-        self._page: Page | None = None
+        self._playwright = None
+        self._browser = None
+        self._context = None
+        self._page = None
 
     @property
     def context(self) -> BrowserContext:
@@ -144,14 +152,12 @@ class PlaywrightManager:
         """Stop the browser when leaving ``async with``, even after an error."""
         await self.stop()
 
-    # --- private helpers ---------------------------------------------------------------------
-
-    @staticmethod
-    def _resolve_browser_name() -> str:
+    @classmethod
+    def _resolve_browser_name(cls) -> str:
         """Pick the browser from BROWSER (default chromium) and reject unknown names."""
-        name = (os.environ.get("BROWSER") or _DEFAULT_BROWSER).strip().lower()
-        if name not in _SUPPORTED_BROWSERS:
-            supported = ", ".join(_SUPPORTED_BROWSERS)
+        name = (os.environ.get("BROWSER") or cls._DEFAULT_BROWSER).strip().lower()
+        if name not in cls._SUPPORTED_BROWSERS:
+            supported = ", ".join(cls._SUPPORTED_BROWSERS)
             raise ValueError(f"Unsupported browser {name!r}. Supported: {supported}")
         return name
 

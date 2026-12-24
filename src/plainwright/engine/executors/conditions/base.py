@@ -50,11 +50,12 @@ class ConditionExecutor(Executor[Result]):
 
     async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> Result:
         """Check the condition until it is true or time runs out."""
-        search = ConditionSearch(parsed, self._judge)
-        outcome = await self._resolver.until(search.look, seconds)
+        outcome = await self._resolver.until(ConditionSearch(parsed, self._judge), seconds)
         if not outcome.done:
             raise self._failure(sentence, seconds, outcome.actual)
-        return self.result_type(actual=outcome.actual, **self._common(sentence, parsed, outcome))
+        return self.result_type(
+            actual=outcome.actual, **self._step_fields(sentence, parsed, outcome)
+        )
 
     @abstractmethod
     def _failure(self, sentence: str, seconds: float, actual: str) -> PlainwrightError:

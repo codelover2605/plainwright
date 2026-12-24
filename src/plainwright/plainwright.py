@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from playwright.async_api import Page
 
-from plainwright.engine.executors.act import Act, ActionPerformer, ActResult
+from plainwright.engine.executors.act import Act, ActResult
 from plainwright.engine.executors.assertion import Assert, AssertResult
 from plainwright.engine.executors.conditions import ConditionJudge
 from plainwright.engine.executors.extract import Extract, ExtractResult
 from plainwright.engine.executors.wait import Wait, WaitResult
-from plainwright.engine.page import ElementReader
+from plainwright.engine.page import ActionPerformer, ElementReader, PageElements
 from plainwright.engine.parser import (
     ACT_PARSING,
     CONDITION_PARSING,
     EXTRACT_PARSING,
     LlmInstructionParser,
+    ParsingTask,
 )
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.choose import CandidateChooser
@@ -75,20 +76,16 @@ class Plainwright:
         self._ledger = UsageLedger()
         chooser = CandidateChooser.from_settings(settings, ledger=self._ledger)
         resolver = Resolver(SnapshotCapturer.for_page(page), chooser)
-        reader = ElementReader(page)
+
+        elements = PageElements(page)
+        performer = ActionPerformer(elements, timeout_ms=action_timeout_ms)
+        reader = ElementReader(elements)
         judge = ConditionJudge(reader)
 
-        act_parser = LlmInstructionParser.from_settings(
-            settings, task=ACT_PARSING, ledger=self._ledger
-        )
-        condition_parser = LlmInstructionParser.from_settings(
-            settings, task=CONDITION_PARSING, ledger=self._ledger
-        )
-        extract_parser = LlmInstructionParser.from_settings(
-            settings, task=EXTRACT_PARSING, ledger=self._ledger
-        )
+        act_parser = self._parser(settings, ACT_PARSING)
+        condition_parser = self._parser(settings, CONDITION_PARSING)
+        extract_parser = self._parser(settings, EXTRACT_PARSING)
 
-        performer = ActionPerformer(page, timeout_ms=action_timeout_ms)
         self._act = Act(act_parser, resolver, performer, seconds=act_seconds)
         self._wait = Wait(condition_parser, resolver, judge, seconds=wait_seconds)
         self._assert = Assert(condition_parser, resolver, judge, seconds=assert_seconds)
@@ -114,3 +111,7 @@ class Plainwright:
     async def extract(self, sentence: str, *, seconds: float | None = None) -> ExtractResult:
         """Return the value or text of the element the sentence names."""
         return await self._extract.run(sentence, seconds=seconds)
+
+    def _parser(self, settings: LlmSettings, task: ParsingTask) -> LlmInstructionParser:
+        """A parser for one kind of sentence, recording its tokens in the shared ledger."""
+        return LlmInstructionParser.from_settings(settings, task=task, ledger=self._ledger)

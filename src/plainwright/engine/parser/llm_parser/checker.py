@@ -11,9 +11,6 @@ from plainwright.engine.parser.models import Element, Instruction, ParseResult
 from plainwright.engine.parser.verbs import VERBS_WITH_VALUE
 from plainwright.errors import InstructionError
 
-# Characters that wrap a name in the author's sentence but are not part of the name.
-_QUOTES = "\"'`\u2018\u2019\u201c\u201d"
-
 
 class DraftChecker:
     """Turns the model's readings into ``Instruction``s, or says exactly what is wrong.
@@ -35,6 +32,9 @@ class DraftChecker:
     With several readings, one that breaks a rule is rejected and the rest are kept. Only when
     every reading is invalid does the checker raise.
     """
+
+    # Characters that wrap a name in the author's sentence but are not part of the name.
+    _QUOTES = "\"'`\u2018\u2019\u201c\u201d"
 
     def check_result(self, raw: str, drafts: DraftParseResult) -> ParseResult:
         """Return the valid readings, best first. Raises ``InstructionError`` if none is valid."""
@@ -118,11 +118,11 @@ class DraftChecker:
                 "Copy it exactly, including case."
             )
 
-    @staticmethod
-    def _strip_quotes(text: str) -> str:
+    @classmethod
+    def _strip_quotes(cls, text: str) -> str:
         """Remove one pair of surrounding quotation marks, and the space just inside them."""
         stripped = text.strip()
-        if len(stripped) >= 2 and stripped[0] in _QUOTES and stripped[-1] in _QUOTES:
+        if len(stripped) >= 2 and stripped[0] in cls._QUOTES and stripped[-1] in cls._QUOTES:
             return stripped[1:-1].strip()
         return stripped
 

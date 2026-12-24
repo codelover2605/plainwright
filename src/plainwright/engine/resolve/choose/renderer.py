@@ -3,23 +3,10 @@
 from __future__ import annotations
 
 import json
-from typing import Protocol
 
 from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.find import Candidate, CandidateGroup
-
-
-class ViewRenderer(Protocol):
-    """Anything that can turn an instruction and its candidates into prompt text.
-
-    The format is deliberately swappable, so a different layout can be compared on real token
-    counts and answers.
-    """
-
-    def render(self, instruction: Instruction, view: CandidateView) -> str:
-        """Return the text sent to the model."""
-        ...
 
 
 class _Bare(str):

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plainwright.engine.executors.act.performer import ActionPerformer
 from plainwright.engine.executors.base import Executor, StepResult
+from plainwright.engine.page import ActionPerformer
 from plainwright.engine.parser import LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 
@@ -41,5 +41,5 @@ class Act(Executor[ActResult]):
     async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> ActResult:
         """Find the element and act on it."""
         outcome = await self._resolver.find(parsed, seconds)
-        await self._performer.perform(outcome.instruction, outcome.selection.candidate.node)
-        return ActResult(**self._common(sentence, parsed, outcome))
+        await self._performer.perform(outcome.instruction, outcome.selection.node)
+        return ActResult(**self._step_fields(sentence, parsed, outcome))

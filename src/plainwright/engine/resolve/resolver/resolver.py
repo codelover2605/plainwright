@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
 from dataclasses import replace
 
 from plainwright.engine.parser import ParseResult
@@ -12,6 +11,7 @@ from plainwright.engine.resolve.choose import CandidateChooser
 from plainwright.engine.resolve.resolver.element_search import ElementSearch
 from plainwright.engine.resolve.resolver.outcome import Outcome
 from plainwright.engine.resolve.resolver.page_view import PageView
+from plainwright.engine.resolve.resolver.search import Search
 from plainwright.engine.resolve.snapshot import SnapshotCapturer
 
 
@@ -41,19 +41,17 @@ class Resolver:
         self._chooser = chooser
         self._poll_seconds = poll_seconds
 
-    async def until(
-        self, look: Callable[[PageView], Awaitable[Outcome]], seconds: float
-    ) -> Outcome:
-        """Call ``look`` on fresh captures until it is done or ``seconds`` have passed.
+    async def until(self, search: Search, seconds: float) -> Outcome:
+        """Run ``search`` on fresh captures until it is done or ``seconds`` have passed.
 
-        The last outcome is returned either way. An error from ``look`` is not retried.
+        The last outcome is returned either way. An error from the search is not retried.
         """
         deadline = time.monotonic() + seconds
         rounds = 0
         while True:
             rounds += 1
             snapshot = await self._capturer.capture()
-            outcome = await look(PageView(snapshot.tree, self._chooser))
+            outcome = await search.look(PageView(snapshot.tree, self._chooser))
             if outcome.done or time.monotonic() >= deadline:
                 return replace(outcome, rounds=rounds)
             await asyncio.sleep(self._poll_seconds)
@@ -65,8 +63,7 @@ class Resolver:
         time, and ``AmbiguousError`` or ``ChoiceError`` when several elements match and one
         cannot be chosen.
         """
-        search = ElementSearch(parsed, readable=readable)
-        outcome = await self.until(search.look, seconds)
+        outcome = await self.until(ElementSearch(parsed, readable=readable), seconds)
         if outcome.miss is not None:
             raise outcome.miss
         return outcome

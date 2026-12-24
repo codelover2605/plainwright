@@ -1,0 +1,70 @@
+"""The coding conventions in docs/architecture.md, checked so they cannot drift."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "plainwright"
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def modules() -> list[tuple[str, ast.Module]]:
+    """Every source file, parsed, with its path for messages."""
+    return [
+        (path.relative_to(SOURCE).as_posix(), ast.parse(path.read_text(encoding="utf-8")))
+        for path in sorted(SOURCE.rglob("*.py"))
+    ]
+
+
+def classes() -> list[tuple[str, ast.ClassDef]]:
+    """Every class in the source, with its file."""
+    return [
+        (name, node)
+        for name, tree in modules()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ClassDef)
+    ]
+
+
+def is_private(name: str) -> bool:
+    """A leading underscore, but not a special method such as __init__."""
+    return name.startswith("_") and not name.endswith("__")
+
+
+def test_there_are_no_module_level_functions() -> None:
+    """Behaviour lives in classes."""
+    found = [
+        f"{name}: {node.name}"
+        for name, tree in modules()
+        for node in tree.body
+        if isinstance(node, FUNCTIONS)
+    ]
+    assert found == []
+
+
+def test_modules_classes_and_methods_have_docstrings() -> None:
+    """Every module says what it is for, and so does every class and method."""
+    missing = [name for name, tree in modules() if not ast.get_docstring(tree)]
+    for name, cls in classes():
+        if not ast.get_docstring(cls):
+            missing.append(f"{name}: {cls.name}")
+        for item in cls.body:
+            if isinstance(item, FUNCTIONS) and not ast.get_docstring(item):
+                missing.append(f"{name}: {cls.name}.{item.name}")
+    assert missing == []
+
+
+def test_private_methods_come_last() -> None:
+    """A reader meets what a class offers before how it does it."""
+    misplaced = []
+    for name, cls in classes():
+        seen_private = False
+        for item in cls.body:
+            if not isinstance(item, FUNCTIONS):
+                continue
+            if is_private(item.name):
+                seen_private = True
+            elif seen_private:
+                misplaced.append(f"{name}: {cls.name}.{item.name}")
+    assert misplaced == []

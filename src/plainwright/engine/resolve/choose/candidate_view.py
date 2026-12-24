@@ -30,6 +30,8 @@ class CandidateView:
     _by_id: dict[str, Candidate]
     # The id of each candidate. Candidates are compared by identity of their node.
     _ids: dict[Candidate, str]
+    # The group each candidate is in.
+    _group_of: dict[Candidate, CandidateGroup]
 
     def __init__(self, groups: Sequence[CandidateGroup]) -> None:
         """Number the groups g1, g2, ... and the candidates c1, c2, ... in page order."""
@@ -37,12 +39,14 @@ class CandidateView:
         self._groups_by_id = {}
         self._by_id = {}
         self._ids = {}
+        self._group_of = {}
         for group in self._groups:
             self._groups_by_id[f"g{len(self._groups_by_id) + 1}"] = group
             for candidate in group.candidates:
                 candidate_id = f"c{len(self._by_id) + 1}"
                 self._by_id[candidate_id] = candidate
                 self._ids[candidate] = candidate_id
+                self._group_of[candidate] = group
 
     @property
     def groups(self) -> list[CandidateGroup]:
@@ -53,11 +57,6 @@ class CandidateView:
     def candidates(self) -> list[Candidate]:
         """Every candidate from every group, in id order."""
         return list(self._by_id.values())
-
-    @property
-    def ids(self) -> list[str]:
-        """Every candidate id that was offered."""
-        return list(self._by_id)
 
     def offer(self) -> Offer:
         """The group and candidate ids in this view, for checking an answer against."""
@@ -85,10 +84,7 @@ class CandidateView:
 
     def group_of(self, candidate: Candidate) -> CandidateGroup:
         """The group a candidate belongs to."""
-        for group in self._groups:
-            if candidate in group.candidates:
-                return group
-        raise ValueError(f"candidate {self._ids.get(candidate)} is not in this view")
+        return self._group_of[candidate]
 
     def surroundings(self, candidate: Candidate) -> list[str]:
         """The nearest labelled regions around a candidate, nearest first, as `role "name"`.

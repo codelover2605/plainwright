@@ -14,7 +14,7 @@ from plainwright.engine.resolve.choose.chooser import CandidateChooser
 from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
 from plainwright.engine.resolve.choose.offer import Offer
 from plainwright.engine.resolve.choose.pick import CandidatePicker, Pick
-from plainwright.engine.resolve.choose.renderer import ViewRenderer, YamlViewRenderer
+from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
 from plainwright.engine.resolve.choose.selection import Selection
 
 __all__ = [
@@ -25,6 +25,5 @@ __all__ = [
     "Offer",
     "Pick",
     "Selection",
-    "ViewRenderer",
     "YamlViewRenderer",
 ]

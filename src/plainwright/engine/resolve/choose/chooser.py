@@ -6,7 +6,7 @@ from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
 from plainwright.engine.resolve.choose.pick import CandidatePicker
-from plainwright.engine.resolve.choose.renderer import ViewRenderer, YamlViewRenderer
+from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
 from plainwright.engine.resolve.choose.selection import Selection
 from plainwright.engine.resolve.find import NarrowResult
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
@@ -34,19 +34,18 @@ class CandidateChooser:
     # The most candidates that may be sent to the picker. It bounds the prompt, and with it the cost.
     _max_candidates: int
     # Writes the view as prompt text.
-    _renderer: ViewRenderer
+    _renderer: YamlViewRenderer
 
     def __init__(
         self,
         picker: CandidatePicker | None = None,
         *,
         max_candidates: int = 25,
-        renderer: ViewRenderer | None = None,
     ) -> None:
-        """Set the picker (optional), the candidate cap and the view format."""
+        """Set the picker (optional) and the candidate cap."""
         self._picker = picker
         self._max_candidates = max_candidates
-        self._renderer = renderer or YamlViewRenderer()
+        self._renderer = YamlViewRenderer()
 
     @classmethod
     def from_settings(

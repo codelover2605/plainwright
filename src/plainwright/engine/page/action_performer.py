@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import Locator, Page
+from playwright.async_api import Locator
 
+from plainwright.engine.page.elements import PageElements
 from plainwright.engine.parser import ACT_VERBS, Instruction
 from plainwright.engine.resolve.snapshot import Node
 from plainwright.errors import ActionError
@@ -21,16 +22,16 @@ class ActionPerformer:
     retried with a different element.
     """
 
-    # The page the elements are on.
-    _page: Page
+    # Finds the live elements.
+    _elements: PageElements
     # How long Playwright may wait for the element to be ready for the action, in milliseconds.
     _timeout_ms: int
     # What each verb does with the element's locator and the instruction's value.
     _actions: dict[str, Callable[[Locator, str | None], Awaitable[None]]]
 
-    def __init__(self, page: Page, *, timeout_ms: int = 5000) -> None:
-        """Act on elements of ``page``, giving each action ``timeout_ms`` to become possible."""
-        self._page = page
+    def __init__(self, elements: PageElements, *, timeout_ms: int = 5000) -> None:
+        """Act on elements, giving each action ``timeout_ms`` to become possible."""
+        self._elements = elements
         self._timeout_ms = timeout_ms
         self._actions = {
             "click": self._click,
@@ -47,12 +48,11 @@ class ActionPerformer:
         """Do what the instruction says to the element. Raises ``ActionError`` if it cannot."""
         if node.ref is None:
             raise ActionError(instruction.action, f"{node!r} has no ref, so it cannot be located")
-        locator = self._page.locator(f"aria-ref={node.ref}")
+        locator = self._elements.locate(node)
         try:
             await self._actions[instruction.action](locator, instruction.value)
         except PlaywrightError as error:
-            reason = str(error).strip().splitlines()[0]
-            raise ActionError(instruction.action, reason) from error
+            raise ActionError(instruction.action, self._elements.reason_of(error)) from error
 
     async def _click(self, locator: Locator, value: str | None) -> None:
         """Click the element."""

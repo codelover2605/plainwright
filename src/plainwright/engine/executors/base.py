@@ -65,7 +65,7 @@ class Executor(ABC, Generic[Result]):
         """Do the executor's own work for one parsed sentence."""
 
     @staticmethod
-    def _common(sentence: str, parsed: ParseResult, outcome: Outcome) -> dict[str, Any]:
+    def _step_fields(sentence: str, parsed: ParseResult, outcome: Outcome) -> dict[str, Any]:
         """The fields every result shares."""
         selection = outcome.selection
         return {

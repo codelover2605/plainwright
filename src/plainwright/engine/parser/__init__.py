@@ -14,16 +14,17 @@ from plainwright.engine.parser.llm_parser import (
     DraftInstruction,
     DraftParseResult,
     LlmInstructionParser,
+    ParsingTask,
 )
 from plainwright.engine.parser.models import Element, Instruction, ParseResult
-from plainwright.engine.parser.verbs import ACT_VERBS, CHECK_VERBS
+from plainwright.engine.parser.verbs import ACT_VERBS, PRESENCE_VERBS
 
 __all__ = [
     "ACT_PARSING",
     "ACT_VERBS",
-    "CHECK_VERBS",
     "CONDITION_PARSING",
     "EXTRACT_PARSING",
+    "PRESENCE_VERBS",
     "DraftChecker",
     "DraftElement",
     "DraftInstruction",
@@ -32,4 +33,5 @@ __all__ = [
     "Instruction",
     "LlmInstructionParser",
     "ParseResult",
+    "ParsingTask",
 ]
