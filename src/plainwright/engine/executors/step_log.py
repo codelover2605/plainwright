@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -40,8 +41,9 @@ class StepLog:
         sentence: str,
         result: object | None,
         error: BaseException | None,
+        hide: Callable[[str], str] = str,
     ) -> None:
-        """Append the line for one finished step."""
+        """Append the line for one finished step, passing its text through ``hide``."""
         began, calls_before = started
         calls = self._ledger.calls[calls_before:]
         line: dict[str, Any] = {
@@ -60,4 +62,14 @@ class StepLog:
             line["message"] = str(error)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with self._path.open("a", encoding="utf-8") as file:
-            file.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
+            file.write(json.dumps(self._hidden(line, hide), ensure_ascii=False, default=str) + "\n")
+
+    def _hidden(self, value: object, hide: Callable[[str], str]) -> object:
+        """The same structure with every piece of text passed through ``hide``."""
+        if isinstance(value, str):
+            return hide(value)
+        if isinstance(value, dict):
+            return {key: self._hidden(item, hide) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [self._hidden(item, hide) for item in value]
+        return value

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 from playwright.async_api import Error as PlaywrightError
 
 from plainwright.engine.executors.base import Executor, StepResult
+from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.page import ElementReader, PageElements
 from plainwright.engine.parser import Element, LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
@@ -46,7 +46,7 @@ class Extract(Executor[ExtractResult]):
         self._reader = reader
 
     async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
     ) -> ExtractResult:
         """Find the element and read it."""
         outcome = await self._resolver.find(parsed, seconds, readable=True)

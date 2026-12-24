@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TypeVar
 
 from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.executors.conditions.judge import ConditionJudge
 from plainwright.engine.executors.conditions.search import ConditionSearch
+from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.parser import LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
-from plainwright.errors import InstructionError, PlainwrightError
+from plainwright.errors import PlainwrightError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,13 +50,12 @@ class ConditionExecutor(Executor[Result]):
         self._judge = judge
 
     async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
     ) -> Result:
         """Check the condition until it is true or time runs out."""
-        unfilled = self._unfilled(parsed, {})
-        if unfilled:
-            # Compared as written, "is not {name}" would pass whatever the page shows.
-            raise InstructionError(sentence, [f"only an act step fills {unfilled}."])
+        # The picker is never told the expected value, so it is safe to fill it here.
+        readings = tuple(placeholders.fill_value(item) for item in parsed.instructions)
+        parsed = replace(parsed, instructions=readings)
         outcome = await self._resolver.until(ConditionSearch(parsed, self._judge), seconds)
         if outcome.miss is not None:
             raise outcome.miss

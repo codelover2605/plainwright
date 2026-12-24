@@ -119,23 +119,42 @@ class Plainwright:
     ) -> ActResult:
         """Do what the sentence says: click, type into, select from, check or clear an element.
 
-        ``values`` keeps secrets from the model and the log::
+        ``values`` fills placeholders, keeping secrets from the model and the log. Every step
+        takes it::
 
             await pw.act("type {pw} into Password", values={"pw": password})
         """
         return await self._act.run(sentence, seconds=seconds, values=values)
 
-    async def wait(self, sentence: str, *, seconds: float | None = None) -> WaitResult:
+    async def wait(
+        self,
+        sentence: str,
+        *,
+        seconds: float | None = None,
+        values: Mapping[str, str] | None = None,
+    ) -> WaitResult:
         """Wait until the sentence is true of the page."""
-        return await self._wait.run(sentence, seconds=seconds)
+        return await self._wait.run(sentence, seconds=seconds, values=values)
 
-    async def expect(self, sentence: str, *, seconds: float | None = None) -> AssertResult:
+    async def expect(
+        self,
+        sentence: str,
+        *,
+        seconds: float | None = None,
+        values: Mapping[str, str] | None = None,
+    ) -> AssertResult:
         """Fail unless the sentence is true of the page."""
-        return await self._assert.run(sentence, seconds=seconds)
+        return await self._assert.run(sentence, seconds=seconds, values=values)
 
-    async def extract(self, sentence: str, *, seconds: float | None = None) -> str:
+    async def extract(
+        self,
+        sentence: str,
+        *,
+        seconds: float | None = None,
+        values: Mapping[str, str] | None = None,
+    ) -> str:
         """Return the value or text of the element the sentence names."""
-        result = await self._extract.run(sentence, seconds=seconds)
+        result = await self._extract.run(sentence, seconds=seconds, values=values)
         return result.value
 
     def _parser(self, settings: LlmSettings, task: ParsingTask) -> LlmInstructionParser:

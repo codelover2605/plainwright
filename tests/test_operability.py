@@ -102,5 +102,5 @@ async def test_a_condition_never_compares_with_a_placeholder(browser_page: Page)
     """ "is not {name}" would be true of anything."""
     await browser_page.set_content("<label>Name <input value='Ada'></label>")
     step = reading("not_has_value", "Name", value="{name}")
-    with pytest.raises(InstructionError, match="only an act step"):
+    with pytest.raises(InstructionError, match="no value was given"):
         await Scripted(browser_page, step).expect().run("Name is not {name}")

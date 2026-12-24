@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, Literal, TypeVar
 
+from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.executors.step_log import StepLog
 from plainwright.engine.parser import Instruction, LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Outcome, Resolver
@@ -52,9 +52,6 @@ class Executor(ABC, Generic[Result]):
     # Where a step log that cannot be written is reported.
     _LOGGER = logging.getLogger(__name__)
 
-    # A placeholder for a value kept out of the sentence, such as {password}.
-    _PLACEHOLDER = re.compile(r"\{(\w+)\}")
-
     # Reads the sentence into ranked readings.
     _parser: LlmInstructionParser
     # Looks at the page.
@@ -80,15 +77,18 @@ class Executor(ABC, Generic[Result]):
     ) -> Result:
         """Run one step. ``seconds`` overrides how long this step may take.
 
-        ``values`` fills placeholders in an act step, so that a secret such as ``{password}``
-        reaches the page without being sent to the model or written to a log.
+        ``values`` fills placeholders such as ``{password}``. The model reads the sentence
+        with the placeholder, and the log shows the placeholder, not the value.
         """
         started = self.log.start() if self.log else None
         result, failure = None, None
+        placeholders = Placeholders(values)
         try:
             parsed = await self._parser.parse(sentence)
+            placeholders.check(sentence, parsed)
             limit = self._seconds if seconds is None else seconds
-            result = await self._execute(sentence, parsed, limit, values or {})
+            parsed = placeholders.fill_names(parsed)
+            result = await self._execute(sentence, parsed, limit, placeholders)
             return result
         except BaseException as error:
             # Includes a cancelled step, which must not be logged as a success.
@@ -96,11 +96,11 @@ class Executor(ABC, Generic[Result]):
             raise
         finally:
             if self.log and started:
-                self._write_log(started, sentence, result, failure)
+                self._write_log(started, sentence, result, failure, placeholders)
 
     @abstractmethod
     async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
     ) -> Result:
         """Do the executor's own work for one parsed sentence."""
 
@@ -120,25 +120,17 @@ class Executor(ABC, Generic[Result]):
             "settled": outcome.settled,
         }
 
-    def _unfilled(self, parsed: ParseResult, values: Mapping[str, str]) -> list[str]:
-        """The placeholders in any reading's value that ``values`` does not fill."""
-        found = [
-            name
-            for instruction in parsed.instructions
-            for name in self._PLACEHOLDER.findall(instruction.value or "")
-            if name not in values
-        ]
-        return list(dict.fromkeys(found))
-
     def _write_log(
         self,
         started: tuple[float, int],
         sentence: str,
         result: StepResult | None,
         failure: BaseException | None,
+        placeholders: Placeholders,
     ) -> None:
         """Write the step down. A log that cannot be written never changes a step's outcome."""
         try:
-            self.log.write(started, type(self).__name__.lower(), sentence, result, failure)
+            step = type(self).__name__.lower()
+            self.log.write(started, step, sentence, result, failure, placeholders.hide)
         except OSError as error:
             self._LOGGER.warning("the step log could not be written: %s", error)

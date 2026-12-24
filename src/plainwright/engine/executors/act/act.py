@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from plainwright.engine.executors.base import Executor, StepResult
+from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.page import ActionPerformer
 from plainwright.engine.parser import LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
-from plainwright.errors import InstructionError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,21 +40,11 @@ class Act(Executor[ActResult]):
         self._performer = performer
 
     async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
     ) -> ActResult:
         """Find the element and act on it."""
-        unused = [name for name in values if f"{{{name}}}" not in sentence]
-        if unused:
-            raise InstructionError(sentence, [f"values has {unused}, not found as {{name}}."])
-        unfilled = self._unfilled(parsed, values)
-        if unfilled:
-            raise InstructionError(sentence, [f"no value was given for {unfilled} in values=."])
         outcome = await self._resolver.find(parsed, seconds)
-        instruction = outcome.instruction
-        if instruction.value is not None:
-            filled = instruction.value
-            for name, secret in values.items():
-                filled = filled.replace(f"{{{name}}}", secret)
-            instruction = replace(instruction, value=filled)
+        # Filled only now, so that a secret is never shown to the model that chooses.
+        instruction = placeholders.fill_value(outcome.instruction)
         await self._performer.perform(instruction, outcome.selection.node)
         return ActResult(**self._step_fields(sentence, parsed, outcome))
