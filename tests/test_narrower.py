@@ -218,9 +218,9 @@ def test_aria_roles_come_from_playwright() -> None:
 
 
 def test_any_named_role_can_be_a_target() -> None:
-    # No role list: a heading or a cell is targetable like a button when the author names it.
-    """Headings and cells are targets like buttons when the author names them."""
-    assert roles(narrow("kitchen_sink", "Notes")) == ["heading"]
+    """A cell is a target like a button. A heading is one only when the author says heading."""
+    assert roles(narrow("kitchen_sink", "Notes", control="heading")) == ["heading"]
+    assert roles(narrow("kitchen_sink", "Notes")) == []
     assert roles(narrow("kitchen_sink", "Live")) == ["cell"]
 
 

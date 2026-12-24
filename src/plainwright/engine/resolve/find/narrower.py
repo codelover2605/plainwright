@@ -26,6 +26,16 @@ from plainwright.engine.resolve.snapshot import Node, SnapshotTree
 class Narrower:
     """Finds the candidates for an instruction inside one snapshot."""
 
+    # Roles that head or hold other things. One is clicked only when the page shows it as
+    # clickable, or the author names it ("the Billing heading"): otherwise a click lands on
+    # nothing, or on whatever happens to be in its middle.
+    _NOT_CONTROLS = (
+        "alertdialog", "article", "banner", "complementary", "contentinfo", "dialog", "form",
+        "group", "heading", "list", "main", "menu", "menubar", "navigation", "paragraph",
+        "radiogroup", "region", "row", "rowgroup", "table", "tablist", "tabpanel", "toolbar",
+        "tree",
+    )  # fmt: skip
+
     # The snapshot being searched.
     _tree: SnapshotTree
 
@@ -115,6 +125,7 @@ class Narrower:
         matches: list[Candidate] = []
         kind = Kind.named(target.control)
         of_another_kind = False
+        only_holds = ""
         for node in self._tree.nodes:
             if not (self._can_be_read(node, matcher) if readable else node.can_be_target):
                 continue
@@ -124,6 +135,10 @@ class Narrower:
             if kind and not kind.fits(node.role, node.is_clickable, acting=not readable):
                 of_another_kind = True
                 result.trace.append(f"[dropped] {node!r} is not a {target.control}")
+                continue
+            if not readable and not self._is_clickable_thing(node, kind):
+                only_holds = node.role
+                result.trace.append(f"[dropped] {node!r} heads or holds things, and is no control")
                 continue
             matches.append(Candidate(node, tier))
 
@@ -152,6 +167,11 @@ class Narrower:
             if of_another_kind:
                 result.missing = (
                     f"a {target.control} {target.text!r} (the words are there, on something else)"
+                )
+            elif only_holds:
+                result.missing = (
+                    f"a control {target.text!r} (the words are on a {only_holds}, which is not "
+                    "clicked unless the sentence names it)"
                 )
             result.trace.append(f"[miss] nothing on the page matches {target.text!r}")
         return innermost
@@ -295,3 +315,11 @@ class Narrower:
         if node.has_ref or parent is None or not parent.has_ref:
             return True
         return matcher.match(parent.label) is None
+
+    def _is_clickable_thing(self, node: Node, kind: Kind | None) -> bool:
+        """True unless the node only heads or holds other things."""
+        if node.is_clickable or (kind and node.role in kind.roles):
+            return True
+        if node.role == "generic":
+            return all(child.role == "text" for child in node.children)
+        return node.role not in self._NOT_CONTROLS
