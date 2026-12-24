@@ -85,11 +85,7 @@ async def test_closing_punctuation_is_not_part_of_a_label(
 ) -> None:
     """Authors leave the full stop or colon off."""
     await browser_page.set_content(f"<p>{label}</p>")
-    await (
-        Scripted(browser_page, reading("visible", wanted))
-        .assert_that()
-        .run(f"{wanted} is displayed")
-    )
+    await Scripted(browser_page, reading("visible", wanted)).expect().run(f"{wanted} is displayed")
 
 
 async def test_a_counted_label_is_suggested(browser_page: Page) -> None:

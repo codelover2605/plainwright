@@ -38,7 +38,7 @@ class Plainwright:
         await pw.act("type Ada into the First Name field within Individual 1")
         await pw.act("click the Save button")
         await pw.wait("Saved is displayed")
-        await pw.assert_that("First Name within Individual 1 is Ada")
+        await pw.expect("First Name within Individual 1 is Ada")
         name = await pw.extract("get the First Name within Individual 1")
         print(pw.usage.summary())
 
@@ -129,7 +129,7 @@ class Plainwright:
         """Wait until the sentence is true of the page."""
         return await self._wait.run(sentence, seconds=seconds)
 
-    async def assert_that(self, sentence: str, *, seconds: float | None = None) -> AssertResult:
+    async def expect(self, sentence: str, *, seconds: float | None = None) -> AssertResult:
         """Fail unless the sentence is true of the page."""
         return await self._assert.run(sentence, seconds=seconds)
 

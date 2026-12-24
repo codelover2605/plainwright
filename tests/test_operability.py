@@ -43,7 +43,7 @@ async def test_a_failed_step_is_logged(browser_page: Page, tmp_path: Path) -> No
     """The line says what went wrong."""
     await browser_page.set_content(LOGIN)
     scripted = Scripted(browser_page, reading("visible", "Welcome"))
-    step = scripted.assert_that()
+    step = scripted.expect()
     step.log = StepLog(tmp_path / "steps.jsonl", UsageLedger())
     with pytest.raises(AssertionFailedError):
         await step.run("Welcome is displayed")
@@ -57,7 +57,7 @@ async def test_a_password_is_never_repeated_or_read(browser_page: Page) -> None:
     await browser_page.fill("input", "S3cret!")
     scripted = Scripted(browser_page, reading("has_value", "Password", value="x"))
     with pytest.raises(AssertionFailedError) as error:
-        await scripted.assert_that().run("Password is x")
+        await scripted.expect().run("Password is x")
     assert "S3cret!" not in str(error.value)
     with pytest.raises(ExtractError, match="password"):
         await Scripted(browser_page, reading("read", "Password")).extract().run("get the Password")

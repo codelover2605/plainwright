@@ -63,7 +63,7 @@ async def test_the_picker_is_not_told_the_condition_or_the_states(browser_page: 
     pick = {"group": "g1", "candidate_id": "c2", "reason": ""}
     scripted = Scripted(browser_page, reading("disabled", "Save"), pick=pick)
     with pytest.raises(AssertionFailedError):
-        await scripted.assert_that().run("Save is disabled")
+        await scripted.expect().run("Save is disabled")
     prompt = scripted.pick_prompts[0]
     assert "disabled" not in prompt
 

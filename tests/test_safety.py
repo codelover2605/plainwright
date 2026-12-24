@@ -69,7 +69,7 @@ async def test_a_dropped_negation_is_refused(browser_page: Page) -> None:
     await browser_page.set_content('<label><input type="checkbox" checked> News</label>')
     scripted = Scripted(browser_page, reading("checked", "News"))
     with pytest.raises(InstructionError):
-        await scripted.assert_that().run("News is not ticked")
+        await scripted.expect().run("News is not ticked")
 
 
 async def test_hidden_fails_while_the_text_is_part_of_a_longer_one(browser_page: Page) -> None:
@@ -77,7 +77,7 @@ async def test_hidden_fails_while_the_text_is_part_of_a_longer_one(browser_page:
     await browser_page.set_content("<p>Loading...</p>")
     scripted = Scripted(browser_page, reading("hidden", "loading"))
     with pytest.raises(AssertionFailedError):
-        await scripted.assert_that().run("loading has disappeared")
+        await scripted.expect().run("loading has disappeared")
 
 
 async def test_hidden_fails_when_the_scope_is_not_there(browser_page: Page) -> None:
@@ -85,7 +85,7 @@ async def test_hidden_fails_when_the_scope_is_not_there(browser_page: Page) -> N
     await browser_page.set_content('<section aria-label="Login"><p>Wrong password</p></section>')
     scripted = Scripted(browser_page, reading("hidden", "Wrong password", "Logon"))
     with pytest.raises(AssertionFailedError, match="Logon"):
-        await scripted.assert_that().run("Wrong password within Logon is gone")
+        await scripted.expect().run("Wrong password within Logon is gone")
 
 
 async def test_a_late_element_wins_over_a_fallback_reading(browser_page: Page) -> None:
@@ -123,7 +123,7 @@ async def test_a_reused_pick_follows_the_element_when_sections_swap(browser_page
         pick={"group": "g1", "candidate_id": "c2", "reason": ""},
     )
     with pytest.raises(AssertionFailedError):
-        await scripted.assert_that(seconds=1.5).run("Amount is 100")
+        await scripted.expect(seconds=1.5).run("Amount is 100")
 
 
 @pytest.mark.parametrize(("wanted", "label"), [("C#", "C"), ("C", "C#")])

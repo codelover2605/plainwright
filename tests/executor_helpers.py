@@ -86,7 +86,7 @@ class Scripted:
         """A Wait executor."""
         return Wait(self._parser(CONDITION_PARSING), self._resolver, self._judge(), seconds=seconds)
 
-    def assert_that(self, *, seconds: float = 0.3) -> Assert:
+    def expect(self, *, seconds: float = 0.3) -> Assert:
         """An Assert executor."""
         return Assert(
             self._parser(CONDITION_PARSING), self._resolver, self._judge(), seconds=seconds

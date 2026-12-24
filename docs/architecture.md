@@ -10,7 +10,7 @@ what is allowed to happen.
 | --- | --- | --- | --- | --- |
 | Act | `pw.act(sentence)` | `ActResult` | `ActionError` | 5s |
 | Wait | `pw.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
-| Assert | `pw.assert_that(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
+| Assert | `pw.expect(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
 | Extract | `pw.extract(sentence)` | the value, a `str` | `ExtractError` | 5s |
 
 All four are built the same way, on `Executor`:

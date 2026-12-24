@@ -14,7 +14,7 @@ async with PlaywrightManager() as browser:
     await pw.act("type {password} into Password", values={"password": password})
     await pw.act("click the Login button")
     await pw.wait("Products is displayed")
-    await pw.assert_that("the Add to cart button within Sauce Labs Backpack is enabled")
+    await pw.expect("the Add to cart button within Sauce Labs Backpack is enabled")
     title = await pw.extract("get the Sauce Labs Backpack link")
     print(pw.usage.summary())
 ```
