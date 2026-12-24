@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -50,6 +51,9 @@ class Executor(ABC, Generic[Result]):
 
     # Where a step log that cannot be written is reported.
     _LOGGER = logging.getLogger(__name__)
+
+    # A placeholder for a value kept out of the sentence, such as {password}.
+    _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
     # Reads the sentence into ranked readings.
     _parser: LlmInstructionParser
@@ -115,6 +119,16 @@ class Executor(ABC, Generic[Result]):
             "ignored": outcome.instruction.ignored,
             "settled": outcome.settled,
         }
+
+    def _unfilled(self, parsed: ParseResult, values: Mapping[str, str]) -> list[str]:
+        """The placeholders in any reading's value that ``values`` does not fill."""
+        found = [
+            name
+            for instruction in parsed.instructions
+            for name in self._PLACEHOLDER.findall(instruction.value or "")
+            if name not in values
+        ]
+        return list(dict.fromkeys(found))
 
     def _write_log(
         self,

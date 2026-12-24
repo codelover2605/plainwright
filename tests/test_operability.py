@@ -84,3 +84,23 @@ def test_a_missing_api_key_is_a_plainwright_error(browser_page: object = None) -
     """It says which model could not be used."""
     with pytest.raises(ModelUnavailableError, match="openai"):
         Plainwright(browser_page, settings=LlmSettings(model="openai:gpt-6-luna"))
+
+
+@pytest.mark.parametrize("values", [None, {}])
+async def test_a_placeholder_with_no_value_is_never_typed(
+    browser_page: Page, values: dict | None
+) -> None:
+    """Typing "{pw}" and passing would hide the mistake."""
+    await browser_page.set_content("<label>Password <input></label>")
+    act = Scripted(browser_page, reading("type", "Password", value="{pw}")).act()
+    with pytest.raises(InstructionError, match="no value was given"):
+        await act.run("type {pw} into Password", values=values)
+    assert await browser_page.input_value("input") == ""
+
+
+async def test_a_condition_never_compares_with_a_placeholder(browser_page: Page) -> None:
+    """ "is not {name}" would be true of anything."""
+    await browser_page.set_content("<label>Name <input value='Ada'></label>")
+    step = reading("not_has_value", "Name", value="{name}")
+    with pytest.raises(InstructionError, match="only an act step"):
+        await Scripted(browser_page, step).expect().run("Name is not {name}")

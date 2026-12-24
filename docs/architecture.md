@@ -114,6 +114,9 @@ to"), comparisons such as "greater than", and counts.
 
 ## Rules the code keeps
 
+- **Only controls have a state or take a click.** A heading or a loose label is neither enabled
+  nor disabled. A heading or container is clicked only when the page shows it as clickable or
+  the sentence names its kind.
 - **Selection, not generation.** The model reads a sentence or chooses between ids it was
   shown. It never writes a selector, a name or a value that the author did not write.
 - **Code decides when it can.** No candidates is `NotFoundError`. One candidate needs no model.

@@ -47,6 +47,9 @@ class Act(Executor[ActResult]):
         unused = [name for name in values if f"{{{name}}}" not in sentence]
         if unused:
             raise InstructionError(sentence, [f"values has {unused}, not found as {{name}}."])
+        unfilled = self._unfilled(parsed, values)
+        if unfilled:
+            raise InstructionError(sentence, [f"no value was given for {unfilled} in values=."])
         outcome = await self._resolver.find(parsed, seconds)
         instruction = outcome.instruction
         if instruction.value is not None:

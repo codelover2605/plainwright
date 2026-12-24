@@ -12,7 +12,7 @@ from plainwright.engine.executors.conditions.judge import ConditionJudge
 from plainwright.engine.executors.conditions.search import ConditionSearch
 from plainwright.engine.parser import LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
-from plainwright.errors import PlainwrightError
+from plainwright.errors import InstructionError, PlainwrightError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -53,6 +53,10 @@ class ConditionExecutor(Executor[Result]):
         self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
     ) -> Result:
         """Check the condition until it is true or time runs out."""
+        unfilled = self._unfilled(parsed, {})
+        if unfilled:
+            # Compared as written, "is not {name}" would pass whatever the page shows.
+            raise InstructionError(sentence, [f"only an act step fills {unfilled}."])
         outcome = await self._resolver.until(ConditionSearch(parsed, self._judge), seconds)
         if outcome.miss is not None:
             raise outcome.miss
