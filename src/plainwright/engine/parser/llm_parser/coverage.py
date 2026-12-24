@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from plainwright.engine.parser.kinds import KINDS as KIND_TABLE
-from plainwright.engine.parser.verbs import NEGATIVE_VERBS
+from plainwright.engine.parser.verbs import ACTS, CONDITIONS, Verb
 
 
 @dataclass(frozen=True)
@@ -238,6 +238,8 @@ class SentenceCoverage:
     # Text the author put in quotation marks. A quote beside a letter is an apostrophe.
     _QUOTED = re.compile(r"(?<!\w)[\"'\u2018\u201c](.+?)[\"'\u2019\u201d](?!\w)")
 
+    # The verbs such a sentence can ask for.
+    _verbs: Mapping[str, Verb]
     # Each verb that needs a word saying so, with those words.
     _required: dict[str, frozenset[str]]
     # Each word that says what is asked, with the verbs it can mean.
@@ -248,21 +250,18 @@ class SentenceCoverage:
     _is_condition: bool
 
     def __init__(
-        self,
-        *,
-        filler: str,
-        required: dict[str, str],
-        means: dict[str, str],
-        is_condition: bool = False,
+        self, *, filler: str, verbs: Mapping[str, Verb], is_condition: bool = False
     ) -> None:
-        """``required`` maps a verb to cue words, and ``means`` cue words to their verbs."""
+        """Check sentences that ask for one of ``verbs``, using ``filler`` words freely."""
         self._filler = Vocabulary.FILLER | frozenset(filler.split())
-        self._required = {verb: frozenset(words.split()) for verb, words in required.items()}
-        self._means = {
-            word: frozenset(verbs.split())
-            for words, verbs in means.items()
-            for word in words.split()
+        self._verbs = verbs
+        self._required = {
+            name: frozenset(verb.needs.split()) for name, verb in verbs.items() if verb.needs
         }
+        self._means = {}
+        for name, verb in verbs.items():
+            for word in verb.claims.split():
+                self._means[word] = self._means.get(word, frozenset()) | {name}
         self._is_condition = is_condition
 
     def check(
@@ -364,7 +363,7 @@ class SentenceCoverage:
         if not self._is_condition:
             return []
         negated = sum(word in Vocabulary.NEGATIVES for word in outside) % 2 == 1
-        if negated != (verb in NEGATIVE_VERBS):
+        if negated != self._verbs[verb].is_negative:
             return [f"the condition {verb!r} does not agree with how the sentence is negated."]
         return []
 
@@ -398,20 +397,7 @@ class SentenceCoverage:
 ACT_COVERAGE = SentenceCoverage(
     filler="containing contains ending ends fill go hit input mark open out pick press put "
     "starting starts tap turn up write",
-    required={
-        "check": "check tick turn mark select switch enable",
-        "uncheck": "uncheck untick deselect off",
-        "clear": "clear erase empty wipe",
-    },
-    means={
-        "uncheck untick deselect off": "uncheck",
-        "tick": "check",
-        "check": "check click",
-        "clear erase wipe empty": "clear",
-        "type enter": "type",
-        "select choose": "select click check",
-        "click": "click",
-    },
+    verbs=ACTS,
 )
 
 CONDITION_COVERAGE = SentenceCoverage(
@@ -419,31 +405,12 @@ CONDITION_COVERAGE = SentenceCoverage(
     "displayed displays ensure equal equals exist exists expect load loaded loads longer "
     "message more out present read reads say says saying see set show showing shown shows "
     "still sure till until verify visible wait",
-    required={
-        "enabled": "enabled disabled clickable clicked greyed grayed active inactive usable",
-        "disabled": "enabled disabled clickable clicked greyed grayed active inactive usable",
-        "checked": "checked unchecked ticked unticked selected unselected on off",
-        "unchecked": "checked unchecked ticked unticked selected unselected on off",
-        "contains": "contain contains containing include includes including mention mentions",
-        "not_contains": "contain contains containing include includes including mention mentions",
-        "empty": "empty blank filled",
-        "not_empty": "empty blank filled",
-    },
-    means={
-        "enabled disabled clickable clicked active usable": "enabled disabled",
-        "ticked unticked checked unchecked": "checked unchecked",
-        "selected unselected": "checked unchecked has_value not_has_value",
-        "contain contains containing include includes including mention mentions": (
-            "contains not_contains visible hidden"
-        ),
-        "empty blank": "empty not_empty",
-    },
+    verbs=CONDITIONS,
     is_condition=True,
 )
 
 READ_COVERAGE = SentenceCoverage(
     filler="capture copy current displayed extract fetch find get grab message note read "
     "retrieve return selected shown store take what",
-    required={},
-    means={},
+    verbs={},
 )

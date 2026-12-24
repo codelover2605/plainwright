@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import get_args
 
 from pydantic_ai import models
+
+from plainwright.engine.parser.verbs import ACTS, CONDITIONS, ActVerb, CheckVerb
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "plainwright"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -75,3 +78,9 @@ def test_private_methods_come_last() -> None:
 def test_offline_tests_cannot_call_a_real_model() -> None:
     """A test that forgets to script its model fails instead of spending money."""
     assert models.ALLOW_MODEL_REQUESTS is False
+
+
+def test_every_verb_in_the_schema_is_described_once() -> None:
+    """The model may answer with exactly the verbs the tables describe."""
+    assert set(ACTS) == set(get_args(ActVerb))
+    assert set(CONDITIONS) == set(get_args(CheckVerb))
