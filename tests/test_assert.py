@@ -89,3 +89,20 @@ async def test_a_condition_value_must_be_the_authors(browser_page: Page) -> None
     scripted = Scripted(browser_page, reading("has_value", "Name", value="Ada Lovelace"))
     with pytest.raises(InstructionError, match="did not give a usable reading"):
         await scripted.expect().run("Name is ada lovelace")
+
+
+async def test_elements_that_differ_only_by_a_hidden_state_are_never_guessed(
+    browser_page: Page,
+) -> None:
+    """The model is not shown states here, so to it the two buttons are the same."""
+    await browser_page.set_content(
+        "<main><button>Save</button><button disabled>Save</button></main>"
+    )
+    scripted = Scripted(
+        browser_page,
+        reading("enabled", "Save"),
+        pick={"group": "g1", "candidate_id": "c1", "reason": ""},
+    )
+    with pytest.raises(AmbiguousError, match="nothing tells them apart"):
+        await scripted.expect().run("Save is enabled")
+    assert not scripted.pick_prompts

@@ -64,9 +64,7 @@ class YamlViewRenderer:
             lines.extend(self._within(group, view, instruction, scope_ids))
             lines.append("    items:")
             for candidate in group.candidates:
-                lines.append(
-                    f"      - {self._flow(self._candidate_fields(candidate, view, instruction.action == 'read'))}"
-                )
+                lines.append(f"      - {self._flow(self._candidate_fields(candidate, view))}")
         return "\n".join(lines)
 
     @staticmethod
@@ -111,25 +109,14 @@ class YamlViewRenderer:
                     break
         return lines
 
-    def _candidate_fields(
-        self, candidate: Candidate, view: CandidateView, reading: bool
-    ) -> dict[str, object]:
-        """The fields of one candidate, leaving out any that are empty.
-
-        The text is shown only when there is no name, so the same words are not sent twice.
-        """
-        node = candidate.node
-        states = {} if reading else node.states
-        fields: dict[str, object] = {
-            "id": _Bare(view.id_of(candidate)),
-            "role": _Bare(node.role),
-            "name": node.name,
-            "text": None if node.name else node.label,
-            "clickable": node.is_clickable,
-            "states": {_Bare(key): value for key, value in states.items()},
-            "under": view.surroundings(candidate),
-        }
-        return self._without_empty(fields)
+    def _candidate_fields(self, candidate: Candidate, view: CandidateView) -> dict[str, object]:
+        """One candidate: its id, then what the view says about it."""
+        fields = {"id": _Bare(view.id_of(candidate)), **view.seen(candidate)}
+        fields["role"] = _Bare(candidate.node.role)
+        if "states" in fields:
+            states = candidate.node.states
+            fields["states"] = {_Bare(key): value for key, value in states.items()}
+        return fields
 
     @staticmethod
     def _without_empty(fields: dict[str, object]) -> dict[str, object]:

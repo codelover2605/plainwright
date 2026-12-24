@@ -66,7 +66,8 @@ class CandidateChooser:
 
         ``memory`` holds the step's earlier answers, so an unchanged page is not asked twice.
         """
-        view = CandidateView(result.groups)
+        # A condition asks about "read" so that no state can steer the choice.
+        view = CandidateView(result.groups, show_states=instruction.action != "read")
         entries = view.candidates
 
         if not entries:

@@ -29,14 +29,17 @@ class CandidateView:
     _groups_by_id: dict[str, CandidateGroup]
     # Candidates by their id, in numbering order.
     _by_id: dict[str, Candidate]
+    # Whether an element's states, such as disabled, are part of what the model is told.
+    _show_states: bool
     # The id of each candidate. Candidates are compared by identity of their node.
     _ids: dict[Candidate, str]
     # The group each candidate is in.
     _group_of: dict[Candidate, CandidateGroup]
 
-    def __init__(self, groups: Sequence[CandidateGroup]) -> None:
+    def __init__(self, groups: Sequence[CandidateGroup], *, show_states: bool = True) -> None:
         """Number the groups g1, g2, ... and the candidates c1, c2, ... in page order."""
         self._groups = list(groups)
+        self._show_states = show_states
         self._groups_by_id = {}
         self._by_id = {}
         self._ids = {}
@@ -114,19 +117,34 @@ class CandidateView:
             what += " under " + ", ".join(around)
         return what
 
+    def seen(self, candidate: Candidate) -> dict[str, object]:
+        """What the model is told about the element itself, leaving out anything empty.
+
+        The text is given only when there is no name, so the same words are not sent twice.
+        """
+        node = candidate.node
+        fields: dict[str, object] = {
+            "role": node.role,
+            "name": node.name,
+            "text": None if node.name else node.label,
+            "clickable": node.is_clickable,
+            "states": node.states if self._show_states else {},
+            "under": self.surroundings(candidate),
+        }
+        return {key: value for key, value in fields.items() if value not in (None, False, [], {})}
+
     def signature(self, candidate: Candidate) -> str:
         """Everything the model is told about a candidate, except its ids.
 
-        Two candidates with the same signature cannot be told apart by anyone reading the view.
+        Two candidates with the same signature cannot be told apart by anyone reading the view,
+        so this is built from the same ``seen`` fields the view is written from.
         """
         group = self.group_of(candidate)
-        node = candidate.node
         regions = [
             [entry.label_kind, entry.wording, self.region_surroundings(group, position)]
             for position, entry in enumerate(group.scopes)
         ]
-        seen = [node.role, node.label, node.is_clickable, node.states]
-        return json.dumps([regions, seen, self.surroundings(candidate)], sort_keys=True)
+        return json.dumps([regions, self.seen(candidate)], sort_keys=True)
 
     def _context(self, node: Node, boundary: Node | None) -> list[str]:
         """Labelled ancestors of a node, nearest first, stopping at the boundary or the limit."""
