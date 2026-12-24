@@ -130,9 +130,13 @@ to"), comparisons such as "greater than", and counts.
   sentence, a control word that is not a kind of thing, a scope that no word such as "within"
   introduces, and a value cut out of a longer one.
 - **Nothing is lost or changed.** `SentenceCoverage` rejects a reading that drops "within Login",
-  "2nd", "next to Alice" or "not", or turns "close" or "untick" into a click. A word that cannot
-  be naming anything ("blue") is ignored and reported. A missing word belongs in
-  `coverage.py`, with a test, and a run of `tests/live/test_phrasings.py`.
+  "2nd", "next to Alice" or "not", or turns "close" or "untick" into a click.
+- **An act says what it does.** The sentence must use a word that asks for the verb, so
+  `delete Account` and a bare `Save` are refused.
+- **A condition is understood in full.** Every word after the target's name must be one the
+  checker knows. Before the name, a word that cannot be naming anything ("blue") is ignored
+  and reported. A verb's words are in `verbs.py` and the other lists in `coverage.py`; add one
+  with a test, and a run of `tests/live/test_phrasings.py`.
 - **What labels a region:** a heading (its own section only), legend, caption, the name of a
   container, a title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
@@ -198,8 +202,8 @@ There is no default model, so nothing is billed until one is chosen.
   wording changes, so token use can be compared before and after.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. A request to a real model raises unless the test is a live one.
-  `tests/test_sentence_table.py` tries every verb against ordinary sentences and lists the pairs
-  the checker still gets wrong; a change to the word lists should shorten that list.
+  `tests/test_sentence_table.py` tries every verb against ordinary sentences. A pair the checker
+  gets wrong goes in its `KNOWN_GAPS` until fixed.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model and a real site (Swag Labs). It is skipped unless
   `PLAINWRIGHT_LIVE=1`, and its login test reads the demo account from the environment.

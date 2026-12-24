@@ -61,6 +61,23 @@ QUALIFIED = [
 ]
 
 
+# Sentences the word check once let a wrong reading through for. The model's reading must be
+# the verb that is meant, or be refused. None means only a refusal is right.
+NEVER_WRONG = [
+    (SAY, "the Save button is missing", "hidden"),
+    (SAY, "Loading goes away", "hidden"),
+    (SAY, "Loading has finished", "hidden"),
+    (SAY, "Save cannot be clicked", "disabled"),
+    (SAY, "the Save button is unavailable", "disabled"),
+    (SAY, "Title does not start with Welcome", None),
+    # Right only as the whole value "partially approved": the checker refuses a shorter one.
+    (SAY, "Status is partially approved", "has_value"),
+    (ACT, "delete Account", None),
+    (ACT, "avoid clicking Save", None),
+    (ACT, "cancel Order", None),
+]
+
+
 async def read(task: ParsingTask, sentence: str) -> tuple[str, str, str | None]:
     """The verb, target and value of the best reading."""
     parser = LlmInstructionParser.from_settings(LlmSettings.load(), task=task)
@@ -96,3 +113,16 @@ async def test_a_message_is_not_a_region() -> None:
     sentence = "a message containing 'Username is required' is displayed"
     best = (await parser.parse(sentence)).best
     assert (best.action, best.target.text, best.scopes) == ("visible", "Username is required", ())
+
+
+@pytest.mark.parametrize(("task", "sentence", "verb"), NEVER_WRONG)
+async def test_a_sentence_is_never_read_as_something_else(
+    task: ParsingTask, sentence: str, verb: str | None
+) -> None:
+    """Right or refused. A name may not swallow the words that say what is asked."""
+    try:
+        action, text, _ = await read(task, sentence)
+    except InstructionError:
+        return
+    assert action == verb
+    assert len(text.split()) <= 2

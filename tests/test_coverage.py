@@ -38,6 +38,12 @@ ORDINARY = [
     (SAY, "there are no errors", "hidden", ["errors"], None),
     (SAY, "Status is not Error", "not_has_value", ["Status"], "Error"),
     (READ, "get me the text of the Status field", "read", ["Status"], None),
+    (ACT, "the user clicks Save", "click", ["Save"], None),
+    (ACT, "set Quantity to 2", "type", ["Quantity"], "2"),
+    (ACT, "pick Ms from Title", "select", ["Title"], "Ms"),
+    (SAY, "the Submit button is not yet enabled", "disabled", ["Submit"], None),
+    (SAY, "the dialog titled Settings is closed", "hidden", ["Settings"], None),
+    (SAY, "the Remember me checkbox is checked by default", "checked", ["Remember me"], None),
 ]
 
 LOSSY = [

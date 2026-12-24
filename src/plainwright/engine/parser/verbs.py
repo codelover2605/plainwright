@@ -45,9 +45,20 @@ CheckVerb = Literal[
 ]
 
 ACTS: dict[str, Verb] = {
-    "click": Verb(claims="check choose click select"),
-    "type": Verb(takes_value=True, claims="enter type"),
-    "select": Verb(takes_value=True, claims="choose select"),
+    "click": Verb(
+        claims="check choose click select",
+        needs="check choose click clicks follow go hit open opens pick press presses push select tap taps toggle",
+    ),
+    "type": Verb(
+        takes_value=True,
+        claims="enter type",
+        needs="enter enters fill input put set type types write",
+    ),
+    "select": Verb(
+        takes_value=True,
+        claims="choose select",
+        needs="choose chooses pick picks select selects set",
+    ),
     "check": Verb(
         needs="check enable mark select switch tick turn", claims="check choose select tick"
     ),
@@ -57,20 +68,20 @@ ACTS: dict[str, Verb] = {
 
 CONDITIONS: dict[str, Verb] = {
     "visible": Verb(
-        claims="contain containing contains include includes including mention mentions"
+        claims="begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts"
     ),
     "hidden": Verb(
         is_negative=True,
-        claims="contain containing contains include includes including mention mentions",
+        claims="begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts",
     ),
     "enabled": Verb(
-        needs="active clickable clicked disabled enabled grayed greyed inactive usable",
-        claims="active clickable clicked disabled enabled usable",
+        needs="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
+        claims="active clickable clicked disabled enabled unavailable usable",
     ),
     "disabled": Verb(
         is_negative=True,
-        needs="active clickable clicked disabled enabled grayed greyed inactive usable",
-        claims="active clickable clicked disabled enabled usable",
+        needs="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
+        claims="active clickable clicked disabled enabled unavailable usable",
     ),
     "checked": Verb(
         needs="checked off on selected ticked unchecked unselected unticked",

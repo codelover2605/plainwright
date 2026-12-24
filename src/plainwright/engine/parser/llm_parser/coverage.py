@@ -2,8 +2,9 @@
 
 A model may drop "within Login", "2nd", "next to Alice" or "not", or read "close" as "click",
 and what is left still looks like a good reading of a different step. These checks refuse such a
-reading. A word that cannot change which element is meant, or what is asked of it, is ignored
-and reported, so ordinary wording is not refused.
+reading. An act must use a word that asks for its verb, and in a condition every word after the
+target's name must be understood. Other words that cannot change which element is meant, such as
+"blue", are ignored and reported.
 """
 
 from __future__ import annotations
@@ -202,22 +203,29 @@ class Vocabulary:
     NEGATIVES = frozenset(
         [
             "absent",
+            "away",
+            "closed",
             "disabled",
             "disappear",
             "disappeared",
             "disappears",
             "filled",
+            "finish",
+            "finished",
+            "finishes",
             "gone",
             "grayed",
             "greyed",
             "hidden",
             "inactive",
             "invisible",
+            "missing",
             "no",
             "never",
             "not",
             "off",
             "removed",
+            "unavailable",
             "unchecked",
             "unselected",
             "unticked",
@@ -280,7 +288,9 @@ class SentenceCoverage:
         for position, word in enumerate(words):
             if covered[position] or self._is_judged_elsewhere(word.text):
                 continue
-            if self._says_which_one(words, covered, position):
+            # After the target's name, a condition says what is asked, so no word is harmless.
+            asks = self._is_condition and any(covered[:position])
+            if asks or self._says_which_one(words, covered, position):
                 lost.append(word.text)
             else:
                 ignored.append(word.text)
@@ -370,6 +380,7 @@ class SentenceCoverage:
     def _words(self, text: str) -> list[_Word]:
         """The words of a text, with "isn't" read as "is not"."""
         plain = text.replace("\u2019", "'").replace("can't", "can not").replace("n't", " not")
+        plain = re.sub(r"\b([Cc])annot\b", r"\1an not", plain)
         quoted = [match.span(1) for match in self._QUOTED.finditer(plain)]
         words = []
         for number, match in enumerate(self._WORD.finditer(plain)):
@@ -402,9 +413,9 @@ ACT_COVERAGE = SentenceCoverage(
 
 CONDITION_COVERAGE = SentenceCoverage(
     filler="anymore appear appeared appears assert become becomes check confirm display "
-    "displayed displays ensure equal equals exist exists expect load loaded loads longer "
+    "displayed displays ensure equal goes up equals exist exists expect load loaded loads longer "
     "message more out present read reads say says saying see set show showing shown shows "
-    "still sure till until verify visible wait",
+    "still sure till until verify visible wait yet default",
     verbs=CONDITIONS,
     is_condition=True,
 )

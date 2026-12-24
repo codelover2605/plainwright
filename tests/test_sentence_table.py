@@ -38,6 +38,8 @@ ACTS: list[tuple[str, str, str | None, set[str]]] = [
     ("disable Alerts", "Alerts", None, set()),
     ("cancel Order", "Order", None, set()),
     ("avoid clicking Save", "Save", None, set()),
+    ("rename Account to Bob", "Account", "Bob", set()),
+    ("remove Ms from Title", "Title", "Ms", set()),
 ]
 CONDITIONS: list[tuple[str, str, str | None, set[str]]] = [
     ("Save is displayed", "Save", None, {"visible"}),
@@ -59,31 +61,13 @@ CONDITIONS: list[tuple[str, str, str | None, set[str]]] = [
     ("Status is partially approved", "Status", "approved", set()),
     ("Name is empty", "Name", None, {"empty"}),
     ("Name is not empty", "Name", None, {"not_empty"}),
+    ("Save is greyish", "Save", None, set()),
+    ("Status is approved wrongly", "Status", "approved", set()),
+    ("Save is animating", "Save", None, set()),
 ]
 
 # Pairs of sentence and verb that the checker gets wrong today.
-KNOWN_GAPS = {
-    ("delete Account", "click"),
-    ("rename Account", "click"),
-    ("archive Account", "click"),
-    ("expand Details", "click"),
-    ("disable Alerts", "click"),
-    ("cancel Order", "click"),
-    ("avoid clicking Save", "click"),
-    ("the Save button is missing", "visible"),
-    ("the Save button is missing", "hidden"),
-    ("Loading goes away", "visible"),
-    ("Loading goes away", "hidden"),
-    ("Loading has finished", "visible"),
-    ("Loading has finished", "hidden"),
-    ("Save cannot be clicked", "enabled"),
-    ("Save cannot be clicked", "disabled"),
-    ("the Save button is unavailable", "visible"),
-    ("the Save button is unavailable", "disabled"),
-    ("Title does not start with Welcome", "not_has_value"),
-    ("Status is partially approved", "visible"),
-    ("Status is partially approved", "has_value"),
-}
+KNOWN_GAPS: set[tuple[str, str]] = set()
 
 
 def cases(table: list[tuple], verbs: tuple[str, ...]) -> list:
