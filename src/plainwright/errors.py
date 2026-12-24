@@ -169,3 +169,7 @@ class ModelAnswerError(PlainwrightError):
 
 class ChoiceError(PlainwrightError):
     """The picker's answer could not be used, for example an id that was never offered."""
+
+
+class ReadingError(PlainwrightError):
+    """A saved reading cannot be used: not recorded, not yet approved, or the file is broken."""
