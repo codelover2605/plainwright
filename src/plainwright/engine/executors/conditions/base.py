@@ -54,6 +54,8 @@ class ConditionExecutor(Executor[Result]):
     ) -> Result:
         """Check the condition until it is true or time runs out."""
         outcome = await self._resolver.until(ConditionSearch(parsed, self._judge), seconds)
+        if outcome.miss is not None:
+            raise outcome.miss
         if not outcome.done:
             raise self._failure(sentence, seconds, outcome.actual)
         return self.result_type(

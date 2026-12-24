@@ -5,11 +5,11 @@ from __future__ import annotations
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
-from plainwright.engine.resolve.choose.memory import ChoiceKey, PickMemory
+from plainwright.engine.resolve.choose.memory import Choice, ChoiceKey, PickMemory
 from plainwright.engine.resolve.choose.pick import CandidatePicker
 from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
 from plainwright.engine.resolve.choose.selection import Selection
-from plainwright.engine.resolve.find import NarrowResult
+from plainwright.engine.resolve.find import Candidate, NarrowResult
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
 from plainwright.llm import LlmSettings
 from plainwright.usage import UsageLedger
@@ -107,9 +107,9 @@ class CandidateChooser:
         key = self._key_of(view)
         known = memory.recall(key)
         if known is not None:
-            ref, pick = known
+            chosen_before, pick = known
             for entry in view.candidates:
-                if ref is not None and entry.node.ref == ref:
+                if self._choice_of(view, entry) == chosen_before:
                     return Selection(entry, view.group_of(entry), pick)
             raise AmbiguousError(f"Could not decide between the matches: {pick.reason}", options)
         if not memory.may_ask():
@@ -129,14 +129,14 @@ class CandidateChooser:
             raise AmbiguousError(
                 "The chosen element cannot be told apart from another match.", options
             )
-        memory.remember(key, chosen.node.ref, pick)
+        memory.remember(key, self._choice_of(view, chosen), pick)
         return Selection(chosen, view.group_of(chosen), pick, fresh=True)
 
+    def _key_of(self, view: CandidateView) -> ChoiceKey:
+        """What identifies this exact set of choices."""
+        return frozenset(self._choice_of(view, candidate) for candidate in view.candidates)
+
     @staticmethod
-    def _key_of(view: CandidateView) -> ChoiceKey | None:
-        """What identifies this exact set of choices, or None when some element has no ref."""
-        if any(candidate.node.ref is None for candidate in view.candidates):
-            return None
-        return frozenset(
-            (candidate.node.ref, view.signature(candidate)) for candidate in view.candidates
-        )
+    def _choice_of(view: CandidateView, candidate: Candidate) -> Choice:
+        """What identifies one choice from one look to the next."""
+        return candidate.node.ref or "", view.signature(candidate)

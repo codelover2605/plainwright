@@ -12,6 +12,7 @@ from plainwright.engine.page import PageElements
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
 from plainwright.engine.resolve.choose import PickMemory
+from plainwright.errors import AmbiguousError
 
 
 class ConditionSearch:
@@ -54,9 +55,17 @@ class ConditionSearch:
             return await self._look_for_presence(view)
         found = view.match(best, readable=True)
         if not found.candidates:
-            return Outcome(False, best, actual=f"nothing matches {found.missing}")
+            actual = f"nothing matches {found.missing}"
+            if found.suggestions:
+                nearest = ", ".join(repr(label) for label in found.suggestions)
+                actual += f". Nearest labels on the page: {nearest}"
+            return Outcome(False, best, actual=actual)
         neutral = replace(best, action="read", value=None, source="")
-        selection = await view.select(neutral, found, self._memory)
+        try:
+            selection = await view.select(neutral, found, self._memory)
+        except AmbiguousError as error:
+            # A duplicate may be about to disappear, so look again while there is time.
+            return Outcome(False, best, actual=error.reason, miss=error)
         passed, actual = await self._judge.judge(best, selection)
         return Outcome(passed, best, 1, selection, actual)
 

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from plainwright.engine.resolve.choose.pick import Pick
 
-# The choices offered: each element's ref with everything the model is told about it.
-ChoiceKey = frozenset[tuple[str, str]]
+# One choice: the element's ref, or "" when it has none, and everything the model is told
+# about it.
+Choice = tuple[str, str]
+# The choices offered together.
+ChoiceKey = frozenset[Choice]
 
 
 class PickMemory:
@@ -19,8 +22,8 @@ class PickMemory:
     # The most model calls one step may make to choose.
     MAX_CALLS = 3
 
-    # Each answer, with the ref of the element it chose, or None when it could not decide.
-    _answers: dict[ChoiceKey, tuple[str | None, Pick]]
+    # Each answer, with the element it chose, or None when it could not decide.
+    _answers: dict[ChoiceKey, tuple[Choice | None, Pick]]
     # How many times the model has been asked.
     _calls: int
 
@@ -29,16 +32,15 @@ class PickMemory:
         self._answers = {}
         self._calls = 0
 
-    def recall(self, key: ChoiceKey | None) -> tuple[str | None, Pick] | None:
+    def recall(self, key: ChoiceKey) -> tuple[Choice | None, Pick] | None:
         """The earlier answer for exactly these choices, if there is one."""
-        return None if key is None else self._answers.get(key)
+        return self._answers.get(key)
 
     def may_ask(self) -> bool:
         """True while the step may still call the model."""
         return self._calls < self.MAX_CALLS
 
-    def remember(self, key: ChoiceKey | None, ref: str | None, pick: Pick) -> None:
+    def remember(self, key: ChoiceKey, chosen: Choice | None, pick: Pick) -> None:
         """Record one call and what it answered."""
         self._calls += 1
-        if key is not None:
-            self._answers[key] = (ref, pick)
+        self._answers[key] = (chosen, pick)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -47,6 +48,9 @@ class Executor(ABC, Generic[Result]):
     ``StepResult`` when it succeeds and raises a ``PlainwrightError`` when it does not.
     """
 
+    # Where a step log that cannot be written is reported.
+    _LOGGER = logging.getLogger(__name__)
+
     # Reads the sentence into ranked readings.
     _parser: LlmInstructionParser
     # Looks at the page.
@@ -82,13 +86,13 @@ class Executor(ABC, Generic[Result]):
             limit = self._seconds if seconds is None else seconds
             result = await self._execute(sentence, parsed, limit, values or {})
             return result
-        except Exception as error:
+        except BaseException as error:
+            # Includes a cancelled step, which must not be logged as a success.
             failure = error
             raise
         finally:
             if self.log and started:
-                step = type(self).__name__.lower()
-                self.log.write(started, step, sentence, result, failure)
+                self._write_log(started, sentence, result, failure)
 
     @abstractmethod
     async def _execute(
@@ -111,3 +115,16 @@ class Executor(ABC, Generic[Result]):
             "ignored": outcome.instruction.ignored,
             "settled": outcome.settled,
         }
+
+    def _write_log(
+        self,
+        started: tuple[float, int],
+        sentence: str,
+        result: StepResult | None,
+        failure: BaseException | None,
+    ) -> None:
+        """Write the step down. A log that cannot be written never changes a step's outcome."""
+        try:
+            self.log.write(started, type(self).__name__.lower(), sentence, result, failure)
+        except OSError as error:
+            self._LOGGER.warning("the step log could not be written: %s", error)

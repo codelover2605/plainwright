@@ -39,7 +39,7 @@ class StepLog:
         step: str,
         sentence: str,
         result: object | None,
-        error: Exception | None,
+        error: BaseException | None,
     ) -> None:
         """Append the line for one finished step."""
         began, calls_before = started

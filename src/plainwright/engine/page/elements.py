@@ -23,7 +23,13 @@ class PageElements:
         self._page = page
 
     def locate(self, node: Node) -> Locator:
-        """The live element for a node that has a ref."""
+        """The live element for a node.
+
+        Raises Playwright's own error, which every caller already reports, for a node with no
+        ref, such as an option that shares its label with something else.
+        """
+        if node.ref is None:
+            raise PlaywrightError(f"the {node.role} {node.label!r} cannot be reached on its own")
         return self._page.locator(f"aria-ref={node.ref}")
 
     @staticmethod
