@@ -82,3 +82,23 @@ async def test_a_kind_word_does_not_turn_a_label_into_its_own_value(
     step["target"]["control"] = kind
     with pytest.raises(AssertionFailedError):
         await Scripted(browser_page, step).expect(seconds=0.2).run(f"Status {kind} is not Pending")
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<h3>Status</h3><p>Pending</p>",
+        "<h2>Status</h2><ul><li>Pending</li></ul>",
+        "<main><button>Status</button><span>Pending</span></main>",
+        "<dl><dt><a href='#'>Status</a></dt><dd>Pending</dd></dl>",
+    ],
+)
+@pytest.mark.parametrize("verb", ["not_has_value", "not_contains", "not_empty"])
+async def test_a_heading_or_button_is_not_judged_as_its_own_value(
+    browser_page: Page, markup: str, verb: str
+) -> None:
+    """What sits beside it may be Pending, so nothing can be said."""
+    await browser_page.set_content(markup)
+    value = None if verb == "not_empty" else "Pending"
+    with pytest.raises(AssertionFailedError, match="only a label"):
+        await judge(browser_page, verb, value)

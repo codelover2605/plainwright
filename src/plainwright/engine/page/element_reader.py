@@ -42,13 +42,13 @@ element => !element.checkVisibility
     # Runs in the page, given the name the author asked for. An element whose text is just that
     # name is a label: the value beside it is returned, or null when there is none.
     _BESIDE_SCRIPT = """
-(element, [name, proseIsValue]) => {
+(element, [name, ownWordsAreValue]) => {
   const tidy = text => text.replace(/\\s+/g, ' ').replace(/[\\s:.*]+$/, '').trim().toLowerCase();
   const shown = element.innerText ?? element.textContent ?? '';
-  const prose = proseIsValue ? 'li, p, ' : '';
-  const standsAlone = prose + 'a, button, h1, h2, h3, h4, h5, h6, option, ' +
+  const standsAlone = 'a, button, h1, h2, h3, h4, h5, h6, li, option, p, ' +
     '[role=alert], [role=button], [role=heading], [role=link], [role=status], [role=tab]';
-  if (tidy(shown) !== tidy(name) || element.matches(standsAlone)) return shown;
+  if (tidy(shown) !== tidy(name)) return shown;
+  if (ownWordsAreValue && element.matches(standsAlone)) return shown;
   const next = element.nextElementSibling;
   if (next && element.matches('dt') && next.matches('dd')) return next.innerText;
   const pair = element.matches('th, td') && element.parentElement.children.length === 2;
@@ -80,7 +80,7 @@ element => !element.checkVisibility
         return str(value).strip()
 
     async def value_of(
-        self, node: Node, target: Element, *, prose_is_value: bool = True
+        self, node: Node, target: Element, *, own_words_are_value: bool = True
     ) -> str | None:
         """The value of what the author asked for, or None when only its label was found.
 
@@ -88,9 +88,9 @@ element => !element.checkVisibility
         the kind word in the sentence. A fragment ("the message containing Saved") cannot be
         a label, so the element's whole text is its value.
 
-        A paragraph or list item that says just what was asked for may be the thing wanted,
-        which suits extract. A condition passes ``prose_is_value=False``, since checking a
-        paragraph against its own words proves nothing.
+        A button, heading or paragraph that says just what was asked for may be the thing
+        wanted, which suits extract. A condition passes ``own_words_are_value=False``, since
+        checking "Status" against the word Status proves nothing.
         """
         if target.partial:
             return await self.value(node)
@@ -105,7 +105,7 @@ element => !element.checkVisibility
         if is_field:
             return await self.value(node)
         shown = await locator.evaluate(
-            self._BESIDE_SCRIPT, [name, prose_is_value], timeout=self._timeout_ms
+            self._BESIDE_SCRIPT, [name, own_words_are_value], timeout=self._timeout_ms
         )
         return None if shown is None else str(shown).strip()
 

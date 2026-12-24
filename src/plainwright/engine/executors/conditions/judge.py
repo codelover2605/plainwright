@@ -72,7 +72,7 @@ class ConditionJudge:
 
     async def _judge_value(self, instruction: Instruction, node: Node) -> tuple[bool, str]:
         """Judge a condition about a value. With only a label to read, every one is false."""
-        value = await self._reader.value_of(node, instruction.target, prose_is_value=False)
+        value = await self._reader.value_of(node, instruction.target, own_words_are_value=False)
         if value is None:
             return False, "is only a label, with no value beside it"
         check = self._value_checks[instruction.action]
