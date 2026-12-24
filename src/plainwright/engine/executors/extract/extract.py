@@ -30,11 +30,6 @@ class Extract(Executor[ExtractResult]):
     it cannot make a value up.
     """
 
-    # Kinds the author may name when the thing's own text is what is wanted.
-    _OWN_TEXT_KINDS = frozenset(
-        {"alert", "banner", "button", "heading", "link", "message", "notification", "tab", "text"}
-    )
-
     # Reads the element.
     _reader: ElementReader
 
@@ -60,15 +55,10 @@ class Extract(Executor[ExtractResult]):
 
     async def _read(self, node: Node, target: Element) -> str:
         """Read the element, never passing its label off as its value."""
-        wants_own_text = target.partial or bool(
-            self._OWN_TEXT_KINDS & set((target.control or "").casefold().split())
-        )
         try:
             if await self._reader.is_secret(node):
                 raise ExtractError("password fields are not read.")
-            if wants_own_text:
-                return await self._reader.value(node)
-            value = await self._reader.value_of(node, target.text)
+            value = await self._reader.value_of(node, target)
         except PlaywrightError as error:
             raise ExtractError(PageElements.reason_of(error)) from error
         if value is None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from playwright.async_api import Error as PlaywrightError
 
 from plainwright.engine.page.elements import PageElements
+from plainwright.engine.parser import Element
 from plainwright.engine.resolve.snapshot import Node
 
 
@@ -41,10 +42,11 @@ element => !element.checkVisibility
     # Runs in the page, given the name the author asked for. An element whose text is just that
     # name is a label: the value beside it is returned, or null when there is none.
     _BESIDE_SCRIPT = """
-(element, name) => {
+(element, [name, proseIsValue]) => {
   const tidy = text => text.replace(/\\s+/g, ' ').replace(/[\\s:.*]+$/, '').trim().toLowerCase();
   const shown = element.innerText ?? element.textContent ?? '';
-  const standsAlone = 'a, button, h1, h2, h3, h4, h5, h6, li, option, p, ' +
+  const prose = proseIsValue ? 'li, p, ' : '';
+  const standsAlone = prose + 'a, button, h1, h2, h3, h4, h5, h6, option, ' +
     '[role=alert], [role=button], [role=heading], [role=link], [role=status], [role=tab]';
   if (tidy(shown) !== tidy(name) || element.matches(standsAlone)) return shown;
   const next = element.nextElementSibling;
@@ -54,6 +56,11 @@ element => !element.checkVisibility
   return null;
 }
 """
+
+    # Kinds the author may name when the thing's own text is what is wanted.
+    _OWN_TEXT_KINDS = frozenset(
+        {"alert", "banner", "button", "heading", "link", "message", "notification", "tab", "text"}
+    )
 
     # Finds the live elements.
     _elements: PageElements
@@ -77,8 +84,22 @@ element => !element.checkVisibility
         )
         return str(value).strip()
 
-    async def value_of(self, node: Node, name: str) -> str | None:
-        """The value of the thing called ``name``, or None when only its label was found."""
+    async def value_of(
+        self, node: Node, target: Element, *, prose_is_value: bool = True
+    ) -> str | None:
+        """The value of what the author asked for, or None when only its label was found.
+
+        A label is never passed off as its own value. When the author means the thing's own
+        text ("the error message", or a fragment of it), that text is the value.
+
+        A paragraph or list item that says just what was asked for may be the thing wanted,
+        which suits extract. A condition passes ``prose_is_value=False``, since checking a
+        paragraph against its own words proves nothing.
+        """
+        kinds = set((target.control or "").casefold().split())
+        if target.partial or self._OWN_TEXT_KINDS & kinds:
+            return await self.value(node)
+        name = target.text
         if node.ref is None:
             shown = (node.label or "").strip()
             return None if shown.casefold().rstrip(" :.") == name.casefold() else shown
@@ -88,7 +109,9 @@ element => !element.checkVisibility
         )
         if is_field:
             return await self.value(node)
-        shown = await locator.evaluate(self._BESIDE_SCRIPT, name, timeout=self._timeout_ms)
+        shown = await locator.evaluate(
+            self._BESIDE_SCRIPT, [name, prose_is_value], timeout=self._timeout_ms
+        )
         return None if shown is None else str(shown).strip()
 
     async def is_secret(self, node: Node) -> bool:

@@ -17,18 +17,21 @@ class ConditionJudge:
 
     # Reads states and values from elements.
     _reader: ElementReader
-    # How each condition is judged: given the element and the expected value, whether it is
-    # met and what the element shows.
-    _checks: dict[str, Callable[[Node, str], Awaitable[tuple[bool, str]]]]
+    # How each condition about a state is judged: whether it is met and what the element shows.
+    _state_checks: dict[str, Callable[[Node], Awaitable[tuple[bool, str]]]]
+    # How each condition about a value is judged, given the value and the expected one.
+    _value_checks: dict[str, Callable[[str, str], bool]]
 
     def __init__(self, reader: ElementReader) -> None:
         """Read elements with ``reader``."""
         self._reader = reader
-        self._checks = {
+        self._state_checks = {
             "enabled": self._enabled,
             "disabled": self._disabled,
             "checked": self._checked,
             "unchecked": self._unchecked,
+        }
+        self._value_checks = {
             "has_value": self._has_value,
             "contains": self._contains,
             "not_has_value": self._not_has_value,
@@ -39,9 +42,11 @@ class ConditionJudge:
 
     async def judge(self, instruction: Instruction, selection: Selection) -> tuple[bool, str]:
         """Say whether the element meets the condition, and describe what it shows."""
-        check = self._checks[instruction.action]
         try:
-            passed, shows = await check(selection.node, instruction.value or "")
+            if instruction.action in self._state_checks:
+                passed, shows = await self._state_checks[instruction.action](selection.node)
+            else:
+                passed, shows = await self._judge_value(instruction, selection.node)
         except PlaywrightError as error:
             # The element changed under us, or is not the kind this condition is about.
             return False, (
@@ -56,57 +61,57 @@ class ConditionJudge:
                 return True
         return False
 
-    async def _enabled(self, node: Node, expected: str) -> tuple[bool, str]:
+    async def _judge_value(self, instruction: Instruction, node: Node) -> tuple[bool, str]:
+        """Judge a condition about a value. With only a label to read, every one is false."""
+        value = await self._reader.value_of(node, instruction.target, prose_is_value=False)
+        if value is None:
+            return False, "is only a label, with no value beside it"
+        check = self._value_checks[instruction.action]
+        return check(value, instruction.value or ""), await self._showing(node, value)
+
+    async def _enabled(self, node: Node) -> tuple[bool, str]:
         """The element can be used."""
         enabled = await self._reader.is_enabled(node)
         return enabled, "is enabled" if enabled else "is disabled"
 
-    async def _disabled(self, node: Node, expected: str) -> tuple[bool, str]:
+    async def _disabled(self, node: Node) -> tuple[bool, str]:
         """The element cannot be used."""
-        enabled, shows = await self._enabled(node, expected)
+        enabled, shows = await self._enabled(node)
         return not enabled, shows
 
-    async def _checked(self, node: Node, expected: str) -> tuple[bool, str]:
+    async def _checked(self, node: Node) -> tuple[bool, str]:
         """The box, radio button or switch is on."""
         checked = await self._reader.is_checked(node)
         return checked, "is checked" if checked else "is unchecked"
 
-    async def _unchecked(self, node: Node, expected: str) -> tuple[bool, str]:
+    async def _unchecked(self, node: Node) -> tuple[bool, str]:
         """It is off."""
-        checked, shows = await self._checked(node, expected)
+        checked, shows = await self._checked(node)
         return not checked, shows
 
-    async def _has_value(self, node: Node, expected: str) -> tuple[bool, str]:
+    def _has_value(self, value: str, expected: str) -> bool:
         """The value equals the expected one, ignoring extra spaces."""
-        value = await self._reader.value(node)
-        equal = self._spaced_once(value) == self._spaced_once(expected)
-        return equal, await self._showing(node, value)
+        return self._spaced_once(value) == self._spaced_once(expected)
 
-    async def _contains(self, node: Node, expected: str) -> tuple[bool, str]:
+    def _contains(self, value: str, expected: str) -> bool:
         """The expected text is part of the value, ignoring extra spaces."""
-        value = await self._reader.value(node)
-        contained = self._spaced_once(expected) in self._spaced_once(value)
-        return contained, await self._showing(node, value)
+        return self._spaced_once(expected) in self._spaced_once(value)
 
-    async def _not_has_value(self, node: Node, expected: str) -> tuple[bool, str]:
+    def _not_has_value(self, value: str, expected: str) -> bool:
         """The value is something else."""
-        equal, shows = await self._has_value(node, expected)
-        return not equal, shows
+        return not self._has_value(value, expected)
 
-    async def _not_contains(self, node: Node, expected: str) -> tuple[bool, str]:
+    def _not_contains(self, value: str, expected: str) -> bool:
         """The text is not part of the value."""
-        contained, shows = await self._contains(node, expected)
-        return not contained, shows
+        return not self._contains(value, expected)
 
-    async def _empty(self, node: Node, expected: str) -> tuple[bool, str]:
+    def _empty(self, value: str, expected: str) -> bool:
         """There is nothing in the element."""
-        value = await self._reader.value(node)
-        return not value.strip(), await self._showing(node, value)
+        return not value.strip()
 
-    async def _not_empty(self, node: Node, expected: str) -> tuple[bool, str]:
+    def _not_empty(self, value: str, expected: str) -> bool:
         """There is something in the element."""
-        empty, shows = await self._empty(node, expected)
-        return not empty, shows
+        return not self._empty(value, expected)
 
     async def _showing(self, node: Node, value: str) -> str:
         """What the element shows, for a message. A password is never repeated."""
