@@ -83,7 +83,11 @@ async def test_it_waits_for_an_element_that_renders_late(browser_page: Page) -> 
 
 async def test_it_stops_waiting_when_the_wait_is_over(browser_page: Page) -> None:
     """With too short a wait the step fails as not found, and says what was missing."""
-    await open_page(browser_page, "shop")
+    # Far later than any first look can take, so a busy machine cannot let the button appear.
+    await browser_page.set_content(
+        "<script>setTimeout(() => document.body.innerHTML = '<button>Late action</button>', 60000)"
+        "</script>"
+    )
     act = Scripted(browser_page, reading("click", "Late action")).act(seconds=0.1)
     with pytest.raises(NotFoundError, match="the target 'Late action'"):
         await act.run("click Late action")

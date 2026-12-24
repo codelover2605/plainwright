@@ -87,10 +87,11 @@ extra spaces, case kept), `not_has_value`, `contains`, `not_contains`, `empty` a
 
 - it compares the words with all the text under an element, however the markup splits it
 - an element must be visible on screen. An unchosen option of a closed dropdown is not
-- a kind word that maps to a role is enforced: "the Settings dialog" is not a Settings button.
-  Kinds such as "message" or "field" cannot be checked
+- for `visible`, a kind word that maps to a role is enforced: "the Settings dialog" is not a
+  Settings button. Kinds such as "message" or "field" cannot be checked
 - `hidden` also counts text that only contains the words ("Loading..." is still loading), tries
-  every reading, and needs each scope to have been on the page at some point in the step.
+  every reading, ignores the kind word, and needs each scope to have been on the page at some
+  point in the step. An element that cannot be asked is not counted as gone.
   **A misspelt target still counts as hidden.**
 
 Every other condition needs exactly one element. The picker is told neither the condition, the
@@ -101,8 +102,12 @@ expected value nor any element's state, so it cannot choose the one that makes i
 It returns the chosen option of a dropdown, `checked` or `unchecked` for a box, the contents of
 a field, or else the visible text.
 
-A label is never returned as its own value. A `dt` or a two-cell table row leads to the value
-beside it, and otherwise the step fails.
+A label is never returned as its own value, and no value condition is judged against one. A `dt`
+or a two-cell table row leads to the value beside it, and otherwise the step fails. The page
+decides what is a label, never the kind word in the sentence.
+
+Several matches that cannot be told apart are looked at again while there is time, and then
+raise `AmbiguousError`, in all four executors.
 
 Not handled yet: picking one of several matches by position or neighbour ("the 2nd", "next
 to"), comparisons such as "greater than", and counts.
@@ -192,6 +197,9 @@ There is no default model, so nothing is billed until one is chosen.
   retried and counted like every other call. Bump the prompt's version number when its
   wording changes, so token use can be compared before and after.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
-  key. Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
+  key. A request to a real model raises unless the test is a live one.
+  `tests/test_sentence_table.py` tries every verb against ordinary sentences and lists the pairs
+  the checker still gets wrong; a change to the word lists should shorten that list.
+  Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model and a real site (Swag Labs). It is skipped unless
   `PLAINWRIGHT_LIVE=1`, and its login test reads the demo account from the environment.
