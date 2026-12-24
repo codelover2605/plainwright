@@ -57,11 +57,6 @@ element => !element.checkVisibility
 }
 """
 
-    # Kinds the author may name when the thing's own text is what is wanted.
-    _OWN_TEXT_KINDS = frozenset(
-        {"alert", "banner", "button", "heading", "link", "message", "notification", "tab", "text"}
-    )
-
     # Finds the live elements.
     _elements: PageElements
     # How long Playwright may wait for the element, in milliseconds.
@@ -89,15 +84,15 @@ element => !element.checkVisibility
     ) -> str | None:
         """The value of what the author asked for, or None when only its label was found.
 
-        A label is never passed off as its own value. When the author means the thing's own
-        text ("the error message", or a fragment of it), that text is the value.
+        A label is never passed off as its own value. The page decides what is a label, not
+        the kind word in the sentence. A fragment ("the message containing Saved") cannot be
+        a label, so the element's whole text is its value.
 
         A paragraph or list item that says just what was asked for may be the thing wanted,
         which suits extract. A condition passes ``prose_is_value=False``, since checking a
         paragraph against its own words proves nothing.
         """
-        kinds = set((target.control or "").casefold().split())
-        if target.partial or self._OWN_TEXT_KINDS & kinds:
+        if target.partial:
             return await self.value(node)
         name = target.text
         if node.ref is None:

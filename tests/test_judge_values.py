@@ -69,3 +69,16 @@ async def test_a_lone_label_fails_even_a_negative_condition(
     await browser_page.set_content(markup)
     with pytest.raises(AssertionFailedError, match="only a label"):
         await judge(browser_page, "not_has_value", "Pending")
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+@pytest.mark.parametrize("kind", ["message", "button", "heading"])
+async def test_a_kind_word_does_not_turn_a_label_into_its_own_value(
+    browser_page: Page, layout: str, kind: str
+) -> None:
+    """Calling Status a message does not make its label the message."""
+    await browser_page.set_content(LAYOUTS[layout])
+    step = reading("not_has_value", "Status", value="Pending")
+    step["target"]["control"] = kind
+    with pytest.raises(AssertionFailedError):
+        await Scripted(browser_page, step).expect(seconds=0.2).run(f"Status {kind} is not Pending")
