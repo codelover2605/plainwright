@@ -91,11 +91,23 @@ async def test_the_entry_point_records_and_replays(browser_page: Page, tmp_path:
         await pw.act("click Save")
 
 
-@pytest.mark.parametrize("mode", ["", "off", "record", "locked"])
+@pytest.mark.parametrize("mode", ["off", "record", "locked"])
 def test_the_mode_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
-    """Unset means off."""
+    """A mode that is set wins, in CI or not."""
+    monkeypatch.setenv("CI", "true")
     monkeypatch.setenv("PLAINWRIGHT_READINGS", mode)
-    assert ReadingSettings.load().mode == (mode or "off")
+    assert ReadingSettings.load().mode == mode
+
+
+@pytest.mark.parametrize(
+    ("ci", "mode"), [("", "record"), ("false", "record"), ("true", "locked"), ("1", "locked")]
+)
+def test_the_default_mode_is_locked_in_ci(
+    monkeypatch: pytest.MonkeyPatch, ci: str, mode: str
+) -> None:
+    """A build never runs a reading nobody has seen."""
+    monkeypatch.setenv("CI", ci)
+    assert ReadingSettings.load().mode == mode
 
 
 def test_an_unknown_mode_fails(monkeypatch: pytest.MonkeyPatch) -> None:

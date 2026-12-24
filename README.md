@@ -29,7 +29,22 @@ A step that cannot be sure fails: nothing is chosen by position.
 - **Scopes:** `within Billing` names a heading, a named region, a titled card, a table row (by
   any of its cells) or the only dialog.
 - **Secrets:** put them in `values=`. A sentence is sent to the model provider as written.
+- **Changing values:** put an order number or a date in `values=` too, as `{id}`, so the
+  sentence stays the same from run to run. Every step takes it.
 - Position and neighbour words ("the 2nd", "next to") are refused for now, not guessed.
+
+## Saved readings
+
+Each sentence is read by the model once. The reading is saved in `plainwright-readings.yaml`,
+which you commit and review with your tests.
+
+- On your machine a new sentence is read and saved. Where `CI` is set, a new sentence fails.
+- A reading the checks doubt is saved with `needs_review` lines, and the step fails. If the
+  reading is right, delete those lines. If not, reword the sentence or delete the entry.
+- To read a sentence again, delete its entry.
+- Literal values in a sentence are written to the file. Keep secrets in `values=`.
+
+CI still needs a model key: choosing between several matches is not saved.
 
 ## Setup
 
@@ -38,6 +53,8 @@ Copy `.env.example` to `.env`, set `LLM_PROVIDER`, `LLM_MODEL` and your provider
 | Variable | Meaning |
 | --- | --- |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (30) |
+| `PLAINWRIGHT_READINGS` | `record`, `locked` or `off` (ask the model every time) |
+| `PLAINWRIGHT_READINGS_FILE` | Where readings are saved (`plainwright-readings.yaml`) |
 | `PLAINWRIGHT_LOG` | File that gets one line of JSON per step |
 | `PLAINWRIGHT_BROWSER` | `chromium` (default), `firefox` or `webkit` |
 | `PLAINWRIGHT_HEADLESS` | `false` to watch the browser |

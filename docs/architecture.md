@@ -16,8 +16,9 @@ what is allowed to happen.
 All four are built the same way, on `Executor`:
 
 ```
-executor.run(sentence, seconds=None)
-  1. parse     LlmInstructionParser   one model call, then DraftChecker in code
+executor.run(sentence, seconds=None, values=None)
+  1. parse     SavedReadingParser     the saved reading, or (when recording) a new one from
+               LlmInstructionParser   one model call, then DraftChecker in code
                -> ParseResult: one to three readings, best first
   2. look      Resolver.until         capture, look, and repeat until done or out of time
        capture   SnapshotCapturer     reads the page until two snapshots match
@@ -112,6 +113,18 @@ raise `AmbiguousError`, in all four executors.
 Not handled yet: picking one of several matches by position or neighbour ("the 2nd", "next
 to"), comparisons such as "greater than", and counts.
 
+## Saved readings
+
+`engine/parser/readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
+
+`DraftChecker` sorts what it finds in two. A **hard rule** broken (an invented name, part of a
+word, an inexact value, a `!=`) means the reading is never saved or run. A **doubt** (whatever
+`SentenceCoverage` objects to, or a word it ignored) is saved in `needs_review` and blocks the
+step until a person deletes it. With saved readings off, a doubt is refused outright.
+
+A replay runs the hard rules again, not the word check, and is kept after the model or prompt
+changes. The picker is not saved, because its answer depends on the page.
+
 ## Rules the code keeps
 
 - **Only controls have a state or take a click.** A heading or a loose label is neither enabled
@@ -181,6 +194,7 @@ Set in `.env`, the environment, or `config/llm.json`, with the environment winni
 | --- | --- |
 | `LLM_PROVIDER`, `LLM_MODEL` | The model, for example `google` and `gemini-3.5-flash-lite`. Or write `LLM_MODEL=google:gemini-3.5-flash-lite` |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | The provider's key. Read by the provider's library, never by plainwright |
+| `PLAINWRIGHT_READINGS`, `PLAINWRIGHT_READINGS_FILE` | Saved readings: the mode and the file |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (default 30) |
 | `PLAINWRIGHT_LOG` | File for the step log |
 | `LLM_MAX_CANDIDATES` | Most candidates shown to the model for one step (default 25) |
