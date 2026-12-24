@@ -80,6 +80,8 @@ class ScopeMarkers:
     _H1_REGIONS = ("alertdialog", "article", "dialog", "form", "group", "region")
     # A named sibling of one of these roles is a section of its own.
     _SEPARATE_REGIONS = ("dialog", "region")
+    # The page's header and footer, which belong to no heading before them.
+    _PAGE_PARTS = ("banner", "contentinfo")
     # Roles that plain text heading a card may have.
     _TITLE_ROLES = ("generic", "strong")
     # Roles of the table cells that can name their row.
@@ -120,6 +122,8 @@ class ScopeMarkers:
     def ends_section(cls, node: Node, heading: Node) -> bool:
         """True when ``node`` closes the section of ``heading``."""
         if node.name and node.role in cls._SEPARATE_REGIONS:
+            return True
+        if node.role in cls._PAGE_PARTS:
             return True
         if node.role == "heading":
             return (node.level or 2) <= (heading.level or 2)

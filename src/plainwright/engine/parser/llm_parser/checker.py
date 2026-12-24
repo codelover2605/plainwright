@@ -14,6 +14,7 @@ from plainwright.engine.parser.llm_parser.draft import (
     DraftInstruction,
     DraftParseResult,
 )
+from plainwright.engine.parser.llm_parser.word_order import WordOrder
 from plainwright.engine.parser.models import Element, Instruction, ParseResult
 from plainwright.engine.parser.verbs import VERBS_WITH_VALUE
 from plainwright.errors import InstructionError
@@ -36,7 +37,9 @@ class DraftChecker:
       - "the page", "the screen" and "a message" are not scopes, so they are removed
       - a scope must be introduced by a word such as "within", or followed by a kind of
         container such as "row", so that "not" or "double" cannot pose as one
-      - a control word must be a word for a kind of thing, never "not" or "next to Alice"
+      - a control word must be a word for a kind of thing, never "not" or "next to Alice".
+        One written straight after a name is added when the model left it out
+      - the value and the target must not be the wrong way round (``WordOrder``)
       - a name is partial only when the sentence says so about that name, such as
         "containing 'Ord'"
       - nothing the sentence says may be lost or changed (``SentenceCoverage``)
@@ -76,12 +79,18 @@ class DraftChecker:
     # What may stand between such a word and the fragment, as in "starting with the text".
     _BEFORE_FRAGMENT = r"\s+((a|an|in|of|text|the|with|word|words)\s+)*[\"'\u2018\u201c]?"
 
+    # Words that follow a name without saying what kind of thing it is.
+    _NOT_KINDS = frozenset({"message", "page", "screen", "text"})
+
     # Which words a sentence of this kind may use outside its names and value.
     _coverage: SentenceCoverage
+    # Tells a swapped value and target.
+    _order: WordOrder
 
     def __init__(self, coverage: SentenceCoverage = ACT_COVERAGE) -> None:
         """Check sentences of the kind ``coverage`` describes."""
         self._coverage = coverage
+        self._order = WordOrder(is_condition=coverage.is_condition, kinds=Vocabulary.KINDS)
 
     def check_result(self, raw: str, drafts: DraftParseResult) -> ParseResult:
         """Return the valid readings, best first. Raises ``InstructionError`` if none is valid."""
@@ -149,8 +158,8 @@ class DraftChecker:
         """
         problems: list[str] = []
         sentence = self._fold(raw)
-        target = self._clean(draft.target)
-        scopes = [self._clean(scope) for scope in draft.scopes]
+        target = self._with_kind(self._clean(draft.target), sentence)
+        scopes = [self._with_kind(self._clean(scope), sentence) for scope in draft.scopes]
         # "on the page" means here, so it is not a region to look inside.
         scopes = [scope for scope in scopes if scope.text.casefold() not in self._NOT_REGIONS]
 
@@ -161,6 +170,12 @@ class DraftChecker:
                 self._check_introduced(scope.text, sentence, problems)
         self._check_value(raw, draft, problems)
         self._check_comparisons(sentence, [target, *scopes], draft.value, problems)
+        if draft.value and self._order.is_swapped(
+            sentence, self._fold(target.text), self._fold(draft.value)
+        ):
+            problems.append(
+                f"the value {draft.value!r} and the target {target.text!r} are the wrong way round."
+            )
         doubts: list[str] = []
         ignored: tuple[str, ...] = ()
         if not problems:
@@ -189,6 +204,27 @@ class DraftChecker:
         return element.model_copy(
             update={"text": self._strip_quotes(element.text), "control": control or None}
         )
+
+    def _with_kind(self, element: DraftElement, sentence: str) -> DraftElement:
+        """Add the kind of thing written straight after the name, when the model left it out.
+
+        "click the Save button" read without "button" would click a link called Save.
+        """
+        if element.control is not None or not element.text.strip():
+            return element
+        name = re.escape(self._fold(element.text))
+        found = re.search(rf"(?<![\w-]){name}(?![\w-])[\"'\u2019\u201d]?", sentence)
+        if not found:
+            return element
+        kinds: list[str] = []
+        for word in sentence[found.end() :].split():
+            bare = word.rstrip(".,;:!?").replace("-", "")
+            if bare not in Vocabulary.KINDS or bare in self._NOT_KINDS:
+                break
+            kinds.append(word.rstrip(".,;:!?"))
+            if word != word.rstrip(".,;:!?"):
+                break
+        return element.model_copy(update={"control": " ".join(kinds) or None})
 
     def _check_element(
         self, label: str, element: DraftElement, sentence: str, problems: list[str]

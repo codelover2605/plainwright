@@ -156,11 +156,13 @@ changes. The picker is not saved, because its answer depends on the page.
   checker knows. Before the name, a word that cannot be naming anything ("blue") is ignored
   and reported. A verb's words are in `verbs.py` and the other lists in `coverage.py`; add one
   with a test, and a run of `tests/live/test_phrasings.py`.
-- **What labels a region:** a heading (its own section only), legend, caption, the name of a
+- **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a
   container, a title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
 - **Symbols the author wrote are part of the name.** "C#" is not "C". A required-field marker
   and a closing full stop or colon are ignored.
+- **What a reading may not do:** swap the value and the target (`WordOrder` reads the linking
+  word), or drop a kind word written straight after a name (`DraftChecker` adds it back).
 
 ## Where things live
 

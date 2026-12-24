@@ -239,6 +239,8 @@ class Vocabulary:
 class SentenceCoverage:
     """Checks one reading of one kind of sentence against the sentence."""
 
+    # Words that say one thing is another, as in "Status is Paid".
+    _LINKS = frozenset(["are", "is", "reads", "says", "shows"])
     # Ordinals written with digits, such as "2nd".
     _ORDINAL = re.compile(r"\d+(st|nd|rd|th)")
     # A word, keeping apostrophes out.
@@ -272,6 +274,11 @@ class SentenceCoverage:
                 self._means[word] = self._means.get(word, frozenset()) | {name}
         self._is_condition = is_condition
 
+    @property
+    def is_condition(self) -> bool:
+        """True when these sentences ask what is true of the page."""
+        return self._is_condition
+
     def check(
         self, sentence: str, verb: str, names: Sequence[str], value: str | None
     ) -> CoverageReport:
@@ -299,6 +306,10 @@ class SentenceCoverage:
 
         problems = []
         lost.extend(self._meaningful(words, covered))
+        # "Status is Paid" read as "Paid is displayed": the words before "is" are not harmless.
+        first = covered.index(True) if True in covered else 0
+        if verb in ("visible", "hidden") and first and words[first - 1].text in self._LINKS:
+            lost.extend(ignored)
         if lost:
             missing = " ".join(dict.fromkeys(lost))
             problems.append(
