@@ -15,6 +15,9 @@ from plainwright.engine.resolve.snapshot import Node
 class ConditionJudge:
     """Judges a condition about one element from its live state. No model is involved."""
 
+    # What is said of an element that has no enabled or disabled state.
+    _NOT_A_CONTROL = "is not a control, so it is neither enabled nor disabled"
+
     # Reads states and values from elements.
     _reader: ElementReader
     # How each condition about a state is judged: whether it is met and what the element shows.
@@ -79,14 +82,16 @@ class ConditionJudge:
         return check(value, instruction.value or ""), await self._showing(node, value)
 
     async def _enabled(self, node: Node) -> tuple[bool, str]:
-        """The element can be used."""
+        """The element is a control that can be used."""
+        if not await self._reader.is_control(node):
+            return False, self._NOT_A_CONTROL
         enabled = await self._reader.is_enabled(node)
         return enabled, "is enabled" if enabled else "is disabled"
 
     async def _disabled(self, node: Node) -> tuple[bool, str]:
-        """The element cannot be used."""
+        """The element is a control that cannot be used."""
         enabled, shows = await self._enabled(node)
-        return not enabled, shows
+        return not enabled and shows != self._NOT_A_CONTROL, shows
 
     async def _checked(self, node: Node) -> tuple[bool, str]:
         """The box, radio button or switch is on."""

@@ -57,6 +57,18 @@ element => !element.checkVisibility
 }
 """
 
+    # Runs in the page. True for an element that can be switched off: a form control, a link,
+    # a label that belongs to a control, something given a control's role, or anything marked
+    # or sitting inside something marked with aria-disabled.
+    _CONTROL_SCRIPT = """
+element => Boolean(element.control) || element.matches(
+  'button, input, select, textarea, option, optgroup, fieldset, a[href], summary, ' +
+  '[aria-disabled], [aria-disabled] *, [role=button], [role=checkbox], [role=combobox], ' +
+  '[role=link], [role=listbox], [role=menuitem], [role=menuitemcheckbox], ' +
+  '[role=menuitemradio], [role=option], [role=radio], [role=searchbox], [role=slider], ' +
+  '[role=spinbutton], [role=switch], [role=tab], [role=textbox], [role=treeitem]')
+"""
+
     # Finds the live elements.
     _elements: PageElements
     # How long Playwright may wait for the element, in milliseconds.
@@ -135,6 +147,18 @@ element => !element.checkVisibility
             if await locator.count() == 0:
                 return False  # it has gone since the snapshot
             raise
+
+    async def is_control(self, node: Node) -> bool:
+        """True when "enabled" or "disabled" means something for the element.
+
+        A heading or a loose label is neither, so no condition about it may pass. Something
+        with a pointer cursor counts, since that is how many custom buttons are built.
+        """
+        if node.is_clickable:
+            return True
+        return await self._elements.locate(node).evaluate(
+            self._CONTROL_SCRIPT, timeout=self._timeout_ms
+        )
 
     async def is_enabled(self, node: Node) -> bool:
         """True when the element can be used."""
