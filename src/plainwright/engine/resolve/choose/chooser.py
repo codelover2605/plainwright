@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
@@ -20,13 +22,14 @@ class CandidateChooser:
 
     Code decides whenever it can:
       - no candidates: NotFoundError, with the nearest labels
+      - the author gave ``index``: that candidate in page order, with no model call
       - one candidate: chosen, with no model call
       - too many candidates: AmbiguousError, because an instruction that broad needs a scope
     Only two or more candidates, within the cap, go to the picker.
 
     The picker answers with a group and a candidate in it, or says it cannot decide. An answer
     that was never offered, or a candidate outside the group named with it, is a ChoiceError,
-    and "cannot decide" is an AmbiguousError. The chooser never picks by position.
+    and "cannot decide" is an AmbiguousError. The chooser picks by position only when the author gives ``index``.
     """
 
     # Asked when two or more candidates remain. None means "never ask", so several candidates
@@ -61,6 +64,8 @@ class CandidateChooser:
         instruction: Instruction,
         result: NarrowResult,
         memory: PickMemory | None = None,
+        *,
+        index: int | None = None,
     ) -> Selection:
         """Return the one candidate the instruction means. Raises if that cannot be decided.
 
@@ -71,7 +76,10 @@ class CandidateChooser:
         entries = view.candidates
 
         if not entries:
-            raise NotFoundError(result.missing, result.suggestions, result.trace_text())
+            missing = result.missing + self._position_hint(instruction.target.text)
+            raise NotFoundError(missing, result.suggestions, result.trace_text())
+        if index is not None:
+            return self._at(index, instruction, view, result)
         if len(entries) == 1:
             return Selection(entries[0], view.group_of(entries[0]))
 
@@ -85,7 +93,8 @@ class CandidateChooser:
         signatures = [view.signature(entry) for entry in entries]
         if len(set(signatures)) == 1:
             raise AmbiguousError(
-                f"{len(entries)} elements match and nothing tells them apart.", options
+                f"{len(entries)} elements match and nothing tells them apart. Pass index= to say which.",
+                options,
             )
         if self._picker is None:
             raise AmbiguousError(
@@ -94,6 +103,28 @@ class CandidateChooser:
         return await self._ask_picker(
             self._picker, instruction, view, options, memory or PickMemory()
         )
+
+    @staticmethod
+    def _position_hint(name: str) -> str:
+        """Advice for a name such as "2nd Delete", which may have meant the second Delete."""
+        if not re.match(r"(\d+(st|nd|rd|th)|first|second|third|last)\b", name.casefold()):
+            return ""
+        return " (if that word says which one, leave it out and pass index=)"
+
+    @staticmethod
+    def _at(
+        index: int, instruction: Instruction, view: CandidateView, result: NarrowResult
+    ) -> Selection:
+        """The candidate at this place in page order, counting from 1 or from the end."""
+        entries = sorted(view.candidates, key=lambda entry: entry.node.index)
+        if abs(index) > len(entries):
+            raise NotFoundError(
+                f"{instruction.target.text!r} at index={index}: only {len(entries)} match",
+                [],
+                result.trace_text(),
+            )
+        entry = entries[index - 1 if index > 0 else index]
+        return Selection(entry, view.group_of(entry), by_index=True)
 
     async def _ask_picker(
         self,

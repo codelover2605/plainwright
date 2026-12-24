@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from playwright.async_api import Error as PlaywrightError
 
 from plainwright.engine.executors.base import Executor, StepResult
-from plainwright.engine.executors.placeholders import Placeholders
+from plainwright.engine.executors.options import StepOptions
 from plainwright.engine.page import ElementReader, PageElements
 from plainwright.engine.parser import Element, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
@@ -46,10 +46,12 @@ class Extract(Executor[ExtractResult]):
         self._reader = reader
 
     async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
+        self, sentence: str, parsed: ParseResult, options: StepOptions
     ) -> ExtractResult:
         """Find the element and read it."""
-        outcome = await self._resolver.find(parsed, seconds, readable=True)
+        outcome = await self._resolver.find(
+            parsed, options.seconds, readable=True, index=options.index
+        )
         value = await self._read(outcome.selection.node, outcome.instruction.target)
         return ExtractResult(value=value, **self._step_fields(sentence, parsed, outcome))
 

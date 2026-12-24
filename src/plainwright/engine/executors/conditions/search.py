@@ -12,7 +12,7 @@ from plainwright.engine.page import PageElements
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
 from plainwright.engine.resolve.choose import PickMemory
-from plainwright.errors import AmbiguousError
+from plainwright.errors import AmbiguousError, NotFoundError
 
 
 class ConditionSearch:
@@ -37,16 +37,21 @@ class ConditionSearch:
     _presence: PresenceMatcher
     # The model's earlier choices in this step.
     _memory: PickMemory
+    # Which match the author means, if they said.
+    _index: int | None
     # True once every scope has been seen, so a region that then closes counts as gone.
     _saw_scopes: bool
 
-    def __init__(self, parsed: ParseResult, judge: ConditionJudge) -> None:
+    def __init__(
+        self, parsed: ParseResult, judge: ConditionJudge, *, index: int | None = None
+    ) -> None:
         """Check what these readings describe."""
         self._parsed = parsed
         self._judge = judge
         self._presence = PresenceMatcher()
         self._memory = PickMemory()
         self._saw_scopes = False
+        self._index = index
 
     async def look(self, view: PageView) -> Outcome:
         """Done when the condition is true."""
@@ -65,10 +70,13 @@ class ConditionSearch:
             return Outcome(False, best, actual=actual)
         neutral = replace(best, action="read", value=None, source="")
         try:
-            selection = await view.select(neutral, found, self._memory)
+            selection = await view.select(neutral, found, self._memory, index=self._index)
         except AmbiguousError as error:
             # A duplicate may be about to disappear, so look again while there is time.
             return Outcome(False, best, actual=error.reason, miss=error)
+        except NotFoundError as error:
+            # Fewer matches than index asks for. The rest may still be on their way.
+            return Outcome(False, best, actual=str(error))
         passed, actual = await self._judge.judge(best, selection)
         return Outcome(passed, best, 1, selection, actual)
 

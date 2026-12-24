@@ -22,6 +22,8 @@ class Selection:
     pick: Pick | None = None
     # True when the model was called just now. The page may have changed during the call.
     fresh: bool = False
+    # True when the author said which one, with ``index``.
+    by_index: bool = False
 
     @property
     def node(self) -> Node:
@@ -38,6 +40,8 @@ class Selection:
         return text
 
     @property
-    def how(self) -> Literal["only-match", "picker"]:
-        """ "only-match" when a single candidate was found, "picker" when a model chose."""
+    def how(self) -> Literal["only-match", "picker", "index"]:
+        """What settled it: there was one match, a model chose, or the author gave ``index``."""
+        if self.by_index:
+            return "index"
         return "only-match" if self.pick is None else "picker"

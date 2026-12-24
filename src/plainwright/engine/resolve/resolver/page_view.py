@@ -54,7 +54,12 @@ class PageView:
         return self._narrower.within_scopes(nodes, instruction)
 
     async def select(
-        self, instruction: Instruction, found: NarrowResult, memory: PickMemory | None = None
+        self,
+        instruction: Instruction,
+        found: NarrowResult,
+        memory: PickMemory | None = None,
+        *,
+        index: int | None = None,
     ) -> Selection:
-        """The one element the instruction means, or an error. Never picks by position."""
-        return await self._chooser.choose(instruction, found, memory)
+        """The one element meant, or an error. Picks by position only when given ``index``."""
+        return await self._chooser.choose(instruction, found, memory, index=index)

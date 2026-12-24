@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from plainwright.engine.executors.base import Executor, StepResult
-from plainwright.engine.executors.placeholders import Placeholders
+from plainwright.engine.executors.options import StepOptions
 from plainwright.engine.page import ActionPerformer
 from plainwright.engine.parser import InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
@@ -39,12 +39,10 @@ class Act(Executor[ActResult]):
         super().__init__(parser, resolver, seconds=seconds)
         self._performer = performer
 
-    async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
-    ) -> ActResult:
+    async def _execute(self, sentence: str, parsed: ParseResult, options: StepOptions) -> ActResult:
         """Find the element and act on it."""
-        outcome = await self._resolver.find(parsed, seconds)
+        outcome = await self._resolver.find(parsed, options.seconds, index=options.index)
         # Filled only now, so that a secret is never shown to the model that chooses.
-        instruction = placeholders.fill_value(outcome.instruction)
+        instruction = options.placeholders.fill_value(outcome.instruction)
         await self._performer.perform(instruction, outcome.selection.node)
         return ActResult(**self._step_fields(sentence, parsed, outcome))

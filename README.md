@@ -19,7 +19,7 @@ async with PlaywrightManager() as browser:
     print(pw.usage.summary())
 ```
 
-A step that cannot be sure fails: nothing is chosen by position.
+A step that cannot be sure fails: nothing is chosen by position unless you pass `index=`.
 
 ## Writing steps
 
@@ -31,7 +31,11 @@ A step that cannot be sure fails: nothing is chosen by position.
 - **Secrets:** put them in `values=`. A sentence is sent to the model provider as written.
 - **Changing values:** put an order number or a date in `values=` too, as `{id}`, so the
   sentence stays the same from run to run. Every step takes it.
-- Position and neighbour words ("the 2nd", "next to") are refused for now, not guessed.
+- **Position:** when several elements match and nothing else tells them apart, pass `index=2`
+  (second in page order) or `index=-1` (last). "The 2nd" or "last" in
+  the sentence does not pick: the step fails and says to use `index=`.
+  If the page reorders, the same index means a different element.
+- Neighbour words such as "next to" are refused, not guessed.
 
 ## Saved readings
 

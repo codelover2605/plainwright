@@ -110,8 +110,8 @@ decides what is a label, never the kind word in the sentence.
 Several matches that cannot be told apart are looked at again while there is time, and then
 raise `AmbiguousError`, in all four executors.
 
-Not handled yet: picking one of several matches by position or neighbour ("the 2nd", "next
-to"), comparisons such as "greater than", and counts.
+Not handled yet: picking one of several matches by neighbour ("next to"; for position use
+`index=`), comparisons such as "greater than", and counts.
 
 ## Saved readings
 
@@ -134,7 +134,7 @@ changes. The picker is not saved, because its answer depends on the page.
   shown. It never writes a selector, a name or a value that the author did not write.
 - **Code decides when it can.** No candidates is `NotFoundError`. One candidate needs no model.
   Too many candidates is `AmbiguousError`. Only the middle case asks a model.
-- **Fail loudly, never guess.** Several matches are never resolved by position. A model answer
+- **Fail loudly, never guess.** Several matches are resolved by position only through `index=`. A model answer
   that names something that was not offered, or a candidate outside the group it came with,
   is sent back once and then fails.
 - **Every error says what to change.** `NotFoundError` names what is missing (the target, a
@@ -163,6 +163,10 @@ changes. The picker is not saved, because its answer depends on the page.
   and a closing full stop or colon are ignored.
 - **What a reading may not do:** swap the value and the target (`WordOrder` reads the linking
   word), or drop a kind word written straight after a name (`DraftChecker` adds it back).
+- **Position:** `index=` is a step option, never part of a reading or the saved file. It counts
+  the narrowed candidates in page order and skips the picker. A position word left outside every
+  name is a hard rule. The model usually keeps it inside the name ("2nd Delete"), which then fails
+  to match with a hint to use `index=`, so that "Last Name" stays usable. `displayed` and `gone` take no index.
 
 ## Where things live
 

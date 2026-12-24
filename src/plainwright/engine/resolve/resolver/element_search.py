@@ -22,6 +22,8 @@ class ElementSearch:
     _parsed: ParseResult
     # Look for anything with words on it, not only controls.
     _readable: bool
+    # Which match the author means, if they said.
+    _index: int | None
     # True once the fallback readings may be used.
     _widened: bool
     # The model's earlier choices in this step.
@@ -29,10 +31,13 @@ class ElementSearch:
     # True when the last look found several elements and could not choose.
     _was_ambiguous: bool
 
-    def __init__(self, parsed: ParseResult, *, readable: bool = False) -> None:
+    def __init__(
+        self, parsed: ParseResult, *, readable: bool = False, index: int | None = None
+    ) -> None:
         """Search for what these readings describe."""
         self._parsed = parsed
         self._readable = readable
+        self._index = index
         self._widened = False
         self._memory = PickMemory()
         self._was_ambiguous = False
@@ -45,7 +50,7 @@ class ElementSearch:
         for number, instruction in enumerate(readings, start=1):
             try:
                 found = view.match(instruction, readable=self._readable)
-                selection = await view.select(instruction, found, self._memory)
+                selection = await view.select(instruction, found, self._memory, index=self._index)
             except AmbiguousError as error:
                 self._was_ambiguous = True
                 return Outcome(False, instruction, number, miss=error)

@@ -42,6 +42,8 @@ class StepLog:
         result: object | None,
         error: BaseException | None,
         hide: Callable[[str], str] = str,
+        *,
+        index: int | None = None,
     ) -> None:
         """Append the line for one finished step, passing its text through ``hide``."""
         began, calls_before = started
@@ -55,6 +57,8 @@ class StepLog:
             "input_tokens": sum(call.input_tokens for call in calls),
             "output_tokens": sum(call.output_tokens for call in calls),
         }
+        if index is not None:
+            line["index"] = index
         if result is not None:
             line["result"] = asdict(result)
         if error is not None:

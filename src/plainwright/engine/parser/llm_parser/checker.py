@@ -42,6 +42,7 @@ class DraftChecker:
       - the value and the target must not be the wrong way round (``WordOrder``)
       - a name is partial only when the sentence says so about that name, such as
         "containing 'Ord'"
+      - a word that picks by position, such as "2nd" or "last", must be part of a name
       - nothing the sentence says may be lost or changed (``SentenceCoverage``)
 
     Authors are free to use quotation marks or not. If the model leaves the marks around a
@@ -183,6 +184,7 @@ class DraftChecker:
             names = [element.text for element in elements]
             names += [element.control for element in elements if element.control]
             report = self._coverage.check(raw, draft.action, names, draft.value)
+            problems += report.refusals
             doubts += report.problems
             ignored = report.ignored
 

@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, Literal, TypeVar
 
+from plainwright.engine.executors.options import StepOptions
 from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.executors.step_log import StepLog
 from plainwright.engine.parser import Instruction, InstructionParser, ParseResult
@@ -74,21 +75,25 @@ class Executor(ABC, Generic[Result]):
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
+        index: int | None = None,
     ) -> Result:
         """Run one step. ``seconds`` overrides how long this step may take.
 
         ``values`` fills placeholders such as ``{password}``. The model reads the sentence
         with the placeholder, and the log shows the placeholder, not the value.
+
+        ``index`` says which of several matches is meant, in page order.
         """
         started = self.log.start() if self.log else None
         result, failure = None, None
         placeholders = Placeholders(values)
+        limit = self._seconds if seconds is None else seconds
+        options = StepOptions(limit, placeholders, index)
         try:
             parsed = await self._parser.parse(sentence)
             placeholders.check(sentence, parsed)
-            limit = self._seconds if seconds is None else seconds
             parsed = placeholders.fill_names(parsed)
-            result = await self._execute(sentence, parsed, limit, placeholders)
+            result = await self._execute(sentence, parsed, options)
             return result
         except BaseException as error:
             # Includes a cancelled step, which must not be logged as a success.
@@ -96,12 +101,10 @@ class Executor(ABC, Generic[Result]):
             raise
         finally:
             if self.log and started:
-                self._write_log(started, sentence, result, failure, placeholders)
+                self._write_log(started, sentence, result, failure, options)
 
     @abstractmethod
-    async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
-    ) -> Result:
+    async def _execute(self, sentence: str, parsed: ParseResult, options: StepOptions) -> Result:
         """Do the executor's own work for one parsed sentence."""
 
     @staticmethod
@@ -126,11 +129,12 @@ class Executor(ABC, Generic[Result]):
         sentence: str,
         result: StepResult | None,
         failure: BaseException | None,
-        placeholders: Placeholders,
+        options: StepOptions,
     ) -> None:
         """Write the step down. A log that cannot be written never changes a step's outcome."""
         try:
             step = type(self).__name__.lower()
-            self.log.write(started, step, sentence, result, failure, placeholders.hide)
+            hide = options.placeholders.hide
+            self.log.write(started, step, sentence, result, failure, hide, index=options.index)
         except OSError as error:
             self._LOGGER.warning("the step log could not be written: %s", error)

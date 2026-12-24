@@ -44,9 +44,10 @@ class Plainwright:
         name = await pw.extract("get the First Name within Individual 1")
         print(pw.usage.summary())
 
-    Every step takes a sentence and an optional ``seconds``, and raises a ``PlainwrightError``
-    when it cannot do what was asked. ``extract`` returns the value it read. The others return
-    a result describing what they did.
+    Every step takes a sentence, and optionally ``seconds``, ``values`` and ``index``. When
+    several elements match, ``index=2`` means the second in page order and ``index=-1`` the
+    last. A step raises a ``PlainwrightError`` when it cannot do what was asked. ``extract``
+    returns the value it read. The others return a result describing what they did.
 
     The model comes from the settings (``LLM_PROVIDER`` and ``LLM_MODEL``, in ``.env`` or the
     environment), and a missing API key fails here, not in the middle of a run.
@@ -121,6 +122,7 @@ class Plainwright:
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
+        index: int | None = None,
     ) -> ActResult:
         """Do what the sentence says: click, type into, select from, check or clear an element.
 
@@ -129,7 +131,7 @@ class Plainwright:
 
             await pw.act("type {pw} into Password", values={"pw": password})
         """
-        return await self._act.run(sentence, seconds=seconds, values=values)
+        return await self._act.run(sentence, seconds=seconds, values=values, index=index)
 
     async def wait(
         self,
@@ -137,9 +139,10 @@ class Plainwright:
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
+        index: int | None = None,
     ) -> WaitResult:
         """Wait until the sentence is true of the page."""
-        return await self._wait.run(sentence, seconds=seconds, values=values)
+        return await self._wait.run(sentence, seconds=seconds, values=values, index=index)
 
     async def expect(
         self,
@@ -147,9 +150,10 @@ class Plainwright:
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
+        index: int | None = None,
     ) -> AssertResult:
         """Fail unless the sentence is true of the page."""
-        return await self._assert.run(sentence, seconds=seconds, values=values)
+        return await self._assert.run(sentence, seconds=seconds, values=values, index=index)
 
     async def extract(
         self,
@@ -157,9 +161,10 @@ class Plainwright:
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
+        index: int | None = None,
     ) -> str:
         """Return the value or text of the element the sentence names."""
-        result = await self._extract.run(sentence, seconds=seconds, values=values)
+        result = await self._extract.run(sentence, seconds=seconds, values=values, index=index)
         return result.value
 
     def _parser(

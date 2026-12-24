@@ -67,14 +67,21 @@ class Resolver:
                 return outcome
             await asyncio.sleep(self._poll_seconds)
 
-    async def find(self, parsed: ParseResult, seconds: float, *, readable: bool = False) -> Outcome:
+    async def find(
+        self,
+        parsed: ParseResult,
+        seconds: float,
+        *,
+        readable: bool = False,
+        index: int | None = None,
+    ) -> Outcome:
         """Find the one element the sentence means, waiting up to ``seconds`` for it.
 
         The outcome always has a selection. Raises ``NotFoundError`` when nothing matches in
         time, and ``AmbiguousError`` or ``ChoiceError`` when several elements match and one
         cannot be chosen.
         """
-        outcome = await self.until(ElementSearch(parsed, readable=readable), seconds)
+        outcome = await self.until(ElementSearch(parsed, readable=readable, index=index), seconds)
         if outcome.miss is not None:
             raise outcome.miss
         return outcome

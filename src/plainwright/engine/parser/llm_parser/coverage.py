@@ -26,6 +26,8 @@ class CoverageReport:
     problems: tuple[str, ...]
     # Words that were not part of the reading and were judged harmless.
     ignored: tuple[str, ...]
+    # Why no reading of this sentence can ever be used. No person can approve past these.
+    refusals: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -181,6 +183,22 @@ class Vocabulary:
             "upper",
         ]
     )
+    # Words that pick one of several by where it stands. index= does that, not the sentence.
+    POSITIONS = frozenset(
+        [
+            "first",
+            "second",
+            "third",
+            "fourth",
+            "fifth",
+            "sixth",
+            "seventh",
+            "eighth",
+            "ninth",
+            "tenth",
+            "last",
+        ]
+    )
     # Things an author may ask for that no step can do yet.
     UNSUPPORTED = frozenset(
         [
@@ -327,7 +345,13 @@ class SentenceCoverage:
         ]
         if pressed and verb != "click":
             problems.append(f"pressing the {pressed[0]} key is not supported.")
-        return CoverageReport(tuple(problems), tuple(ignored))
+        refusals = tuple(
+            f"{word!r} picks by position. Leave it out of the sentence and pass index=, for "
+            "example index=2, or index=-1 for the last."
+            for word in outside
+            if word in Vocabulary.POSITIONS or self._ORDINAL.fullmatch(word)
+        )
+        return CoverageReport(tuple(problems), tuple(ignored), refusals)
 
     def _is_judged_elsewhere(self, word: str) -> bool:
         """True for a filler word, or one that another rule looks at."""

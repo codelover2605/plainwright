@@ -9,10 +9,10 @@ from typing import TypeVar
 from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.executors.conditions.judge import ConditionJudge
 from plainwright.engine.executors.conditions.search import ConditionSearch
-from plainwright.engine.executors.placeholders import Placeholders
-from plainwright.engine.parser import InstructionParser, ParseResult
+from plainwright.engine.executors.options import StepOptions
+from plainwright.engine.parser import PRESENCE_VERBS, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
-from plainwright.errors import PlainwrightError
+from plainwright.errors import InstructionError, PlainwrightError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,18 +49,22 @@ class ConditionExecutor(Executor[Result]):
         super().__init__(parser, resolver, seconds=seconds)
         self._judge = judge
 
-    async def _execute(
-        self, sentence: str, parsed: ParseResult, seconds: float, placeholders: Placeholders
-    ) -> Result:
+    async def _execute(self, sentence: str, parsed: ParseResult, options: StepOptions) -> Result:
         """Check the condition until it is true or time runs out."""
+        if options.index is not None and parsed.best.action in PRESENCE_VERBS:
+            raise InstructionError(
+                sentence, ["index= picks one element, and displayed and gone do not ask for one."]
+            )
         # The picker is never told the expected value, so it is safe to fill it here.
-        readings = tuple(placeholders.fill_value(item) for item in parsed.instructions)
+        readings = tuple(options.placeholders.fill_value(item) for item in parsed.instructions)
         parsed = replace(parsed, instructions=readings)
-        outcome = await self._resolver.until(ConditionSearch(parsed, self._judge), seconds)
+        outcome = await self._resolver.until(
+            ConditionSearch(parsed, self._judge, index=options.index), options.seconds
+        )
         if outcome.miss is not None:
             raise outcome.miss
         if not outcome.done:
-            raise self._failure(sentence, seconds, outcome.actual)
+            raise self._failure(sentence, options.seconds, outcome.actual)
         return self.result_type(
             actual=outcome.actual, **self._step_fields(sentence, parsed, outcome)
         )
