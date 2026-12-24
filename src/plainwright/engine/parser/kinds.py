@@ -30,7 +30,8 @@ class Kind:
     def named(cls, control: str | None) -> Kind | None:
         """The first kind in the author's control word that can be checked, or None."""
         for word in (control or "").casefold().split():
-            kind = KINDS.get(word)
+            # "drop-down" and "check-box" are the same words as "dropdown" and "checkbox".
+            kind = KINDS.get(word.replace("-", ""))
             if kind and (kind.roles or kind.region_roles):
                 return kind
         return None

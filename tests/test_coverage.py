@@ -160,3 +160,12 @@ def test_review_never_saves_a_reading_that_breaks_a_hard_rule() -> None:
     draft = DraftParseResult.model_validate({"readings": [reading("click", "Submit")]})
     with pytest.raises(InstructionError):
         DraftChecker(ACT).review("click Save", draft)
+
+
+@pytest.mark.parametrize("word", ["drop-down", "drop-down list", "check-box"])
+def test_a_hyphenated_kind_of_thing_is_understood(word: str) -> None:
+    """The model copies the word as the author wrote it."""
+    sentence = f"click the Title {word}"
+    element = {"text": "Title", "control": word}
+    draft = DraftParseResult.model_validate({"readings": [{"action": "click", "target": element}]})
+    assert DraftChecker(ACT).check_result(sentence, draft).best.target.control == word

@@ -202,7 +202,7 @@ class DraftChecker:
         others = [
             word
             for word in element.control.casefold().split()
-            if word.strip("-") not in Vocabulary.KINDS
+            if word.replace("-", "") not in Vocabulary.KINDS
         ]
         if others:
             problems.append(
