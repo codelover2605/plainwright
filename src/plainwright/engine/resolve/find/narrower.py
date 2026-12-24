@@ -11,7 +11,7 @@ always use the same words, so the stage that chooses among candidates reads it i
 
 from __future__ import annotations
 
-from plainwright.engine.parser import Element, Instruction
+from plainwright.engine.parser import Element, Instruction, Kind
 from plainwright.engine.resolve.find.markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
 from plainwright.engine.resolve.find.models import (
     Candidate,
@@ -113,12 +113,19 @@ class Narrower:
         """Find every node the target could mean, whatever its role."""
         matcher = TextMatcher(target.text, partial=target.partial)
         matches: list[Candidate] = []
+        kind = Kind.named(target.control)
+        of_another_kind = False
         for node in self._tree.nodes:
             if not (self._can_be_read(node, matcher) if readable else node.can_be_target):
                 continue
             tier = matcher.match(node.label)
-            if tier is not None:
-                matches.append(Candidate(node, tier))
+            if tier is None:
+                continue
+            if kind and not kind.fits(node.role, node.is_clickable, acting=not readable):
+                of_another_kind = True
+                result.trace.append(f"[dropped] {node!r} is not a {target.control}")
+                continue
+            matches.append(Candidate(node, tier))
 
         # A node that only wraps a matching inner node is the same click target: keep the inner one.
         innermost: list[Candidate] = []
@@ -142,6 +149,10 @@ class Narrower:
             ]
             result.suggestions = matcher.suggest_similar(labels)
             result.missing = f"the target {target.text!r}"
+            if of_another_kind:
+                result.missing = (
+                    f"a {target.control} {target.text!r} (the words are there, on something else)"
+                )
             result.trace.append(f"[miss] nothing on the page matches {target.text!r}")
         return innermost
 
@@ -159,6 +170,7 @@ class Narrower:
             markers: list[ScopeMarker] = []
             # Scopes never ignore spacing, so "identity verification" cannot match a camelCase name.
             matcher = TextMatcher(term.text, partial=term.partial, ignore_spacing=False)
+            kind = Kind.named(term.control)
             for node in self._tree.nodes:
                 if matcher.match(node.label) is None:
                     continue
@@ -167,6 +179,12 @@ class Narrower:
                     result.trace.append(
                         f"[scope-skip] scope {position} {term.text!r}: "
                         f"{node!r} does not label a region"
+                    )
+                    continue
+                if kind and not kind.fits_region(marker.region.role):
+                    result.trace.append(
+                        f"[scope-skip] scope {position} {term.text!r}: "
+                        f"{marker.region!r} is not a {term.control}"
                     )
                     continue
                 markers.append(marker)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from plainwright.engine.parser import KINDS, Element, Instruction
+from plainwright.engine.parser import Instruction, Kind
 from plainwright.engine.resolve import PageView
 from plainwright.engine.resolve.find import TextMatcher
 from plainwright.engine.resolve.snapshot import Node
@@ -43,8 +43,12 @@ class PresenceMatcher:
             target = replace(target, partial=True)
         matcher = TextMatcher(target.text, partial=target.partial)
         matches = [node for node in view.tree.nodes if self._shows(node, matcher)]
-        roles = () if hidden else self._roles_of(target)
-        of_kind = [node for node in matches if not roles or node.role in roles]
+        kind = None if hidden else Kind.named(target.control)
+        of_kind = [
+            node
+            for node in matches
+            if kind is None or kind.fits(node.role, node.is_clickable, acting=False)
+        ]
         innermost = [
             node for node in of_kind if not any(node.is_ancestor_of(other) for other in of_kind)
         ]
@@ -57,13 +61,6 @@ class PresenceMatcher:
         elif innermost and not kept:
             missing = f"{target.text!r} inside its scope"
         return Presence(tuple(kept), missing_scope, missing)
-
-    def _roles_of(self, target: Element) -> tuple[str, ...]:
-        """The roles the author's kind word asks for. Empty when it asks for none."""
-        for word in (target.control or "").casefold().split():
-            if word in KINDS and KINDS[word].roles:
-                return KINDS[word].roles
-        return ()
 
     def _shows(self, node: Node, matcher: TextMatcher) -> bool:
         """True when the node's name, its own text or all the text under it matches."""

@@ -126,7 +126,10 @@ to"), comparisons such as "greater than", and counts.
   raised as it is when the provider refuses a call (no credit, a bad key), because the sentence
   and the page are not at fault.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
-- **Words are the author's.** `DraftChecker` rejects a name that is not wording from the
+- **A kind word rules things out.** "button" never means a heading, and "dialog" never means a
+  named section. Clickable blocks and plain `div` regions are allowed, and so is a link for a
+  button when acting. The table is `kinds.py`.
+- **Words are the author's.** `DraftChecker` rejects a name that is not whole words from the
   sentence, a control word that is not a kind of thing, a scope that no word such as "within"
   introduces, and a value cut out of a longer one.
 - **Nothing is lost or changed.** `SentenceCoverage` rejects a reading that drops "within Login",
