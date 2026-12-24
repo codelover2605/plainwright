@@ -5,72 +5,76 @@ from __future__ import annotations
 from dataclasses import replace
 
 from plainwright.engine.executors.conditions.judge import ConditionJudge
+from plainwright.engine.executors.conditions.presence import PresenceMatcher
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
-from plainwright.engine.resolve.choose import Selection
-from plainwright.engine.resolve.find import NarrowResult
+from plainwright.engine.resolve.choose import PickMemory
 
 
 class ConditionSearch:
     """Checks one sentence's condition against a snapshot. Use a new one for each step.
 
-    - ``visible`` and ``hidden`` ask only whether anything matches. ``hidden`` needs every
-      reading of the sentence to find nothing, so a misspelt name also counts as hidden
+    Only the best reading is used: a fallback reading is a looser question, and an easier
+    question must not turn a failing test into a passing one. The exception is ``hidden``,
+    where every reading makes the check stricter.
+
+    - ``visible`` and ``hidden`` ask whether anything a person can see shows the words.
+      ``hidden`` also needs every scope to have been on the page
     - every other condition needs exactly one element, chosen the same way an act step
-      chooses. The expected value is kept from the model while it chooses, so it cannot
-      pick the element that happens to make the condition true
+      chooses. The model is told neither the condition, the expected value nor any element's
+      state, so it cannot pick the element that happens to make the condition true
     """
 
     # The readings of the sentence.
     _parsed: ParseResult
     # Judges a condition about one element.
     _judge: ConditionJudge
-    # The model's earlier choices, keyed by the list it chose from, so that looking again at
-    # the same elements costs no further calls.
-    _chosen: dict[tuple[str, ...], int]
+    # Finds what is on the page, for visible and hidden.
+    _presence: PresenceMatcher
+    # The model's earlier choices in this step.
+    _memory: PickMemory
+    # True once every scope has been seen, so a region that then closes counts as gone.
+    _saw_scopes: bool
 
     def __init__(self, parsed: ParseResult, judge: ConditionJudge) -> None:
         """Check what these readings describe."""
         self._parsed = parsed
         self._judge = judge
-        self._chosen = {}
+        self._presence = PresenceMatcher()
+        self._memory = PickMemory()
+        self._saw_scopes = False
 
     async def look(self, view: PageView) -> Outcome:
         """Done when the condition is true."""
-        first_miss = ""
-        for number, instruction in enumerate(self._parsed.instructions, start=1):
-            found = view.match(instruction, readable=True)
-            if not found.candidates:
-                first_miss = first_miss or f"nothing matches {found.missing}"
-                continue
-            if instruction.action in PRESENCE_VERBS:
-                return Outcome(
-                    instruction.action == "visible",
-                    instruction,
-                    number,
-                    actual=f"{len(found.candidates)} element(s) match {instruction.target.text!r}",
-                )
-            selection = await self._select(view, instruction, found)
-            passed, actual = await self._judge.judge(instruction, selection)
-            return Outcome(passed, instruction, number, selection, actual)
         best = self._parsed.best
-        return Outcome(best.action == "hidden", best, actual=first_miss)
+        if best.action in PRESENCE_VERBS:
+            return await self._look_for_presence(view)
+        found = view.match(best, readable=True)
+        if not found.candidates:
+            return Outcome(False, best, actual=f"nothing matches {found.missing}")
+        neutral = replace(best, action="read", value=None, source="")
+        selection = await view.select(neutral, found, self._memory)
+        passed, actual = await self._judge.judge(best, selection)
+        return Outcome(passed, best, 1, selection, actual)
 
-    async def _select(
-        self, view: PageView, instruction: Instruction, found: NarrowResult
-    ) -> Selection:
-        """Choose one of the candidates, without showing the model the expected value."""
-        entries = [(group, candidate) for group in found.groups for candidate in group.candidates]
-        key = tuple(
-            f"{candidate.node.role}|{candidate.node.label}|{len(group.scopes)}"
-            for group, candidate in entries
-        )
-        if key in self._chosen:
-            group, candidate = entries[self._chosen[key]]
-            return Selection(candidate, group)
-        source = instruction.source
-        if instruction.value:
-            source = source.replace(instruction.value, "...")
-        selection = await view.select(replace(instruction, value=None, source=source), found)
-        self._chosen[key] = [candidate for _group, candidate in entries].index(selection.candidate)
-        return selection
+    def widen(self) -> bool:
+        """A condition never falls back to another reading."""
+        return False
+
+    async def _look_for_presence(self, view: PageView) -> Outcome:
+        """Judge ``visible`` or ``hidden``."""
+        best = self._parsed.best
+        hidden = best.action == "hidden"
+        readings: tuple[Instruction, ...] = self._parsed.instructions if hidden else (best,)
+        looks = [self._presence.find(view, instruction) for instruction in readings]
+        if not looks[0].missing_scope:
+            self._saw_scopes = True
+        for instruction, look in zip(readings, looks, strict=True):
+            if await self._judge.any_shown(look.nodes):
+                actual = f"{instruction.target.text!r} is on screen"
+                return Outcome(not hidden, instruction, actual=actual)
+        if hidden and not self._saw_scopes:
+            actual = f"the scope {looks[0].missing_scope!r} was never on the page"
+            return Outcome(False, best, actual=actual)
+        actual = f"nothing matches {looks[0].missing} on screen"
+        return Outcome(hidden, best, actual=actual)

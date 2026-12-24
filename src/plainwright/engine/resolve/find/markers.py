@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import get_args, get_type_hints
 
@@ -22,8 +23,50 @@ class ScopeMarker:
     node: Node
     # The node whose subtree the words cover.
     region: Node
-    # How the node labels the region: "self", "heading", "legend" or "caption".
+    # How the node labels the region: "self", "heading", "legend", "caption", "title" (plain
+    # text heading a card) or "cell" (a cell naming its table row).
     kind: str
+
+    @property
+    def section(self) -> Node:
+        """What tells one labelled section from another.
+
+        Several headings can share a parent, so a heading's section is known by the heading.
+        """
+        return self.node if self.kind == "heading" else self.region
+
+    def covers(self, target: Node) -> bool:
+        """True when ``target`` belongs to the section these words label.
+
+        A label covers everything inside its region, except a heading, whose section starts at
+        the heading and ends before the next sibling that is, or holds, a heading of the same
+        or a higher level, or that is a named region of its own. So in
+        ``h2 Billing, h2 Shipping, button``, the button is Shipping's.
+
+        A heading wrapped in a header block of its own also heads the rest of its card.
+        """
+        if self.kind != "heading":
+            return self.region.is_ancestor_of(target)
+        region, start_node = self.region, self.node
+        if not region.is_ancestor_of(target):
+            if not ScopeMarkers.is_card_header(self.node):
+                return False
+            region, start_node = region.parent, region
+        if not region.is_ancestor_of(target):
+            return False
+        # The child of the region that the target is, or sits in.
+        branch = target
+        while branch.parent is not region:
+            branch = branch.parent
+        siblings = region.children
+        start = siblings.index(start_node)
+        position = siblings.index(branch)
+        if position < start:
+            return False
+        return not any(
+            ScopeMarkers.ends_section(sibling, self.node)
+            for sibling in siblings[start + 1 : position + 1]
+        )
 
 
 class ScopeMarkers:
@@ -33,50 +76,136 @@ class ScopeMarkers:
     which labelled regions surround an element, so two same-named regions can be told apart.
     """
 
-    @staticmethod
-    def of(node: Node) -> ScopeMarker | None:
+    # Regions a level-1 heading may head. Elsewhere it sits beside every section.
+    _H1_REGIONS = ("alertdialog", "article", "dialog", "form", "group", "region")
+    # A named sibling of one of these roles is a section of its own.
+    _SEPARATE_REGIONS = ("dialog", "region")
+    # Roles that plain text heading a card may have.
+    _TITLE_ROLES = ("generic", "strong")
+    # Roles of the table cells that can name their row.
+    _CELL_ROLES = ("cell", "gridcell", "rowheader")
+
+    @classmethod
+    def of(cls, node: Node) -> ScopeMarker | None:
         """Say which region this node labels, or None if it labels none.
 
-        - A heading, legend or caption labels the element it sits in. A level-1 heading does
-          not: it sits beside every section instead of heading one.
-        - Any other node with an ARIA role and an accessible name labels itself: a dialog, a
-          group, a table, a list. The role does not matter, only that the page named it.
-        - Prose, which has text but no accessible name, never labels a region. That is why a
-          paragraph mentioning "Login" does not count as the Login section.
+        - A heading, legend or caption labels the element it sits in. A level-1 heading does so
+          only inside a dialog, region, article, form or group.
+        - A cell labels its table row.
+        - A node with an accessible name and something inside it labels itself: a dialog, a
+          group, a table, a list. A button or a field with nothing inside is not a region.
+        - Plain text heading one of several like cards labels its card.
+        - Other prose never labels a region, so a paragraph mentioning "Login" is not the
+          Login section.
         """
         if node.role not in ARIA_ROLES:
             return None
         parent = node.parent
         has_parent_element = parent is not None and parent.role != "root"
         if node.role == "heading":
-            if node.level == 1 or not has_parent_element:
+            if not has_parent_element or (node.level == 1 and parent.role not in cls._H1_REGIONS):
                 return None
             return ScopeMarker(node, parent, "heading")
-        if node.role == "legend" and has_parent_element:
-            return ScopeMarker(node, parent, "legend")
-        if node.role == "caption" and has_parent_element:
-            return ScopeMarker(node, parent, "caption")
-        if node.name:
+        if node.role in ("legend", "caption") and has_parent_element:
+            return ScopeMarker(node, parent, node.role)
+        if node.role in cls._CELL_ROLES and has_parent_element and parent.role == "row":
+            return ScopeMarker(node, parent, "cell")
+        if node.name and node.children:
             return ScopeMarker(node, node, "self")
+        if cls._is_title(node) and cls._has_peer(parent, cls._is_title):
+            return ScopeMarker(node, parent, "title")
         return None
 
-    @staticmethod
-    def labelling(region: Node) -> ScopeMarker | None:
-        """The marker that labels this region, or None when the page gives it no label.
+    @classmethod
+    def ends_section(cls, node: Node, heading: Node) -> bool:
+        """True when ``node`` closes the section of ``heading``."""
+        if node.name and node.role in cls._SEPARATE_REGIONS:
+            return True
+        if node.role == "heading":
+            return (node.level or 2) <= (heading.level or 2)
+        return any(cls.ends_section(child, heading) for child in node.children)
 
-        A name on the region itself wins. Otherwise the first heading, legend or caption
-        directly inside it labels it.
+    @classmethod
+    def is_card_header(cls, heading: Node) -> bool:
+        """True when a heading sits in the header block of one of several like cards.
+
+        One card alone is not enough: nothing would then say where it ends.
         """
-        own = ScopeMarkers.of(region)
-        if own is not None and own.kind == "self":
+        header = heading.parent
+        card = header.parent
+        if card is None or not (cls._is_wrapper(header) and cls._is_wrapper(card)):
+            return False
+        if header.children[0] is not heading or card.children[0] is not header:
+            return False
+
+        def has_header(block: Node) -> bool:
+            """True when the block starts with a heading of the same level in a wrapper."""
+            return (
+                bool(block.children)
+                and bool(block.children[0].children)
+                and block.children[0].children[0].role == "heading"
+                and block.children[0].children[0].level == heading.level
+            )
+
+        return cls._has_peer(card, has_header)
+
+    @classmethod
+    def labelling(cls, region: Node, inside: Node) -> ScopeMarker | None:
+        """The marker that labels ``inside`` within ``region``, or None when there is none.
+
+        A name on the region itself wins. A table row is labelled by its first other cell.
+        Otherwise it is the nearest heading, legend, caption or title directly inside the
+        region whose section covers ``inside``.
+        """
+        own = cls.of(region)
+        if own is not None and own.kind == "self" and region.role != "row":
             return own
-        for child in region.children:
-            marker = ScopeMarkers.of(child)
+        children = region.children if region.role == "row" else reversed(region.children)
+        for child in children:
+            marker = cls.of(child)
             if (
                 marker is not None
                 and marker.region is region
                 and marker.kind != "self"
                 and marker.node.label
+                and child is not inside
+                and not child.is_ancestor_of(inside)
+                and marker.covers(inside)
             ):
                 return marker
+            if marker is not None and marker.region is region and child is inside:
+                return marker if marker.kind == "heading" else None
         return None
+
+    @staticmethod
+    def _is_wrapper(node: Node) -> bool:
+        """An unnamed block that only groups what is inside it."""
+        return node.role == "generic" and not node.name
+
+    @classmethod
+    def _is_title(cls, node: Node) -> bool:
+        """Text that comes first in an unnamed block, with other elements after it."""
+        block = node.parent
+        return (
+            node.role in cls._TITLE_ROLES
+            and bool(node.label)
+            and not node.is_clickable
+            and all(child.role == "text" for child in node.children)
+            and block is not None
+            and cls._is_wrapper(block)
+            and block.children[0] is node
+            and any(child.role != "text" for child in block.children[1:])
+        )
+
+    @classmethod
+    def _has_peer(cls, block: Node, is_like: Callable[[Node], bool]) -> bool:
+        """True when a sibling block has the same shape."""
+        if block.parent is None:
+            return False
+        for sibling in block.parent.children:
+            if sibling is block or not sibling.children:
+                continue
+            probe = sibling.children[0] if is_like == cls._is_title else sibling
+            if is_like(probe):
+                return True
+        return False

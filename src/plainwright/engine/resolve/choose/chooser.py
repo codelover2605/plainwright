@@ -5,6 +5,7 @@ from __future__ import annotations
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
+from plainwright.engine.resolve.choose.memory import ChoiceKey, PickMemory
 from plainwright.engine.resolve.choose.pick import CandidatePicker
 from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
 from plainwright.engine.resolve.choose.selection import Selection
@@ -55,8 +56,16 @@ class CandidateChooser:
         picker = LlmCandidatePicker.from_settings(settings, ledger=ledger)
         return cls(picker, max_candidates=settings.max_candidates)
 
-    async def choose(self, instruction: Instruction, result: NarrowResult) -> Selection:
-        """Return the one candidate the instruction means. Raises if that cannot be decided."""
+    async def choose(
+        self,
+        instruction: Instruction,
+        result: NarrowResult,
+        memory: PickMemory | None = None,
+    ) -> Selection:
+        """Return the one candidate the instruction means. Raises if that cannot be decided.
+
+        ``memory`` holds the step's earlier answers, so an unchanged page is not asked twice.
+        """
         view = CandidateView(result.groups)
         entries = view.candidates
 
@@ -72,11 +81,18 @@ class CandidateChooser:
                 "compared. Add a scope or make the wording more specific.",
                 options,
             )
+        signatures = [view.signature(entry) for entry in entries]
+        if len(set(signatures)) == 1:
+            raise AmbiguousError(
+                f"{len(entries)} elements match and nothing tells them apart.", options
+            )
         if self._picker is None:
             raise AmbiguousError(
                 f"{len(entries)} elements match and no picker is configured.", options
             )
-        return await self._ask_picker(self._picker, instruction, view, options)
+        return await self._ask_picker(
+            self._picker, instruction, view, options, memory or PickMemory()
+        )
 
     async def _ask_picker(
         self,
@@ -84,14 +100,42 @@ class CandidateChooser:
         instruction: Instruction,
         view: CandidateView,
         options: list[str],
+        memory: PickMemory,
     ) -> Selection:
         """Show the picker the view and turn its answer into a Selection, or an error."""
+        key = self._key_of(view)
+        known = memory.recall(key)
+        if known is not None:
+            ref, pick = known
+            for entry in view.candidates:
+                if ref is not None and entry.node.ref == ref:
+                    return Selection(entry, view.group_of(entry), pick)
+            raise AmbiguousError(f"Could not decide between the matches: {pick.reason}", options)
+        if not memory.may_ask():
+            raise AmbiguousError("The matches kept changing while one was being chosen.", options)
+
         offer = view.offer()
         pick = await picker.pick(self._renderer.render(instruction, view), offer)
         if pick.candidate_id is None:
+            memory.remember(key, None, pick)
             raise AmbiguousError(f"Could not decide between the matches: {pick.reason}", options)
         problem = offer.problem_with(pick.group_id, pick.candidate_id)
         if problem is not None:
             raise ChoiceError(f"The picker's answer cannot be used. {problem}")
         chosen = view.find(pick.candidate_id)
-        return Selection(chosen, view.group_of(chosen), pick)
+        same = view.signature(chosen)
+        if sum(view.signature(entry) == same for entry in view.candidates) > 1:
+            raise AmbiguousError(
+                "The chosen element cannot be told apart from another match.", options
+            )
+        memory.remember(key, chosen.node.ref, pick)
+        return Selection(chosen, view.group_of(chosen), pick, fresh=True)
+
+    @staticmethod
+    def _key_of(view: CandidateView) -> ChoiceKey | None:
+        """What identifies this exact set of choices, or None when some element has no ref."""
+        if any(candidate.node.ref is None for candidate in view.candidates):
+            return None
+        return frozenset(
+            (candidate.node.ref, view.signature(candidate)) for candidate in view.candidates
+        )

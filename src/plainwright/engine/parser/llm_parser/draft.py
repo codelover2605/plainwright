@@ -46,7 +46,7 @@ class DraftInstruction(BaseModel):
     value: str | None = Field(
         default=None,
         description="For type and select, the text or option, copied exactly including case. "
-        "null for click and check.",
+        "null for every other action.",
     )
 
 
@@ -72,8 +72,8 @@ class DraftCondition(DraftInstruction):
     # The expected value, for has_value and contains.
     value: str | None = Field(
         default=None,
-        description="For has_value and contains, the expected text, copied exactly including "
-        "case. null for every other condition.",
+        description="For has_value, not_has_value, contains and not_contains, the text given, "
+        "copied exactly including case. null for every other condition.",
     )
 
 

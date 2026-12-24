@@ -37,13 +37,14 @@ class LlmInstructionParser:
         *,
         task: ParsingTask = ACT_PARSING,
         retries: int = 1,
+        timeout: float = 30.0,
         ledger: UsageLedger | None = None,
     ) -> None:
         """Use ``model``: a "provider:name" string or a Pydantic AI model object.
 
         ``task`` says which kind of sentence is read: an action, a condition or an extract.
         """
-        self._checker = DraftChecker()
+        self._checker = DraftChecker(task.coverage)
         self._runner = LlmRunner(
             stage=task.stage,
             prompt_version=task.prompt_version,
@@ -54,6 +55,7 @@ class LlmInstructionParser:
             check=self._check_drafts,
             retries=retries,
             ledger=ledger,
+            timeout=timeout,
         )
 
     @classmethod
@@ -65,7 +67,13 @@ class LlmInstructionParser:
         ledger: UsageLedger | None = None,
     ) -> LlmInstructionParser:
         """Build a parser for the configured model."""
-        return cls(settings.model, task=task, retries=settings.retries, ledger=ledger)
+        return cls(
+            settings.model,
+            task=task,
+            retries=settings.retries,
+            timeout=settings.timeout_seconds,
+            ledger=ledger,
+        )
 
     async def parse(self, text: str) -> ParseResult:
         """Read the sentence. Raises ``InstructionError`` when it cannot be read reliably."""

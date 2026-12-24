@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose import Selection
-from plainwright.errors import NotFoundError
+from plainwright.errors import PlainwrightError
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,9 @@ class Outcome:
     selection: Selection | None = None
     # What was on the page, in words. Used by conditions.
     actual: str = ""
-    # Why nothing was found, when nothing was.
-    miss: NotFoundError | None = None
+    # Why no element was chosen, when none was.
+    miss: PlainwrightError | None = None
     # How many times the page was captured.
     rounds: int = 1
+    # False when the page never stopped changing during the last capture.
+    settled: bool = True

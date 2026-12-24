@@ -18,3 +18,10 @@ class Search(Protocol):
     async def look(self, view: PageView) -> Outcome:
         """Look at this snapshot and say what was found, and whether that is enough."""
         ...
+
+    def widen(self) -> bool:
+        """Called once time is up: allow the fallback readings.
+
+        Returns True when that adds anything, so one more look is worth taking.
+        """
+        ...

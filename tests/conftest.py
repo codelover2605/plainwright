@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
@@ -8,9 +9,9 @@ from playwright.async_api import Page, async_playwright
 
 # Every variable plainwright, or the providers it uses, reads.
 _ENVIRONMENT = (
-    "BROWSER",
-    "HEADLESS",
-    "VIEWPORT",
+    "PLAINWRIGHT_BROWSER",
+    "PLAINWRIGHT_HEADLESS",
+    "PLAINWRIGHT_VIEWPORT",
     "LLM_PROVIDER",
     "LLM_MODEL",
     "LLM_MAX_CANDIDATES",
@@ -68,6 +69,8 @@ async def browser_page() -> AsyncIterator[Page]:
         try:
             browser = await pw.chromium.launch(headless=True)
         except PlaywrightError:
+            if os.environ.get("CI"):
+                raise  # a skipped browser test must never look like a pass in CI
             pytest.skip("chromium is not installed")
         page = await browser.new_page()
         yield page

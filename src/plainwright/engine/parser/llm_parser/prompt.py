@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 # Bump when the wording changes in a way that could change answers, so traces can be compared.
-PROMPT_VERSION = 5
+PROMPT_VERSION = 6
 
 # How names, control words and readings work, the same for every kind of sentence.
 _SHARED_RULES = """\
 The target and every scope have the same three fields:
 - text: the name, exactly as the author wrote it.
 - control: the author's word for the kind of thing it is (button, dropdown, link, tab, dialog,
-  section...) when they wrote one beside the name. Keep it out of the text. null if there is
+  section, message, page...) when they wrote one beside the name. Keep it out of the text. null if there is
   none.
 - partial: true only when the author says the name is a fragment ("containing", "starts with").
 
@@ -36,13 +36,13 @@ You read one instruction for an automated web test and break it into parts.
 You copy wording. You never add, correct, translate or paraphrase it.
 
 Each reading has these parts:
-- action: click, type, select or check.
+- action: click, type, select, check, uncheck (untick, turn off) or clear (empty a field).
 - target: the element to act on.
 - scopes: the regions the target sits in, in the order written. Words such as within, in,
   under, inside and on introduce a region. "in A within B" gives [A, B]. The order does not
   matter. Empty if the sentence names no region.
 - value: for type, the text to type; for select, the option to choose. Copy it exactly,
-  including case. null for click and check.
+  including case. null for every other action.
 
 """
     + _SHARED_RULES
@@ -71,7 +71,7 @@ click continue within application form
 )
 
 # Bump when the condition prompt changes.
-CONDITION_PROMPT_VERSION = 1
+CONDITION_PROMPT_VERSION = 2
 
 CONDITION_INSTRUCTIONS = (
     """\
@@ -88,11 +88,16 @@ Each reading has these parts:
     unchecked  it is off
     has_value  the element's value or text is exactly the expected one
     contains   the expected text is part of the element's value or text
+    not_has_value  the value or text is something other than the given one
+    not_contains   the given text is not part of the value or text
+    empty      a field has nothing in it
+    not_empty  a field has something in it
 - target: the element the condition is about. When the sentence only says that some text is
   shown or gone, that text is the target.
 - scopes: the regions the target sits in. Words such as within, in, under, inside and on
   introduce a region. Empty if the sentence names no region.
-- value: for has_value and contains, the expected text. null for every other condition.
+- value: for has_value, not_has_value, contains and not_contains, the text given. null for every
+  other condition.
 
 """
     + _SHARED_RULES

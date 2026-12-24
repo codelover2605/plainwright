@@ -32,8 +32,11 @@ class TextMatcher:
     Build one matcher per term from the instruction, then call ``match`` on each label.
     """
 
-    # Markers apps put on required fields, such as "First Name *". They never belong to the name.
-    _REQUIRED_MARKERS = "*†#"
+    # Markers apps put on required fields, such as "First Name *". They are ignored on the page's
+    # label only. A symbol the author wrote is always part of the name, so "C#" is not "C".
+    _REQUIRED_MARKERS = "*†"
+    # Punctuation that ends a label or a sentence, which authors usually leave off.
+    _CLOSING = ".:!\u2026"
     # Any run of whitespace.
     _WHITESPACE = re.compile(r"\s+")
     # Any run of digits, used to make sure numbers agree.
@@ -56,19 +59,26 @@ class TextMatcher:
         name like ``identityVerificationDocumentType`` can never satisfy a scope of
         "identity verification".
         """
-        self._wanted = self.normalise(wanted)
+        normalised = self.normalise(wanted)
+        self._wanted = normalised.rstrip(self._CLOSING + " ") or normalised
         self._partial = partial
         self._ignore_spacing = ignore_spacing
 
     @classmethod
     def normalise(cls, text: str) -> str:
-        """Make text comparable: fold case and width, collapse spaces, drop required-field markers.
+        """Make text comparable: fold case and width, and collapse runs of spaces.
 
-        Example: ``"  First   Name *"`` becomes ``"first name"``.
+        Example: ``"  First   Name "`` becomes ``"first name"``.
         """
         folded = unicodedata.normalize("NFKC", text).casefold()
-        folded = cls._WHITESPACE.sub(" ", folded).strip()
-        return folded.strip(cls._REQUIRED_MARKERS + " ")
+        return cls._WHITESPACE.sub(" ", folded).strip()
+
+    @classmethod
+    def without_marker(cls, normalised: str) -> str:
+        """Drop a required-field marker and closing punctuation from already-normalised text."""
+        return normalised.strip(cls._REQUIRED_MARKERS + " ").rstrip(
+            cls._CLOSING + cls._REQUIRED_MARKERS + " "
+        )
 
     def match(self, label: str | None) -> Tier | None:
         """Say how tightly ``label`` matches the wanted text, or return None when it does not.
@@ -80,6 +90,9 @@ class TextMatcher:
         have = self.normalise(label)
         if not have:
             return None
+        if self._wanted == have:
+            return Tier.EXACT
+        have = self.without_marker(have)
         if self._wanted == have:
             return Tier.EXACT
         if self._ignore_spacing and self._without_spaces(self._wanted) == self._without_spaces(
@@ -103,7 +116,7 @@ class TextMatcher:
         same_numbers = {
             key: shown
             for key, shown in written_as.items()
-            if self._NUMBERS.findall(key) == wanted_numbers
+            if not wanted_numbers or self._NUMBERS.findall(key) == wanted_numbers
         }
         nearest = process.extract(
             self._wanted, list(same_numbers), scorer=fuzz.WRatio, limit=limit, score_cutoff=60

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 
 from plainwright.engine.resolve.choose.offer import Offer
@@ -113,13 +114,29 @@ class CandidateView:
             what += " under " + ", ".join(around)
         return what
 
+    def signature(self, candidate: Candidate) -> str:
+        """Everything the model is told about a candidate, except its ids.
+
+        Two candidates with the same signature cannot be told apart by anyone reading the view.
+        """
+        group = self.group_of(candidate)
+        node = candidate.node
+        regions = [
+            [entry.label_kind, entry.wording, self.region_surroundings(group, position)]
+            for position, entry in enumerate(group.scopes)
+        ]
+        seen = [node.role, node.label, node.is_clickable, node.states]
+        return json.dumps([regions, seen, self.surroundings(candidate)], sort_keys=True)
+
     def _context(self, node: Node, boundary: Node | None) -> list[str]:
         """Labelled ancestors of a node, nearest first, stopping at the boundary or the limit."""
         found: list[str] = []
+        below = node
         for ancestor in node.ancestors():
             if ancestor is boundary or len(found) == self._MAX_SURROUNDINGS:
                 break
-            marker = ScopeMarkers.labelling(ancestor)
+            marker = ScopeMarkers.labelling(ancestor, below)
+            below = ancestor
             if marker is not None:
                 found.append(f'{marker.node.role} "{marker.node.label}"')
         return found

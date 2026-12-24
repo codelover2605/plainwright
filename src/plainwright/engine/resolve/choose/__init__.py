@@ -12,6 +12,7 @@ llm_picker/        the picker that asks a model
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.chooser import CandidateChooser
 from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
+from plainwright.engine.resolve.choose.memory import PickMemory
 from plainwright.engine.resolve.choose.offer import Offer
 from plainwright.engine.resolve.choose.pick import CandidatePicker, Pick
 from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
@@ -24,6 +25,7 @@ __all__ = [
     "LlmCandidatePicker",
     "Offer",
     "Pick",
+    "PickMemory",
     "Selection",
     "YamlViewRenderer",
 ]

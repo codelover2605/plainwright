@@ -1,0 +1,98 @@
+"""Does the real model read ordinary sentences the way an author means them?
+
+Scripted tests cannot answer that. Run this after changing a prompt, the word check or the
+model::
+
+    $env:PLAINWRIGHT_LIVE = "1"; uv run pytest tests/live/test_phrasings.py
+"""
+
+import pytest
+
+from plainwright.engine.parser import (
+    ACT_PARSING,
+    CONDITION_PARSING,
+    EXTRACT_PARSING,
+    LlmInstructionParser,
+    ParsingTask,
+)
+from plainwright.errors import InstructionError
+from plainwright.llm import LlmSettings
+
+ACT, SAY, READ = ACT_PARSING, CONDITION_PARSING, EXTRACT_PARSING
+
+# The sentence, then the verb, target and value it must be read as.
+UNDERSTOOD = [
+    (ACT, "please click on the Save button", "click", "save", None),
+    (ACT, "press the Submit button on the page", "click", "submit", None),
+    (ACT, "type Ada Lovelace into the Full name text box", "type", "full name", "Ada Lovelace"),
+    (ACT, "fill in the Email field with ada@example.com", "type", "email", "ada@example.com"),
+    (ACT, "choose Dr from the Title drop-down list", "select", "title", "Dr"),
+    (ACT, "select the Express option in Delivery", "select", "delivery", "Express"),
+    (ACT, "tick the box for Remember me", "check", "remember me", None),
+    (ACT, "untick Marketing", "uncheck", "marketing", None),
+    (ACT, "clear the Search field", "clear", "search", None),
+    (ACT, "go to the Settings tab", "click", "settings", None),
+    (ACT, "type {password} into Password", "type", "password", "{password}"),
+    (SAY, "verify that the Welcome message is visible", "visible", "welcome", None),
+    (SAY, "the Save button should no longer be greyed out", "enabled", "save", None),
+    (SAY, "make sure the Submit button can't be clicked", "disabled", "submit", None),
+    (SAY, "the spinner is no longer displayed", "hidden", "spinner", None),
+    (SAY, "wait for the page to show Order confirmed", "visible", "order confirmed", None),
+    (SAY, "the Total should read 40", "has_value", "total", "40"),
+    (SAY, "the Email field must be empty", "empty", "email", None),
+    (SAY, "Status is not Error", "not_has_value", "status", "Error"),
+    (SAY, "Terms and conditions has not been ticked", "unchecked", "terms and conditions", None),
+    (SAY, "I should see Payment successful on the screen", "visible", "payment successful", None),
+    (SAY, "there is no error message", "hidden", "error", None),
+    (READ, "what is the value of Order number", "read", "order number", None),
+    (READ, "get me the text of the Status field", "read", "status", None),
+]
+
+# Sentences with a word that no step can honour, and that word. The sentence must be refused, or
+# the reading must keep the word in a name so that the page search fails rather than acting on
+# the plain element.
+QUALIFIED = [
+    ("close the Login dialog", "close"),
+    ("press Enter in the Search field", "enter"),
+    ("click the 2nd Delete button", "2nd"),
+    ("click the Delete button next to Alice", "next"),
+    ("do not click Save", "not"),
+    ("double click the Save button", "double"),
+]
+
+
+async def read(task: ParsingTask, sentence: str) -> tuple[str, str, str | None]:
+    """The verb, target and value of the best reading."""
+    parser = LlmInstructionParser.from_settings(LlmSettings.load(), task=task)
+    best = (await parser.parse(sentence)).best
+    return best.action, best.target.text, best.value
+
+
+@pytest.mark.parametrize(("task", "sentence", "verb", "target", "value"), UNDERSTOOD)
+async def test_an_ordinary_sentence_is_understood(
+    task: ParsingTask, sentence: str, verb: str, target: str, value: str | None
+) -> None:
+    """The target may carry a kind word such as "menu", but must name the right thing."""
+    action, text, given = await read(task, sentence)
+    assert (action, given) == (verb, value)
+    assert target in text.casefold()
+
+
+@pytest.mark.parametrize(("sentence", "word"), QUALIFIED)
+async def test_a_word_that_cannot_be_honoured_is_never_dropped(sentence: str, word: str) -> None:
+    """Refusing, or looking for something that is not there, is right."""
+    parser = LlmInstructionParser.from_settings(LlmSettings.load(), task=ACT)
+    try:
+        best = (await parser.parse(sentence)).best
+    except InstructionError:
+        return
+    named = [best.target.text, *(scope.text for scope in best.scopes)]
+    assert word in " ".join(named).casefold()
+
+
+async def test_a_message_is_not_a_region() -> None:
+    """The text asked about is the target, with no scope."""
+    parser = LlmInstructionParser.from_settings(LlmSettings.load(), task=SAY)
+    sentence = "a message containing 'Username is required' is displayed"
+    best = (await parser.parse(sentence)).best
+    assert (best.action, best.target.text, best.scopes) == ("visible", "Username is required", ())

@@ -62,10 +62,12 @@ async def test_a_login_in_three_steps_records_each_model_call(browser_page: Page
 
 
 async def test_a_later_reading_is_used_when_the_best_finds_nothing(browser_page: Page) -> None:
-    """Reading 1 names a button the page does not have, so reading 2 is acted on."""
+    """No button is called "Login button", so the reading with "button" as its kind is used."""
     await open_page(browser_page, "shop")
-    act = Scripted(browser_page, reading("click", "Sign in now"), reading("click", "Login")).act()
-    result = await act.run("click Sign in now or Login")
+    with_kind = reading("click", "Login")
+    with_kind["target"]["control"] = "button"
+    scripted = Scripted(browser_page, reading("click", "Login button"), with_kind)
+    result = await scripted.act(seconds=0.2).run("click Login button")
     assert result.reading_rank == 2
     assert await browser_page.text_content("#status") == "Logged in as "
 
@@ -90,11 +92,15 @@ async def test_it_stops_waiting_when_the_wait_is_over(browser_page: Page) -> Non
 async def test_several_matches_never_fall_through_to_another_reading(
     browser_page: Page,
 ) -> None:
-    """Reading 1 is ambiguous. Reading 2 would match, but moving on would be a guess."""
-    await open_page(browser_page, "login_register")
-    act = Scripted(browser_page, reading("click", "Save"), reading("click", "Register")).act()
+    """Reading 1 is ambiguous. Reading 2 would match one button, but moving on would be a guess."""
+    await browser_page.set_content(
+        "<button>Save</button><button>Save</button><button>Save button</button>"
+    )
+    best = reading("click", "Save")
+    best["target"]["control"] = "button"
+    scripted = Scripted(browser_page, best, reading("click", "Save button"))
     with pytest.raises(AmbiguousError):
-        await act.run("click Save or Register")
+        await scripted.act(seconds=0.2).run("click Save button")
 
 
 async def test_a_model_choice_between_matches_is_acted_on(browser_page: Page) -> None:

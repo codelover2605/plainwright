@@ -9,9 +9,9 @@ description = "Natural-language web automation on top of Playwright."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "playwright>=1.65",
+    "playwright>=1.65,<1.66",
     "pydantic>=2.8",
-    "pydantic-ai-slim[google,openai]>=2.81.0",
+    "pydantic-ai-slim[google,openai]>=2.81.0,<3",
     "python-dotenv>=1.0",
     "pyyaml>=6.0.4",
     "rapidfuzz>=3.14.7",

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, Literal, TypeVar
 
+from plainwright.engine.executors.step_log import StepLog
 from plainwright.engine.parser import Instruction, LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Outcome, Resolver
 
@@ -28,6 +30,10 @@ class StepResult:
     rounds: int
     # Readings the model offered that the checker refused, with the reasons.
     rejected: tuple[str, ...]
+    # Words of the sentence that played no part and were judged harmless.
+    ignored: tuple[str, ...]
+    # False when the page never stopped changing while it was read.
+    settled: bool
 
 
 Result = TypeVar("Result", bound=StepResult)
@@ -47,21 +53,47 @@ class Executor(ABC, Generic[Result]):
     _resolver: Resolver
     # How long a step may take to find what it needs, when the step does not say, in seconds.
     _seconds: float
+    # Where each step is written down. None writes nothing.
+    log: StepLog | None
 
     def __init__(self, parser: LlmInstructionParser, resolver: Resolver, *, seconds: float) -> None:
         """Read with ``parser``, look with ``resolver`` and allow ``seconds`` for each step."""
         self._parser = parser
         self._resolver = resolver
         self._seconds = seconds
+        self.log = None
 
-    async def run(self, sentence: str, *, seconds: float | None = None) -> Result:
-        """Run one step. ``seconds`` overrides how long this step may take."""
-        parsed = await self._parser.parse(sentence)
-        limit = self._seconds if seconds is None else seconds
-        return await self._execute(sentence, parsed, limit)
+    async def run(
+        self,
+        sentence: str,
+        *,
+        seconds: float | None = None,
+        values: Mapping[str, str] | None = None,
+    ) -> Result:
+        """Run one step. ``seconds`` overrides how long this step may take.
+
+        ``values`` fills placeholders in an act step, so that a secret such as ``{password}``
+        reaches the page without being sent to the model or written to a log.
+        """
+        started = self.log.start() if self.log else None
+        result, failure = None, None
+        try:
+            parsed = await self._parser.parse(sentence)
+            limit = self._seconds if seconds is None else seconds
+            result = await self._execute(sentence, parsed, limit, values or {})
+            return result
+        except Exception as error:
+            failure = error
+            raise
+        finally:
+            if self.log and started:
+                step = type(self).__name__.lower()
+                self.log.write(started, step, sentence, result, failure)
 
     @abstractmethod
-    async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> Result:
+    async def _execute(
+        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+    ) -> Result:
         """Do the executor's own work for one parsed sentence."""
 
     @staticmethod
@@ -76,4 +108,6 @@ class Executor(ABC, Generic[Result]):
             "how": selection.how if selection else None,
             "rounds": outcome.rounds,
             "rejected": parsed.rejected,
+            "ignored": outcome.instruction.ignored,
+            "settled": outcome.settled,
         }

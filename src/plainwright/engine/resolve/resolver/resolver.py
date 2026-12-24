@@ -44,16 +44,27 @@ class Resolver:
     async def until(self, search: Search, seconds: float) -> Outcome:
         """Run ``search`` on fresh captures until it is done or ``seconds`` have passed.
 
-        The last outcome is returned either way. An error from the search is not retried.
+        A choice the model has just made is confirmed by one more look, because the page may
+        have changed while it was thinking. An unchanged page costs no second call.
+
+        When time is up the search may widen to its fallback readings for one last look, so a
+        fallback never beats an element that is merely late. The last outcome is returned either
+        way. ``seconds`` bounds the looking at the page, not the model calls, which have their
+        own time limit.
         """
         deadline = time.monotonic() + seconds
         rounds = 0
         while True:
             rounds += 1
-            snapshot = await self._capturer.capture()
+            snapshot = await self._capturer.capture(timeout=deadline - time.monotonic())
             outcome = await search.look(PageView(snapshot.tree, self._chooser))
-            if outcome.done or time.monotonic() >= deadline:
-                return replace(outcome, rounds=rounds)
+            outcome = replace(outcome, rounds=rounds, settled=snapshot.settled)
+            if outcome.done:
+                if outcome.selection is None or not outcome.selection.fresh:
+                    return outcome
+                continue
+            if time.monotonic() >= deadline and not search.widen():
+                return outcome
             await asyncio.sleep(self._poll_seconds)
 
     async def find(self, parsed: ParseResult, seconds: float, *, readable: bool = False) -> Outcome:

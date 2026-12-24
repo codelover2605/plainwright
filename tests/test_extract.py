@@ -3,8 +3,10 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, open_page, reading
+from plainwright import Plainwright
 from plainwright.engine.page import ElementReader
 from plainwright.errors import ExtractError, NotFoundError
+from plainwright.llm import LlmSettings
 
 
 @pytest.mark.parametrize(
@@ -49,3 +51,11 @@ async def test_a_browser_failure_while_reading_is_an_extract_error(
     await open_page(browser_page, "status")
     with pytest.raises(ExtractError, match="not attached"):
         await Scripted(browser_page, reading("read", "Name")).extract().run("get Name")
+
+
+async def test_the_entry_point_returns_the_value_itself(browser_page: Page) -> None:
+    """Authors get the text, not a result object."""
+    await browser_page.set_content('<label>Name <input value="Ada"></label>')
+    pw = Plainwright(browser_page, settings=LlmSettings(model="test"))
+    pw._extract = Scripted(browser_page, reading("read", "Name")).extract()
+    assert await pw.extract("get Name") == "Ada"

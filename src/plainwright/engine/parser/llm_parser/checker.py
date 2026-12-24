@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
+from plainwright.engine.parser.llm_parser.coverage import (
+    ACT_COVERAGE,
+    SentenceCoverage,
+    Vocabulary,
+)
 from plainwright.engine.parser.llm_parser.draft import (
     DraftElement,
     DraftInstruction,
@@ -25,6 +32,12 @@ class DraftChecker:
       - the value must appear exactly, including case, because it is typed or selected as given
       - ``type``, ``select``, ``has_value`` and ``contains`` need a value, and no other verb
         may have one
+      - "the page", "the screen" and "a message" are not scopes, so they are removed
+      - a scope must be introduced by a word such as "within", or followed by a kind of
+        container such as "row", so that "not" or "double" cannot pose as one
+      - a control word must be a word for a kind of thing, never "not" or "next to Alice"
+      - a name is partial only when the sentence says so, such as "containing"
+      - nothing the sentence says may be lost or changed (``SentenceCoverage``)
 
     Authors are free to use quotation marks or not. If the model leaves the marks around a
     name, they are removed here: that is a mistake code can fix, so it costs no second call.
@@ -35,6 +48,27 @@ class DraftChecker:
 
     # Characters that wrap a name in the author's sentence but are not part of the name.
     _QUOTES = "\"'`\u2018\u2019\u201c\u201d"
+
+    # Scopes that only mean "here" or name what is being looked for, so they narrow nothing.
+    _NOT_REGIONS = frozenset({"message", "page", "screen", "text"})
+
+    # What comes before a region's name, as in "within the Login dialog".
+    _INTRODUCES_SCOPE = (
+        r"\b(at|for|from|in|inside|of|on|under|within)\s+((a|an|my|our|the|this)\s+)?"
+    )
+
+    # Words that say a name is only a fragment.
+    _PARTIAL_CUES = re.compile(
+        r"\b(contain|containing|contains|start|starting|starts|begin|"
+        r"beginning|begins|end|ending|ends|like|partial)\b"
+    )
+
+    # Which words a sentence of this kind may use outside its names and value.
+    _coverage: SentenceCoverage
+
+    def __init__(self, coverage: SentenceCoverage = ACT_COVERAGE) -> None:
+        """Check sentences of the kind ``coverage`` describes."""
+        self._coverage = coverage
 
     def check_result(self, raw: str, drafts: DraftParseResult) -> ParseResult:
         """Return the valid readings, best first. Raises ``InstructionError`` if none is valid."""
@@ -58,20 +92,34 @@ class DraftChecker:
         sentence = self._fold(raw)
         target = self._clean(draft.target)
         scopes = [self._clean(scope) for scope in draft.scopes]
+        # "on the page" means here, so it is not a region to look inside.
+        scopes = [scope for scope in scopes if scope.text.casefold() not in self._NOT_REGIONS]
 
         self._check_element("target", target, sentence, problems)
         for scope in scopes:
             self._check_element("scope", scope, sentence, problems)
+            if self._fold(scope.text) in sentence:
+                self._check_introduced(scope.text, sentence, problems)
         self._check_value(raw, draft, problems)
+        ignored: tuple[str, ...] = ()
+        if not problems:
+            elements = [target, *scopes]
+            names = [element.text for element in elements]
+            names += [element.control for element in elements if element.control]
+            report = self._coverage.check(raw, draft.action, names, draft.value)
+            problems += report.problems
+            ignored = report.ignored
 
         if problems:
             raise InstructionError(raw, problems)
+        may_be_partial = bool(self._PARTIAL_CUES.search(sentence))
         return Instruction(
             action=draft.action,
-            target=self._to_element(target),
-            scopes=tuple(self._to_element(scope) for scope in scopes),
+            target=self._to_element(target, may_be_partial),
+            scopes=tuple(self._to_element(scope, may_be_partial) for scope in scopes),
             value=draft.value,
             source=raw,
+            ignored=ignored,
         )
 
     def _clean(self, element: DraftElement) -> DraftElement:
@@ -86,8 +134,18 @@ class DraftChecker:
     ) -> None:
         """An element's name, and its control word if it has one, must be wording from the sentence."""
         self._check_name(label, element.text, sentence, problems)
-        if element.control is not None:
-            self._check_name(f"{label}'s control word", element.control, sentence, problems)
+        if element.control is None:
+            return
+        self._check_name(f"{label}'s control word", element.control, sentence, problems)
+        others = [
+            word
+            for word in element.control.casefold().split()
+            if word.strip("-") not in Vocabulary.KINDS
+        ]
+        if others:
+            problems.append(
+                f"the {label}'s control word {element.control!r} is not a kind of thing."
+            )
 
     def _check_name(self, label: str, text: str, sentence: str, problems: list[str]) -> None:
         """A name must be non-empty and wording from the sentence."""
@@ -99,10 +157,27 @@ class DraftChecker:
                 "Copy it exactly, and do not invent or correct names."
             )
 
+    def _check_introduced(self, scope: str, sentence: str, problems: list[str]) -> None:
+        """The sentence must present the scope's words as a region."""
+        name = re.escape(self._fold(scope))
+        quote = "[\"'\u2018\u2019\u201c\u201d]?"
+        containers = "|".join(sorted(Vocabulary.CONTAINERS))
+        # "within the section containing Alice" introduces Alice.
+        described = rf"(({'|'.join(sorted(Vocabulary.KINDS))})\s+)?"
+        fragment = rf"(({self._PARTIAL_CUES.pattern})\s+)?"
+        before = rf"{self._INTRODUCES_SCOPE}{described}{fragment}{quote}{name}(?!\w)"
+        after = rf"(?<!\w){name}{quote}\s+({containers})\b"
+        if not re.search(before, sentence) and not re.search(after, sentence):
+            problems.append(
+                f"the sentence does not present {scope!r} as a region. Words such as "
+                "within or in introduce one."
+            )
+
     @staticmethod
-    def _to_element(draft: DraftElement) -> Element:
+    def _to_element(draft: DraftElement, may_be_partial: bool) -> Element:
         """The checked draft element as the Element the rest of the pipeline uses."""
-        return Element(draft.text, control=draft.control, partial=draft.partial)
+        partial = draft.partial and may_be_partial
+        return Element(draft.text, control=draft.control, partial=partial)
 
     @staticmethod
     def _check_value(raw: str, draft: DraftInstruction, problems: list[str]) -> None:
@@ -112,11 +187,20 @@ class DraftChecker:
             problems.append(f"{draft.action} needs a value, and none was given.")
         elif not needs_value and draft.value is not None:
             problems.append(f"{draft.action} takes no value, but {draft.value!r} was given.")
-        elif draft.value is not None and draft.value not in raw:
+        elif draft.value is not None and not DraftChecker._is_whole_in(draft.value, raw):
             problems.append(
                 f"the value {draft.value!r} does not appear exactly in the instruction. "
                 "Copy it exactly, including case."
             )
+
+    @staticmethod
+    def _is_whole_in(value: str, raw: str) -> bool:
+        """True when the value is written in the sentence and not cut out of something longer.
+
+        "5" is not a value of "Balance is -5" or of "Total is £5".
+        """
+        pattern = rf"(?<![\w\-+\u00a3$\u20ac.,]){re.escape(value)}(?![\w%]|[.,]\d)"
+        return re.search(pattern, raw) is not None
 
     @classmethod
     def _strip_quotes(cls, text: str) -> str:

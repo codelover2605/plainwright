@@ -2,6 +2,7 @@
 
 draft.py    the structured answer the model must give: one to three readings
 prompt.py   what the model is told
+coverage.py checks that no word of the sentence was left out
 checker.py  checks every part of each reading against the sentence
 tasks.py    ParsingTask: what differs between actions, conditions and extracts
 parser.py   LlmInstructionParser: ties them together

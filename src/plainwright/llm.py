@@ -8,7 +8,7 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
+from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior, UserError
 from pydantic_ai.models import Model, infer_model
 from pydantic_ai.usage import RunUsage
 
@@ -43,6 +43,8 @@ class LlmSettings(BaseModel):
     max_candidates: int = Field(default=25, ge=2)
     # How many times the model may retry after an unusable answer, before the step fails.
     retries: int = Field(default=1, ge=0)
+    # The longest one model request may take, in seconds.
+    timeout_seconds: float = Field(default=30.0, gt=0)
 
     @classmethod
     def load(cls) -> LlmSettings:
@@ -53,6 +55,7 @@ class LlmSettings(BaseModel):
             ("LLM_PROVIDER", "provider"),
             ("LLM_MODEL", "model"),
             ("LLM_MAX_CANDIDATES", "max_candidates"),
+            ("LLM_TIMEOUT_SECONDS", "timeout_seconds"),
         ):
             if value := os.environ.get(variable):
                 merged[key] = value  # pydantic turns "25" into 25
@@ -111,6 +114,7 @@ class LlmRunner(Generic[Deps, Output]):
         check: Callable[[RunContext[Deps], Output], Output],
         retries: int,
         ledger: UsageLedger | None,
+        timeout: float = 30.0,
     ) -> None:
         """Set up the call.
 
@@ -122,7 +126,10 @@ class LlmRunner(Generic[Deps, Output]):
         ``ModelRetry`` with the reason when it is not, which sends the reason back to the model.
         After ``retries`` such corrections the call fails.
         """
-        model_object = infer_model(model) if isinstance(model, str) else model
+        try:
+            model_object = infer_model(model) if isinstance(model, str) else model
+        except UserError as error:
+            raise ModelUnavailableError(f"The model {model} could not be used: {error}") from error
         self._stage = stage
         self._prompt_version = prompt_version
         self._model_name = UsageLedger.label_of(model_object)
@@ -133,6 +140,7 @@ class LlmRunner(Generic[Deps, Output]):
             instructions=instructions,
             deps_type=deps_type,
             retries=retries,
+            model_settings={"timeout": timeout},
         )
         self._agent.output_validator(check)
 
@@ -141,18 +149,20 @@ class LlmRunner(Generic[Deps, Output]):
 
         Raises ``ModelAnswerError`` when the model still gives no usable answer after its
         retries, and ``ModelUnavailableError`` when the provider cannot be reached or refuses
-        the request. The tokens are recorded whenever a ledger was given.
+        the request. The tokens are recorded whenever a ledger was given, failed calls included.
         """
+        usage = RunUsage()
         try:
-            run = await self._agent.run(prompt, deps=deps)
+            run = await self._agent.run(prompt, deps=deps, usage=usage)
         except UnexpectedModelBehavior as error:
             raise ModelAnswerError(str(error)) from error
         except ModelAPIError as error:
             raise ModelUnavailableError(
                 f"The model {self._model_name} could not be used: {error}"
             ) from error
-        if self._ledger is not None:
-            self._ledger.record(self._call_from(run.usage))
+        finally:
+            if self._ledger is not None and usage.requests:
+                self._ledger.record(self._call_from(usage))
         return run.output
 
     def _call_from(self, usage: RunUsage) -> ModelCall:

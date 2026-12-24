@@ -38,6 +38,8 @@ class ActionPerformer:
             "type": self._type,
             "select": self._select,
             "check": self._check,
+            "uncheck": self._uncheck,
+            "clear": self._clear,
         }
         # A verb added to the parser must be added here too, or it fails loudly at start-up.
         missing = set(ACT_VERBS) - set(self._actions)
@@ -69,3 +71,11 @@ class ActionPerformer:
     async def _check(self, locator: Locator, value: str | None) -> None:
         """Tick a checkbox, radio button or switch."""
         await locator.check(timeout=self._timeout_ms)
+
+    async def _uncheck(self, locator: Locator, value: str | None) -> None:
+        """Untick a checkbox or switch."""
+        await locator.uncheck(timeout=self._timeout_ms)
+
+    async def _clear(self, locator: Locator, value: str | None) -> None:
+        """Empty a field."""
+        await locator.fill("", timeout=self._timeout_ms)

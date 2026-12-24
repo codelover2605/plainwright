@@ -32,7 +32,7 @@ async def test_a_true_condition_passes(browser_page: Page, sentence: str, step: 
     ("sentence", "step", "found"),
     [
         ("Cancel is displayed", reading("visible", "Cancel"), "nothing matches"),
-        ("Save is gone", reading("hidden", "Save"), "1 element"),
+        ("Save is gone", reading("hidden", "Save"), "is on screen"),
         ("Delete is enabled", reading("enabled", "Delete"), "is disabled"),
         ("Marketing is ticked", reading("checked", "Marketing"), "is unchecked"),
         ("Name is Ada", reading("has_value", "Name", value="Ada"), "shows 'Ada  Lovelace'"),
@@ -56,7 +56,7 @@ async def test_several_matches_need_no_model_for_presence(browser_page: Page) ->
     await open_page(browser_page, "applicants")
     scripted = Scripted(browser_page, reading("visible", "First Name"))
     result = await scripted.assert_that().run("First Name is displayed")
-    assert "3 element(s)" in result.actual
+    assert "is on screen" in result.actual
 
 
 async def test_a_state_of_one_of_several_matches_is_never_guessed(browser_page: Page) -> None:

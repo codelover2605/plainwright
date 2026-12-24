@@ -12,7 +12,7 @@ always use the same words, so the stage that chooses among candidates reads it i
 from __future__ import annotations
 
 from plainwright.engine.parser import Element, Instruction
-from plainwright.engine.resolve.find.markers import ScopeMarker, ScopeMarkers
+from plainwright.engine.resolve.find.markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
 from plainwright.engine.resolve.find.models import (
     Candidate,
     CandidateGroup,
@@ -45,19 +45,20 @@ class Narrower:
         """
         result = NarrowResult()
         targets = self._find_target_candidates(instruction.target, result, readable)
+        markers = self._find_scope_markers(instruction.scopes, result)
         if not targets:
             return result
 
-        markers = self._find_scope_markers(instruction.scopes, result)
-
         # Group candidates by the regions they sit in. The key is the identity of each region.
-        groups: dict[tuple[int, ...], tuple[tuple[ScopeEntry, ...], list[Candidate]]] = {}
+        groups: dict[
+            tuple[tuple[int, int], ...], tuple[tuple[ScopeEntry, ...], list[Candidate]]
+        ] = {}
         for candidate in targets:
             chain = self._resolve_scope_chain(candidate.node, instruction.scopes, markers)
             if chain is None:
                 result.trace.append(f"[dropped] {candidate.node!r} is not inside every scope")
                 continue
-            key = tuple(id(entry.region_node) for entry in chain)
+            key = tuple((id(entry.region_node), id(entry.label_node)) for entry in chain)
             if key not in groups:
                 groups[key] = (chain, [])
             groups[key][1].append(candidate)
@@ -74,6 +75,20 @@ class Narrower:
             f"[result] {len(result.candidates)} candidate(s) in {len(result.groups)} group(s)"
         )
         return result
+
+    def within_scopes(self, nodes: list[Node], instruction: Instruction) -> tuple[list[Node], str]:
+        """The nodes inside every scope, and the first scope that is not on the page."""
+        result = NarrowResult()
+        markers = self._find_scope_markers(instruction.scopes, result)
+        for scope, scope_markers in zip(instruction.scopes, markers, strict=True):
+            if not scope_markers:
+                return [], scope.text
+        kept = [
+            node
+            for node in nodes
+            if self._resolve_scope_chain(node, instruction.scopes, markers) is not None
+        ]
+        return kept, ""
 
     # --- targets -----------------------------------------------------------------------------
 
@@ -140,11 +155,21 @@ class Narrower:
                     )
                     continue
                 markers.append(marker)
+            if not markers:
+                markers = self._only_region_of_kind(term)
             result.trace.append(
                 f"[scope] scope {position} {term.text!r}: {len(markers)} region marker(s)"
             )
             markers_per_scope.append(markers)
         return markers_per_scope
+
+    def _only_region_of_kind(self, term: Element) -> list[ScopeMarker]:
+        """For a scope that is only a kind, such as "the dialog": the one region of that role."""
+        role = term.text.casefold()
+        if role not in ARIA_ROLES:
+            return []
+        regions = [node for node in self._tree.nodes if node.role == role and node.children]
+        return [ScopeMarker(regions[0], regions[0], "self")] if len(regions) == 1 else []
 
     def _explain_missing(
         self,
@@ -194,22 +219,23 @@ class Narrower:
         for position, scope in enumerate(scopes):
             around_target = []
             for marker in markers[position]:
-                if marker.region.is_ancestor_of(target) and marker.node is not target:
+                if marker.covers(target) and marker.node is not target:
                     around_target.append(marker)
-            # Regions around one node are all its ancestors, so a later index is deeper.
-            around_target.sort(key=lambda marker: -marker.region.index)
+            # Regions around one node are all its ancestors, so a later index is deeper. Within
+            # one region, the heading nearer the target comes later.
+            around_target.sort(key=lambda marker: (-marker.region.index, -marker.node.index))
 
             picked: ScopeMarker | None = None
             for marker in around_target:
-                if id(marker.region) not in used:
+                if id(marker.section) not in used:
                     picked = marker
                     break
             if picked is None:
                 return None
-            used.add(id(picked.region))
+            used.add(id(picked.section))
             chosen.append((scope, picked))
 
-        chosen.sort(key=lambda pair: -pair[1].region.index)
+        chosen.sort(key=lambda pair: (-pair[1].region.index, -pair[1].node.index))
         entries: list[ScopeEntry] = []
         for rank, (scope, marker) in enumerate(chosen, start=1):
             entries.append(

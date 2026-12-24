@@ -11,7 +11,7 @@ what is allowed to happen.
 | Act | `pw.act(sentence)` | `ActResult` | `ActionError` | 5s |
 | Wait | `pw.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
 | Assert | `pw.assert_that(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
-| Extract | `pw.extract(sentence)` | `ExtractResult` | `ExtractError` | 5s |
+| Extract | `pw.extract(sentence)` | the value, a `str` | `ExtractError` | 5s |
 
 All four are built the same way, on `Executor`:
 
@@ -26,8 +26,15 @@ executor.run(sentence, seconds=None)
   3. finish    the executor's own part, and a StepResult
 ```
 
+`extract` hands the author only the value. Its `ExtractResult` still reaches the step log.
+
 `StepResult` holds what every step reports: the sentence, the reading used, the element, how it
-was chosen, the number of looks and the rejected readings.
+was chosen, the number of looks, the rejected readings, the words that were ignored and whether
+the page had stopped changing. With `log_path` or `PLAINWRIGHT_LOG`, `StepLog` writes each
+step, passed or failed, as one line of JSON with its time and tokens.
+
+`act` takes `values={"name": secret}` to fill `{name}` in a sentence. The model and the log see
+only the placeholder. Password fields are never repeated in a message or returned by extract.
 
 Every step also raises `InstructionError` for a sentence that cannot be read, `AmbiguousError`
 or `ChoiceError` when one element cannot be chosen, and act and extract raise `NotFoundError`.
@@ -46,9 +53,19 @@ Read these in order to follow `pw.act("click Save within Login")`:
 
 Wait and Assert differ at steps 3 and 5: `conditions/base.py` and `conditions/search.py`.
 
-Readings are tried in order, best first. A later one is used only when an earlier one finds
-nothing, never to break a tie. A page can render a section a moment after it loads, so a look
-that is not done is repeated on a fresh capture.
+A page can render a section a moment after it loads, so a look that is not done is repeated on a
+fresh capture. The same goes for several matches that cannot be told apart, since a duplicate
+may be about to disappear. After a model choice the page is captured once more, and the choice
+stands only if the same element sits in the same surroundings. A step asks the model to choose
+at most three times.
+
+For act and extract only the best reading is looked for until time is up. Then the other
+readings get one last look, in order, so a fallback never beats an element that is merely late.
+A later reading is used only when an earlier one finds nothing, never to break a tie. Wait and
+assert never fall back: a looser question must not turn a failure into a pass.
+
+`seconds` bounds how long the page is searched. Model requests have their own limit,
+`LLM_TIMEOUT_SECONDS`.
 
 What differs between them:
 
@@ -64,21 +81,31 @@ and `ElementReader` work from the live page.
 ### Conditions
 
 `visible`, `hidden`, `enabled`, `disabled`, `checked`, `unchecked`, `has_value` (equal, ignoring
-extra spaces, case kept) and `contains`.
+extra spaces, case kept), `not_has_value`, `contains`, `not_contains`, `empty` and `not_empty`.
 
-- `visible` and `hidden` need no single element, so they never call the picker. `hidden` passes
-  when no reading finds anything, so **a misspelt name also counts as hidden**.
-- Every other condition needs exactly one element. The expected value is removed from what the
-  picker sees, so it cannot choose the element that makes the condition true. Its choice is
-  reused while the same elements are on the page.
+`visible` and `hidden` have their own matcher, `PresenceMatcher`, and never call the picker:
+
+- it compares the words with all the text under an element, however the markup splits it
+- an element must be visible on screen. An unchosen option of a closed dropdown is not
+- a kind word that maps to a role is enforced: "the Settings dialog" is not a Settings button.
+  Kinds such as "message" or "field" cannot be checked
+- `hidden` also counts text that only contains the words ("Loading..." is still loading), tries
+  every reading, and needs each scope to have been on the page at some point in the step.
+  **A misspelt target still counts as hidden.**
+
+Every other condition needs exactly one element. The picker is told neither the condition, the
+expected value nor any element's state, so it cannot choose the one that makes it true.
 
 ### Extract
 
 It returns the chosen option of a dropdown, `checked` or `unchecked` for a box, the contents of
 a field, or else the visible text.
 
-Not handled yet: a value identified only by what is next to it (the price beside a product
-name), comparisons such as "greater than", counts, and table rows.
+A label is never returned as its own value. A `dt` or a two-cell table row leads to the value
+beside it, and otherwise the step fails.
+
+Not handled yet: picking one of several matches by position or neighbour ("the 2nd", "next
+to"), comparisons such as "greater than", and counts.
 
 ## Rules the code keeps
 
@@ -94,17 +121,27 @@ name), comparisons such as "greater than", counts, and table rows.
   raised as it is when the provider refuses a call (no credit, a bad key), because the sentence
   and the page are not at fault.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
-- **Words are the author's.** `DraftChecker` rejects any name or control word that is not
-  wording from the sentence, so a model that paraphrases cannot reach the page.
+- **Words are the author's.** `DraftChecker` rejects a name that is not wording from the
+  sentence, a control word that is not a kind of thing, a scope that no word such as "within"
+  introduces, and a value cut out of a longer one.
+- **Nothing is lost or changed.** `SentenceCoverage` rejects a reading that drops "within Login",
+  "2nd", "next to Alice" or "not", or turns "close" or "untick" into a click. A word that cannot
+  be naming anything ("blue") is ignored and reported. A missing word belongs in
+  `coverage.py`, with a test, and a run of `tests/live/test_phrasings.py`.
+- **What labels a region:** a heading (its own section only), legend, caption, the name of a
+  container, a title heading one of several like cards, a cell of a table row, or a kind alone
+  ("the dialog") when there is exactly one.
+- **Symbols the author wrote are part of the name.** "C#" is not "C". A required-field marker
+  and a closing full stop or colon are ignored.
 
 ## Where things live
 
 | Package | What it does |
 | --- | --- |
-| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, and `llm_parser/` (draft, prompt, checker, parser) |
+| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, and `llm_parser/` (draft, prompt, checker, coverage, parser) |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
-| `engine/resolve/choose/` | `CandidateChooser`, the YAML view, `Offer`, and `llm_picker/` |
+| `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, the YAML view, `Offer`, and `llm_picker/` |
 | `engine/resolve/resolver/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
 | `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, `ActionPerformer` |
 | `engine/executors/base.py` | `Executor` and `StepResult`: the shape of every executor |
@@ -112,7 +149,8 @@ name), comparisons such as "greater than", counts, and table rows.
 | `engine/executors/wait/` | `Wait` and `WaitResult` |
 | `engine/executors/assertion/` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
 | `engine/executors/extract/` | `Extract` and `ExtractResult` |
-| `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `ConditionJudge` |
+| `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `PresenceMatcher`, `ConditionJudge` |
+| `engine/executors/step_log.py` | `StepLog`: one line of JSON per step |
 | `plainwright.py` | `Plainwright`: the entry point authors use |
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
@@ -128,8 +166,10 @@ Set in `.env`, the environment, or `config/llm.json`, with the environment winni
 | --- | --- |
 | `LLM_PROVIDER`, `LLM_MODEL` | The model, for example `google` and `gemini-3.5-flash-lite`. Or write `LLM_MODEL=google:gemini-3.5-flash-lite` |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | The provider's key. Read by the provider's library, never by plainwright |
+| `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (default 30) |
+| `PLAINWRIGHT_LOG` | File for the step log |
 | `LLM_MAX_CANDIDATES` | Most candidates shown to the model for one step (default 25) |
-| `BROWSER`, `HEADLESS`, `VIEWPORT` | Browser, window mode and size |
+| `PLAINWRIGHT_BROWSER`, `PLAINWRIGHT_HEADLESS`, `PLAINWRIGHT_VIEWPORT` | Browser, window mode and size |
 
 There is no default model, so nothing is billed until one is chosen.
 
@@ -145,7 +185,8 @@ There is no default model, so nothing is billed until one is chosen.
   module-level constant.
 - Behaviour that depends on a verb is a dictionary from verb to method, not an `if` chain.
 - `tests/test_conventions.py` checks the structure rules, so they cannot drift.
-- No hardcoded lists of ARIA roles. They are read from Playwright's own types.
+- ARIA roles are read from Playwright's own types. The exceptions are the few roles that define
+  a rule, held as class attributes of `ScopeMarkers` and `PresenceMatcher`.
 - No regular expressions in the snapshot parser.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's version number when its

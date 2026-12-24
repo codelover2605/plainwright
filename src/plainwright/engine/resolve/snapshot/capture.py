@@ -7,10 +7,12 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
 from plainwright.engine.resolve.snapshot.parser import SnapshotParser
 from plainwright.engine.resolve.snapshot.tree import SnapshotTree
+from plainwright.errors import BrowserError
 
 # A function that returns the page's snapshot text.
 TakeText = Callable[[], Awaitable[str]]
@@ -71,19 +73,25 @@ class SnapshotCapturer:
 
         return cls(take, timeout=timeout, interval=interval)
 
-    async def capture(self) -> CapturedSnapshot:
-        """Snapshot the page until it stops changing, then parse it."""
-        deadline = time.monotonic() + self._timeout
-        previous = await self._take_text()
-        attempts = 1
-        settled = False
-        while time.monotonic() < deadline:
-            await asyncio.sleep(self._interval)
-            current = await self._take_text()
-            attempts += 1
-            if current == previous:
-                settled = True
-                break
-            previous = current
+    async def capture(self, *, timeout: float | None = None) -> CapturedSnapshot:
+        """Snapshot the page until it stops changing, then parse it.
+
+        ``timeout`` shortens how long to wait for that, when a step has less time left. At
+        least two snapshots are always compared.
+        """
+        limit = self._timeout if timeout is None else max(0.0, min(timeout, self._timeout))
+        deadline = time.monotonic() + limit
+        try:
+            previous = await self._take_text()
+            attempts = 1
+            settled = False
+            while not settled and (attempts == 1 or time.monotonic() < deadline):
+                await asyncio.sleep(self._interval)
+                current = await self._take_text()
+                attempts += 1
+                settled = current == previous
+                previous = current
+        except PlaywrightError as error:
+            raise BrowserError(str(error).strip().splitlines()[0]) from error
         tree = SnapshotParser().parse(previous)
         return CapturedSnapshot(tree=tree, text=previous, attempts=attempts, settled=settled)

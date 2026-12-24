@@ -7,6 +7,10 @@ class PlainwrightError(Exception):
     """Base class for every error plainwright raises on purpose."""
 
 
+class BrowserError(PlainwrightError):
+    """The page could not be read, for example because it was closed."""
+
+
 class SnapshotParseError(PlainwrightError):
     """The snapshot text is not in a shape the parser understands."""
 
@@ -70,7 +74,7 @@ class AmbiguousError(PlainwrightError):
     """More than one element could be meant and none was chosen.
 
     plainwright never picks by position, so the author must make the instruction sharper:
-    add a scope, change the wording, or give a ``selector``.
+    add a scope or change the wording.
     """
 
     # Why no single element was chosen.

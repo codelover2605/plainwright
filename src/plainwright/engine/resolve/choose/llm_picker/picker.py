@@ -44,7 +44,12 @@ class LlmCandidatePicker:
     _runner: LlmRunner[Offer, _Choice]
 
     def __init__(
-        self, model: Model | str, *, retries: int = 1, ledger: UsageLedger | None = None
+        self,
+        model: Model | str,
+        *,
+        retries: int = 1,
+        timeout: float = 30.0,
+        ledger: UsageLedger | None = None,
     ) -> None:
         """Use ``model``: a "provider:name" string or a Pydantic AI model object."""
         self._runner = LlmRunner(
@@ -57,6 +62,7 @@ class LlmCandidatePicker:
             check=self._check_offered,
             retries=retries,
             ledger=ledger,
+            timeout=timeout,
         )
 
     @classmethod
@@ -64,7 +70,12 @@ class LlmCandidatePicker:
         cls, settings: LlmSettings, *, ledger: UsageLedger | None = None
     ) -> LlmCandidatePicker:
         """Build a picker for the configured model."""
-        return cls(settings.model, retries=settings.retries, ledger=ledger)
+        return cls(
+            settings.model,
+            retries=settings.retries,
+            timeout=settings.timeout_seconds,
+            ledger=ledger,
+        )
 
     async def pick(self, view_text: str, offer: Offer) -> Pick:
         """Ask the model and return its answer."""

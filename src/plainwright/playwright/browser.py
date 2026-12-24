@@ -37,7 +37,7 @@ class _Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Run without a visible window.
-    headless: bool = False
+    headless: bool = True
     # None = no fixed viewport: the page fills the browser window (maximised when headed).
     viewport: _Viewport | None = None
 
@@ -45,13 +45,13 @@ class _Settings(BaseModel):
 class PlaywrightManager:
     """Owns the Playwright process, browser, context and page.
 
-    The browser is chosen by the ``BROWSER`` env var (``chromium`` by default; also
+    The browser is chosen by the ``PLAINWRIGHT_BROWSER`` env var (``chromium`` by default; also
     ``firefox`` or ``webkit``). Its settings are layered, lowest to highest:
 
       1. packaged defaults (``assets/browser_config.json``)
       2. ``config/<browser>.json`` in the working directory (the consumer's project root);
          top-level keys replace the defaults, so give a complete ``viewport`` if you set one
-      3. ``HEADLESS`` (``true``/``false``) and ``VIEWPORT`` (``1280x720``) env vars, which can
+      3. ``PLAINWRIGHT_HEADLESS`` (``true``/``false``) and ``PLAINWRIGHT_VIEWPORT`` (``1280x720``) env vars, which can
          also be set in a ``.env`` file in the working directory
 
     Usage::
@@ -71,7 +71,7 @@ class PlaywrightManager:
     _SUPPORTED_BROWSERS = ("chromium", "firefox", "webkit")
     _DEFAULT_BROWSER = "chromium"
 
-    # chromium, firefox or webkit, from the BROWSER env var.
+    # chromium, firefox or webkit, from the PLAINWRIGHT_BROWSER env var.
     _browser_name: str
     # Headless and viewport after layering defaults, the config file and env vars.
     _settings: _Settings
@@ -154,8 +154,8 @@ class PlaywrightManager:
 
     @classmethod
     def _resolve_browser_name(cls) -> str:
-        """Pick the browser from BROWSER (default chromium) and reject unknown names."""
-        name = (os.environ.get("BROWSER") or cls._DEFAULT_BROWSER).strip().lower()
+        """Pick the browser from PLAINWRIGHT_BROWSER (default chromium) and reject unknown names."""
+        name = (os.environ.get("PLAINWRIGHT_BROWSER") or cls._DEFAULT_BROWSER).strip().lower()
         if name not in cls._SUPPORTED_BROWSERS:
             supported = ", ".join(cls._SUPPORTED_BROWSERS)
             raise ValueError(f"Unsupported browser {name!r}. Supported: {supported}")
@@ -172,12 +172,12 @@ class PlaywrightManager:
 
         merged.update(ProjectConfig.read_json(browser_name))
 
-        if headless := os.environ.get("HEADLESS"):
+        if headless := os.environ.get("PLAINWRIGHT_HEADLESS"):
             merged["headless"] = headless  # pydantic coerces "true"/"false"/"1"/"0"/...
-        if viewport := os.environ.get("VIEWPORT"):
+        if viewport := os.environ.get("PLAINWRIGHT_VIEWPORT"):
             match = re.fullmatch(r"\s*(\d+)\s*[xX]\s*(\d+)\s*", viewport)
             if not match:
-                raise ValueError(f"VIEWPORT must look like 1280x720, got {viewport!r}")
+                raise ValueError(f"PLAINWRIGHT_VIEWPORT must look like 1280x720, got {viewport!r}")
             merged["viewport"] = {"width": int(match[1]), "height": int(match[2])}
 
         return _Settings(**merged)

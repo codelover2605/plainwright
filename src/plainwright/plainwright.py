@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Mapping
+from pathlib import Path
+
 from playwright.async_api import Page
 
 from plainwright.engine.executors.act import Act, ActResult
 from plainwright.engine.executors.assertion import Assert, AssertResult
 from plainwright.engine.executors.conditions import ConditionJudge
-from plainwright.engine.executors.extract import Extract, ExtractResult
+from plainwright.engine.executors.extract import Extract
+from plainwright.engine.executors.step_log import StepLog
 from plainwright.engine.executors.wait import Wait, WaitResult
 from plainwright.engine.page import ActionPerformer, ElementReader, PageElements
 from plainwright.engine.parser import (
@@ -34,11 +39,12 @@ class Plainwright:
         await pw.act("click the Save button")
         await pw.wait("Saved is displayed")
         await pw.assert_that("First Name within Individual 1 is Ada")
-        name = (await pw.extract("get the First Name within Individual 1")).value
+        name = await pw.extract("get the First Name within Individual 1")
         print(pw.usage.summary())
 
-    Every step takes a sentence and an optional ``seconds``, returns a result and raises a
-    ``PlainwrightError`` when it cannot do what was asked.
+    Every step takes a sentence and an optional ``seconds``, and raises a ``PlainwrightError``
+    when it cannot do what was asked. ``extract`` returns the value it read. The others return
+    a result describing what they did.
 
     The model comes from the settings (``LLM_PROVIDER`` and ``LLM_MODEL``, in ``.env`` or the
     environment), and a missing API key fails here, not in the middle of a run.
@@ -65,12 +71,14 @@ class Plainwright:
         assert_seconds: float = 5.0,
         extract_seconds: float = 5.0,
         action_timeout_ms: int = 5000,
+        log_path: Path | str | None = None,
     ) -> None:
         """Run steps on ``page``.
 
         ``settings`` defaults to the project's. The ``*_seconds`` values are how long each kind
         of step keeps looking at the page before it fails, and ``action_timeout_ms`` how long
-        Playwright may wait for an element to become ready for an action.
+        Playwright may wait for an element to become ready for an action. ``log_path``, or the
+        ``PLAINWRIGHT_LOG`` variable, names a file that gets one line of JSON per step.
         """
         settings = settings or LlmSettings.load()
         self._ledger = UsageLedger()
@@ -91,14 +99,31 @@ class Plainwright:
         self._assert = Assert(condition_parser, resolver, judge, seconds=assert_seconds)
         self._extract = Extract(extract_parser, resolver, reader, seconds=extract_seconds)
 
+        path = log_path or os.environ.get("PLAINWRIGHT_LOG")
+        if path:
+            log = StepLog(path, self._ledger)
+            for executor in (self._act, self._wait, self._assert, self._extract):
+                executor.log = log
+
     @property
     def usage(self) -> UsageLedger:
         """The tokens spent so far, per model and stage."""
         return self._ledger
 
-    async def act(self, sentence: str, *, seconds: float | None = None) -> ActResult:
-        """Do what the sentence says: click, type into, select from or check an element."""
-        return await self._act.run(sentence, seconds=seconds)
+    async def act(
+        self,
+        sentence: str,
+        *,
+        seconds: float | None = None,
+        values: Mapping[str, str] | None = None,
+    ) -> ActResult:
+        """Do what the sentence says: click, type into, select from, check or clear an element.
+
+        ``values`` keeps secrets from the model and the log::
+
+            await pw.act("type {pw} into Password", values={"pw": password})
+        """
+        return await self._act.run(sentence, seconds=seconds, values=values)
 
     async def wait(self, sentence: str, *, seconds: float | None = None) -> WaitResult:
         """Wait until the sentence is true of the page."""
@@ -108,9 +133,10 @@ class Plainwright:
         """Fail unless the sentence is true of the page."""
         return await self._assert.run(sentence, seconds=seconds)
 
-    async def extract(self, sentence: str, *, seconds: float | None = None) -> ExtractResult:
+    async def extract(self, sentence: str, *, seconds: float | None = None) -> str:
         """Return the value or text of the element the sentence names."""
-        return await self._extract.run(sentence, seconds=seconds)
+        result = await self._extract.run(sentence, seconds=seconds)
+        return result.value
 
     def _parser(self, settings: LlmSettings, task: ParsingTask) -> LlmInstructionParser:
         """A parser for one kind of sentence, recording its tokens in the shared ledger."""

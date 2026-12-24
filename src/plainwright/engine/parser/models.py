@@ -35,6 +35,8 @@ class Instruction:
     # The sentence the author wrote, so a later stage can read the intent as worded. It is left
     # out of comparisons: two readings with the same parts are the same instruction.
     source: str = field(default="", compare=False)
+    # Words of the sentence that are no part of this reading and were judged harmless.
+    ignored: tuple[str, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)

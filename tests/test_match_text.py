@@ -14,7 +14,7 @@ from plainwright.engine.resolve.find import TextMatcher, Tier
 )
 def test_normalise(raw: str, expected: str) -> None:
     """Case, width, spacing and required-field markers are folded away."""
-    assert TextMatcher.normalise(raw) == expected
+    assert TextMatcher.without_marker(TextMatcher.normalise(raw)) == expected
 
 
 def test_exact_ignores_case_markers_and_spacing() -> None:

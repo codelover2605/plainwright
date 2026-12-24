@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -48,7 +49,9 @@ class ConditionExecutor(Executor[Result]):
         super().__init__(parser, resolver, seconds=seconds)
         self._judge = judge
 
-    async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> Result:
+    async def _execute(
+        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+    ) -> Result:
         """Check the condition until it is true or time runs out."""
         outcome = await self._resolver.until(ConditionSearch(parsed, self._judge), seconds)
         if not outcome.done:

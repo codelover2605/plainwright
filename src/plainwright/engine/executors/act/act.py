@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 
 from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.page import ActionPerformer
 from plainwright.engine.parser import LlmInstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
+from plainwright.errors import InstructionError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,8 +40,19 @@ class Act(Executor[ActResult]):
         super().__init__(parser, resolver, seconds=seconds)
         self._performer = performer
 
-    async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> ActResult:
+    async def _execute(
+        self, sentence: str, parsed: ParseResult, seconds: float, values: Mapping[str, str]
+    ) -> ActResult:
         """Find the element and act on it."""
+        unused = [name for name in values if f"{{{name}}}" not in sentence]
+        if unused:
+            raise InstructionError(sentence, [f"values has {unused}, not found as {{name}}."])
         outcome = await self._resolver.find(parsed, seconds)
-        await self._performer.perform(outcome.instruction, outcome.selection.node)
+        instruction = outcome.instruction
+        if instruction.value is not None:
+            filled = instruction.value
+            for name, secret in values.items():
+                filled = filled.replace(f"{{{name}}}", secret)
+            instruction = replace(instruction, value=filled)
+        await self._performer.perform(instruction, outcome.selection.node)
         return ActResult(**self._step_fields(sentence, parsed, outcome))
