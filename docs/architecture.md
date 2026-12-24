@@ -143,7 +143,7 @@ to"), comparisons such as "greater than", and counts.
 
 | Package | What it does |
 | --- | --- |
-| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, and `llm_parser/` (draft, prompt, checker, coverage, parser) |
+| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, and `llm_parser/` (draft, prompt, checker, coverage, parser) |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, the YAML view, `Offer`, and `llm_picker/` |
@@ -191,7 +191,7 @@ There is no default model, so nothing is billed until one is chosen.
 - Behaviour that depends on a verb is a dictionary from verb to method, not an `if` chain.
 - `tests/test_conventions.py` checks the structure rules, so they cannot drift.
 - ARIA roles are read from Playwright's own types. The exceptions are the few roles that define
-  a rule, held as class attributes of `ScopeMarkers` and `PresenceMatcher`.
+  a rule, held in `kinds.py` and as class attributes of `ScopeMarkers`.
 - No regular expressions in the snapshot parser.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's version number when its

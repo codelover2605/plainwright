@@ -8,9 +8,8 @@ the page splits it into markup.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import ClassVar
 
-from plainwright.engine.parser import Element, Instruction
+from plainwright.engine.parser import KINDS, Element, Instruction
 from plainwright.engine.resolve import PageView
 from plainwright.engine.resolve.find import TextMatcher
 from plainwright.engine.resolve.snapshot import Node
@@ -30,24 +29,6 @@ class Presence:
 
 class PresenceMatcher:
     """Finds the elements that show the words a condition is about."""
-
-    # The roles an element must have when the author says what kind of thing it is. A kind
-    # that is not listed, such as "message" or "field", cannot be checked and is not enforced.
-    _KIND_ROLES: ClassVar[dict[str, tuple[str, ...]]] = {
-        "button": ("button",),
-        "link": ("link",),
-        "checkbox": ("checkbox",),
-        "radio": ("radio",),
-        "switch": ("switch",),
-        "tab": ("tab",),
-        "heading": ("heading",),
-        "page": ("heading",),
-        "dialog": ("dialog", "alertdialog"),
-        "modal": ("dialog", "alertdialog"),
-        "popup": ("dialog", "alertdialog"),
-        "table": ("table", "grid"),
-        "row": ("row",),
-    }
 
     def find(self, view: PageView, instruction: Instruction) -> Presence:
         """The elements showing the reading's words.
@@ -80,8 +61,8 @@ class PresenceMatcher:
     def _roles_of(self, target: Element) -> tuple[str, ...]:
         """The roles the author's kind word asks for. Empty when it asks for none."""
         for word in (target.control or "").casefold().split():
-            if word in self._KIND_ROLES:
-                return self._KIND_ROLES[word]
+            if word in KINDS and KINDS[word].roles:
+                return KINDS[word].roles
         return ()
 
     def _shows(self, node: Node, matcher: TextMatcher) -> bool:

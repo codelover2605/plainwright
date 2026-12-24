@@ -13,6 +13,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from plainwright.engine.parser.kinds import KINDS as KIND_TABLE
 from plainwright.engine.parser.verbs import NEGATIVE_VERBS
 
 
@@ -42,82 +43,9 @@ class Vocabulary:
     """The words the checks know about."""
 
     # Words that say what kind of thing something is. Only these may be a control word.
-    KINDS = frozenset(
-        [
-            "alert",
-            "area",
-            "banner",
-            "box",
-            "button",
-            "card",
-            "checkbox",
-            "column",
-            "combobox",
-            "control",
-            "dialog",
-            "down",
-            "drop",
-            "dropdown",
-            "element",
-            "field",
-            "form",
-            "group",
-            "heading",
-            "icon",
-            "image",
-            "input",
-            "item",
-            "label",
-            "link",
-            "list",
-            "listbox",
-            "menu",
-            "menuitem",
-            "message",
-            "modal",
-            "notification",
-            "option",
-            "page",
-            "panel",
-            "picklist",
-            "popup",
-            "radio",
-            "row",
-            "screen",
-            "section",
-            "slider",
-            "spinner",
-            "switch",
-            "tab",
-            "table",
-            "textbox",
-            "tile",
-            "toggle",
-            "tooltip",
-            "window",
-        ]
-    )
+    KINDS = frozenset(KIND_TABLE)
     # Kinds that hold other things, so an unknown word before one names which one.
-    CONTAINERS = frozenset(
-        [
-            "area",
-            "card",
-            "dialog",
-            "form",
-            "group",
-            "list",
-            "menu",
-            "modal",
-            "panel",
-            "popup",
-            "row",
-            "section",
-            "tab",
-            "table",
-            "tile",
-            "window",
-        ]
-    )
+    CONTAINERS = frozenset(word for word, kind in KIND_TABLE.items() if kind.holds_others)
     # A word after one of these usually says which element, so it may not be ignored.
     POINTERS = frozenset(
         [

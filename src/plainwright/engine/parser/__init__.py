@@ -5,6 +5,7 @@ verbs.py      the verbs an instruction may start with
 llm_parser/   the first parser: a model reads the sentence and code checks it
 """
 
+from plainwright.engine.parser.kinds import KINDS
 from plainwright.engine.parser.llm_parser import (
     ACT_PARSING,
     CONDITION_PARSING,
@@ -24,6 +25,7 @@ __all__ = [
     "ACT_VERBS",
     "CONDITION_PARSING",
     "EXTRACT_PARSING",
+    "KINDS",
     "PRESENCE_VERBS",
     "DraftChecker",
     "DraftElement",
