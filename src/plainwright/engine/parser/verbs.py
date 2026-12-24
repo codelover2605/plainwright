@@ -68,20 +68,20 @@ ACTS: dict[str, Verb] = {
 
 CONDITIONS: dict[str, Verb] = {
     "visible": Verb(
-        claims="begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts"
+        claims="available begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts"
     ),
     "hidden": Verb(
         is_negative=True,
-        claims="begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts",
+        claims="available begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts",
     ),
     "enabled": Verb(
         needs="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
-        claims="active clickable clicked disabled enabled unavailable usable",
+        claims="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
     ),
     "disabled": Verb(
         is_negative=True,
         needs="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
-        claims="active clickable clicked disabled enabled unavailable usable",
+        claims="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
     ),
     "checked": Verb(
         needs="checked off on selected ticked unchecked unselected unticked",
@@ -105,8 +105,8 @@ CONDITIONS: dict[str, Verb] = {
         needs="contain containing contains include includes including mention mentions",
         claims="contain containing contains include includes including mention mentions",
     ),
-    "empty": Verb(needs="blank empty filled", claims="blank empty"),
-    "not_empty": Verb(is_negative=True, needs="blank empty filled", claims="blank empty"),
+    "empty": Verb(needs="blank empty filled", claims="blank empty filled"),
+    "not_empty": Verb(is_negative=True, needs="blank empty filled", claims="blank empty filled"),
 }
 
 # The act verbs as a tuple, for membership tests and messages.

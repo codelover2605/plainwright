@@ -44,9 +44,17 @@ class DraftChecker:
     Authors are free to use quotation marks or not. If the model leaves the marks around a
     name, they are removed here: that is a mistake code can fix, so it costs no second call.
 
+    These are two kinds of finding. A hard rule broken means the reading is never used. A doubt
+    is what the word check objects to, or a word it ignored: ``check_result`` rejects a doubtful
+    reading, and ``review`` hands the doubts to a person instead.
+
     With several readings, one that breaks a rule is rejected and the rest are kept. Only when
     every reading is invalid does the checker raise.
     """
+
+    # Comparisons no verb can express, such as "!=" and ">". Read without them, "Total > 5"
+    # would become "Total is 5".
+    _COMPARISON = re.compile(r"!=|>=|<=|==|\u2260|\u2265|\u2264|(?<!\S)[<>=](?!\S)")
 
     # Characters that wrap a name in the author's sentence but are not part of the name.
     _QUOTES = "\"'`\u2018\u2019\u201c\u201d"
@@ -92,7 +100,53 @@ class DraftChecker:
         return ParseResult(tuple(valid), tuple(rejected))
 
     def check_instruction(self, raw: str, draft: DraftInstruction) -> Instruction:
-        """Return one reading as an instruction, or raise ``InstructionError`` listing the problems."""
+        """One reading as an instruction. Raises ``InstructionError`` on a problem or a doubt."""
+        instruction, doubts = self.assess(raw, draft)
+        if doubts:
+            raise InstructionError(raw, doubts)
+        return instruction
+
+    def review(
+        self, raw: str, drafts: DraftParseResult
+    ) -> tuple[list[DraftInstruction], list[str]]:
+        """The readings worth saving, and why a person must look before they run.
+
+        When some reading raises no doubt, only such readings are kept and the list is empty.
+        Otherwise every reading that passes the hard rules is kept, with its doubts. Raises
+        ``InstructionError`` when none passes them.
+        """
+        clean: list[DraftInstruction] = []
+        doubtful: list[DraftInstruction] = []
+        reasons: list[str] = []
+        rejected: list[str] = []
+        for number, draft in enumerate(drafts.readings, start=1):
+            try:
+                instruction, doubts = self.assess(raw, draft)
+            except InstructionError as error:
+                rejected.extend(f"reading {number}: {problem}" for problem in error.problems)
+                continue
+            doubts = doubts + [f"the word {word!r} is ignored" for word in instruction.ignored]
+            if doubts:
+                doubtful.append(draft)
+                reasons.extend(doubts)
+            else:
+                clean.append(draft)
+        if clean:
+            return clean, []
+        if not doubtful:
+            raise InstructionError(raw, rejected)
+        return doubtful, list(dict.fromkeys(reasons))
+
+    def accept(self, raw: str, drafts: DraftParseResult) -> ParseResult:
+        """Saved readings as instructions: hard rules only, their doubts already dealt with."""
+        readings = tuple(self.assess(raw, draft)[0] for draft in drafts.readings)
+        return ParseResult(readings)
+
+    def assess(self, raw: str, draft: DraftInstruction) -> tuple[Instruction, list[str]]:
+        """One reading as an instruction, with what the word check doubts about it.
+
+        Raises ``InstructionError``, listing the problems, when a hard rule is broken.
+        """
         problems: list[str] = []
         sentence = self._fold(raw)
         target = self._clean(draft.target)
@@ -106,18 +160,20 @@ class DraftChecker:
             if self._fold(scope.text) in sentence:
                 self._check_introduced(scope.text, sentence, problems)
         self._check_value(raw, draft, problems)
+        self._check_comparisons(sentence, [target, *scopes], draft.value, problems)
+        doubts: list[str] = []
         ignored: tuple[str, ...] = ()
         if not problems:
             elements = [target, *scopes]
             names = [element.text for element in elements]
             names += [element.control for element in elements if element.control]
             report = self._coverage.check(raw, draft.action, names, draft.value)
-            problems += report.problems
+            doubts += report.problems
             ignored = report.ignored
 
         if problems:
             raise InstructionError(raw, problems)
-        return Instruction(
+        instruction = Instruction(
             action=draft.action,
             target=self._to_element(target, sentence),
             scopes=tuple(self._to_element(scope, sentence) for scope in scopes),
@@ -125,6 +181,7 @@ class DraftChecker:
             source=raw,
             ignored=ignored,
         )
+        return instruction, doubts
 
     def _clean(self, element: DraftElement) -> DraftElement:
         """Remove one pair of surrounding quotation marks from the name and the control word."""
@@ -169,6 +226,22 @@ class DraftChecker:
                 f"the {label} {text!r} is not wording from the instruction. "
                 "Copy it exactly, and do not invent or correct names."
             )
+
+    def _check_comparisons(
+        self,
+        sentence: str,
+        elements: list[DraftElement],
+        value: str | None,
+        problems: list[str],
+    ) -> None:
+        """A comparison sign outside the names and the value asks for something no verb does."""
+        rest = sentence
+        for written in [value or "", *(element.text for element in elements)]:
+            if written:
+                rest = rest.replace(self._fold(written), " ")
+        found = self._COMPARISON.search(rest)
+        if found:
+            problems.append(f"comparing with {found[0]!r} is not supported.")
 
     def _check_introduced(self, scope: str, sentence: str, problems: list[str]) -> None:
         """The sentence must present the scope's words as a region."""

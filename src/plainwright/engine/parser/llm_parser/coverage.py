@@ -375,6 +375,9 @@ class SentenceCoverage:
             return [f"nothing in the sentence asks for {verb!r}."]
         if not self._is_condition:
             return []
+        # "Dark mode is on" is about a state. Elsewhere "on" is filler: "shown on the page".
+        if outside[-1:] in (["on"], ["off"]) and verb not in ("checked", "unchecked"):
+            return [f"'{outside[-1]}' at the end does not mean {verb!r}."]
         negated = sum(word in Vocabulary.NEGATIVES for word in outside) % 2 == 1
         if negated != self._verbs[verb].is_negative:
             return [f"the condition {verb!r} does not agree with how the sentence is negated."]

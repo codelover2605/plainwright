@@ -137,3 +137,26 @@ def test_pressing_a_key_is_not_typing_its_name() -> None:
     """Reading "press Enter in Search" as typing "Enter" would change the field."""
     report = ACT.check("press Enter in the Search field", "type", ["Search"], "Enter")
     assert any("key" in problem for problem in report.problems)
+
+
+def test_review_saves_a_doubtful_reading_with_its_reasons() -> None:
+    """A word the check ignores is for a person to judge."""
+    draft = DraftParseResult.model_validate({"readings": [reading("click", "Save")]})
+    readings, doubts = DraftChecker(ACT).review("click the blue Save button", draft)
+    assert len(readings) == 1 and doubts == ["the word 'blue' is ignored"]
+
+
+def test_review_keeps_only_the_readings_without_doubts() -> None:
+    """A doubtful fallback adds nothing when a clean reading exists."""
+    drafts = DraftParseResult.model_validate(
+        {"readings": [reading("click", "Save"), reading("click", "blue Save")]}
+    )
+    readings, doubts = DraftChecker(ACT).review("click the blue Save button", drafts)
+    assert [item.target.text for item in readings] == ["blue Save"] and doubts == []
+
+
+def test_review_never_saves_a_reading_that_breaks_a_hard_rule() -> None:
+    """An invented name is refused outright."""
+    draft = DraftParseResult.model_validate({"readings": [reading("click", "Submit")]})
+    with pytest.raises(InstructionError):
+        DraftChecker(ACT).review("click Save", draft)

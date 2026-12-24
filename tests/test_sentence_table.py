@@ -64,6 +64,17 @@ CONDITIONS: list[tuple[str, str, str | None, set[str]]] = [
     ("Save is greyish", "Save", None, set()),
     ("Status is approved wrongly", "Status", "approved", set()),
     ("Save is animating", "Save", None, set()),
+    ("Dark mode is on", "Dark mode", None, {"checked"}),
+    ("Dark mode is off", "Dark mode", None, {"unchecked"}),
+    ("Save is not greyed out", "Save", None, {"enabled"}),
+    ("Save is greyed out", "Save", None, {"disabled"}),
+    ("Save is not inactive", "Save", None, {"enabled"}),
+    ("Save is available", "Save", None, {"visible", "enabled"}),
+    ("Email is filled in", "Email", None, {"not_empty"}),
+    ("Email is not filled in", "Email", None, {"empty"}),
+    ("Status != Failed", "Status", "Failed", set()),
+    ("Total > 5", "Total", "5", set()),
+    ("Total is >= 5", "Total", "5", set()),
 ]
 
 # Pairs of sentence and verb that the checker gets wrong today.
