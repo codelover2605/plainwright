@@ -29,6 +29,8 @@ from plainwright.engine.parser.llm_parser.prompt import (
 class ParsingTask:
     """What differs between reading an action, a condition and an extract sentence."""
 
+    # What the sentence is for, as saved readings name it.
+    kind: str
     # The name the tokens are recorded under.
     stage: str
     # The shape the model must answer with, which limits the verbs it can use.
@@ -42,10 +44,11 @@ class ParsingTask:
 
 
 ACT_PARSING = ParsingTask(
-    "parse", DraftParseResult, PARSE_INSTRUCTIONS, PROMPT_VERSION, ACT_COVERAGE
+    "act", "parse", DraftParseResult, PARSE_INSTRUCTIONS, PROMPT_VERSION, ACT_COVERAGE
 )
 
 CONDITION_PARSING = ParsingTask(
+    "condition",
     "parse-condition",
     DraftConditionResult,
     CONDITION_INSTRUCTIONS,
@@ -54,6 +57,7 @@ CONDITION_PARSING = ParsingTask(
 )
 
 EXTRACT_PARSING = ParsingTask(
+    "extract",
     "parse-extract",
     DraftReadResult,
     EXTRACT_INSTRUCTIONS,

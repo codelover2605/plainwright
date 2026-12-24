@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.page import ActionPerformer
-from plainwright.engine.parser import LlmInstructionParser, ParseResult
+from plainwright.engine.parser import InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 
 
@@ -29,7 +29,7 @@ class Act(Executor[ActResult]):
 
     def __init__(
         self,
-        parser: LlmInstructionParser,
+        parser: InstructionParser,
         resolver: Resolver,
         performer: ActionPerformer,
         *,

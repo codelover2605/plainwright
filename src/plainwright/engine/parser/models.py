@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Protocol
 
 
 @dataclass(frozen=True)
@@ -58,3 +59,11 @@ class ParseResult:
     def best(self) -> Instruction:
         """The reading the model thought most likely."""
         return self.instructions[0]
+
+
+class InstructionParser(Protocol):
+    """Anything that turns a sentence into ranked readings."""
+
+    async def parse(self, text: str) -> ParseResult:
+        """Read the sentence, or raise a ``PlainwrightError``."""
+        ...

@@ -10,7 +10,7 @@ from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.executors.conditions.judge import ConditionJudge
 from plainwright.engine.executors.conditions.search import ConditionSearch
 from plainwright.engine.executors.placeholders import Placeholders
-from plainwright.engine.parser import LlmInstructionParser, ParseResult
+from plainwright.engine.parser import InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 from plainwright.errors import PlainwrightError
 
@@ -39,7 +39,7 @@ class ConditionExecutor(Executor[Result]):
 
     def __init__(
         self,
-        parser: LlmInstructionParser,
+        parser: InstructionParser,
         resolver: Resolver,
         judge: ConditionJudge,
         *,

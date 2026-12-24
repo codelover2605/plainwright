@@ -12,7 +12,7 @@ from plainwright.engine.executors.conditions import (
     ConditionJudge,
     ConditionResult,
 )
-from plainwright.engine.parser import LlmInstructionParser
+from plainwright.engine.parser import InstructionParser
 from plainwright.engine.resolve import Resolver
 from plainwright.errors import AssertionFailedError
 
@@ -33,7 +33,7 @@ class Assert(ConditionExecutor[AssertResult]):
 
     def __init__(
         self,
-        parser: LlmInstructionParser,
+        parser: InstructionParser,
         resolver: Resolver,
         judge: ConditionJudge,
         *,

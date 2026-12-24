@@ -19,9 +19,11 @@ from plainwright.engine.parser import (
     ACT_PARSING,
     CONDITION_PARSING,
     EXTRACT_PARSING,
+    InstructionParser,
     LlmInstructionParser,
     ParsingTask,
 )
+from plainwright.engine.parser.readings import ReadingSettings, ReadingStore, SavedReadingParser
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.choose import CandidateChooser
 from plainwright.engine.resolve.snapshot import SnapshotCapturer
@@ -72,6 +74,7 @@ class Plainwright:
         extract_seconds: float = 5.0,
         action_timeout_ms: int = 5000,
         log_path: Path | str | None = None,
+        readings: ReadingSettings | None = None,
     ) -> None:
         """Run steps on ``page``.
 
@@ -79,6 +82,7 @@ class Plainwright:
         of step keeps looking at the page before it fails, and ``action_timeout_ms`` how long
         Playwright may wait for an element to become ready for an action. ``log_path``, or the
         ``PLAINWRIGHT_LOG`` variable, names a file that gets one line of JSON per step.
+        ``readings`` says whether sentences are read once and saved.
         """
         settings = settings or LlmSettings.load()
         self._ledger = UsageLedger()
@@ -90,9 +94,10 @@ class Plainwright:
         reader = ElementReader(elements)
         judge = ConditionJudge(reader)
 
-        act_parser = self._parser(settings, ACT_PARSING)
-        condition_parser = self._parser(settings, CONDITION_PARSING)
-        extract_parser = self._parser(settings, EXTRACT_PARSING)
+        readings = readings or ReadingSettings.load()
+        act_parser = self._parser(settings, readings, ACT_PARSING)
+        condition_parser = self._parser(settings, readings, CONDITION_PARSING)
+        extract_parser = self._parser(settings, readings, EXTRACT_PARSING)
 
         self._act = Act(act_parser, resolver, performer, seconds=act_seconds)
         self._wait = Wait(condition_parser, resolver, judge, seconds=wait_seconds)
@@ -157,6 +162,12 @@ class Plainwright:
         result = await self._extract.run(sentence, seconds=seconds, values=values)
         return result.value
 
-    def _parser(self, settings: LlmSettings, task: ParsingTask) -> LlmInstructionParser:
+    def _parser(
+        self, settings: LlmSettings, readings: ReadingSettings, task: ParsingTask
+    ) -> InstructionParser:
         """A parser for one kind of sentence, recording its tokens in the shared ledger."""
-        return LlmInstructionParser.from_settings(settings, task=task, ledger=self._ledger)
+        parser = LlmInstructionParser.from_settings(settings, task=task, ledger=self._ledger)
+        if readings.mode == "off":
+            return parser
+        store = ReadingStore(readings.path)
+        return SavedReadingParser(parser, store, task.kind, readings.mode)

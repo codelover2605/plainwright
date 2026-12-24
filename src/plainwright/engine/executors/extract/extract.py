@@ -9,7 +9,7 @@ from playwright.async_api import Error as PlaywrightError
 from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.page import ElementReader, PageElements
-from plainwright.engine.parser import Element, LlmInstructionParser, ParseResult
+from plainwright.engine.parser import Element, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.snapshot import Node
 from plainwright.errors import ExtractError
@@ -35,7 +35,7 @@ class Extract(Executor[ExtractResult]):
 
     def __init__(
         self,
-        parser: LlmInstructionParser,
+        parser: InstructionParser,
         resolver: Resolver,
         reader: ElementReader,
         *,

@@ -144,6 +144,16 @@ class LlmRunner(Generic[Deps, Output]):
         )
         self._agent.output_validator(check)
 
+    @property
+    def model_name(self) -> str:
+        """The model that answers."""
+        return self._model_name
+
+    @property
+    def prompt_version(self) -> int:
+        """The version of the prompt it is given."""
+        return self._prompt_version
+
     async def run(self, prompt: str, deps: Deps) -> Output:
         """Send the prompt and return the checked answer.
 

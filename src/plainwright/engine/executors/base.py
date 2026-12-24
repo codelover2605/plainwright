@@ -10,7 +10,7 @@ from typing import Any, Generic, Literal, TypeVar
 
 from plainwright.engine.executors.placeholders import Placeholders
 from plainwright.engine.executors.step_log import StepLog
-from plainwright.engine.parser import Instruction, LlmInstructionParser, ParseResult
+from plainwright.engine.parser import Instruction, InstructionParser, ParseResult
 from plainwright.engine.resolve import Outcome, Resolver
 
 
@@ -53,7 +53,7 @@ class Executor(ABC, Generic[Result]):
     _LOGGER = logging.getLogger(__name__)
 
     # Reads the sentence into ranked readings.
-    _parser: LlmInstructionParser
+    _parser: InstructionParser
     # Looks at the page.
     _resolver: Resolver
     # How long a step may take to find what it needs, when the step does not say, in seconds.
@@ -61,7 +61,7 @@ class Executor(ABC, Generic[Result]):
     # Where each step is written down. None writes nothing.
     log: StepLog | None
 
-    def __init__(self, parser: LlmInstructionParser, resolver: Resolver, *, seconds: float) -> None:
+    def __init__(self, parser: InstructionParser, resolver: Resolver, *, seconds: float) -> None:
         """Read with ``parser``, look with ``resolver`` and allow ``seconds`` for each step."""
         self._parser = parser
         self._resolver = resolver
