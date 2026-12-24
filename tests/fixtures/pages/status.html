@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<body>
+<main>
+  <section>
+    <h2>Account</h2>
+    <label>Name <input value="Ada  Lovelace"></label>
+    <label>Title <select><option>Dr</option><option selected>Ms</option></select></label>
+    <label><input type="checkbox" checked> Subscribed</label>
+    <label><input type="checkbox"> Marketing</label>
+    <button type="button">Save</button>
+    <button type="button" disabled>Delete</button>
+    <p>Balance is 40 pounds</p>
+    <p id="loading">Loading</p>
+    <div id="later"></div>
+  </section>
+</main>
+<script>
+  setTimeout(function () {
+    document.getElementById("loading").remove();
+    var message = document.createElement("p");
+    message.textContent = "Saved successfully";
+    document.getElementById("later").append(message);
+  }, 700);
+</script>
+</body>
+</html>

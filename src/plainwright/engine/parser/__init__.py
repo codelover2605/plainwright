@@ -6,6 +6,9 @@ llm_parser/   the first parser: a model reads the sentence and code checks it
 """
 
 from plainwright.engine.parser.llm_parser import (
+    ACT_PARSING,
+    CONDITION_PARSING,
+    EXTRACT_PARSING,
     DraftChecker,
     DraftElement,
     DraftInstruction,
@@ -13,10 +16,14 @@ from plainwright.engine.parser.llm_parser import (
     LlmInstructionParser,
 )
 from plainwright.engine.parser.models import Element, Instruction, ParseResult
-from plainwright.engine.parser.verbs import ACT_VERBS
+from plainwright.engine.parser.verbs import ACT_VERBS, CHECK_VERBS
 
 __all__ = [
+    "ACT_PARSING",
     "ACT_VERBS",
+    "CHECK_VERBS",
+    "CONDITION_PARSING",
+    "EXTRACT_PARSING",
     "DraftChecker",
     "DraftElement",
     "DraftInstruction",

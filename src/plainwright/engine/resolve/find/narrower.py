@@ -33,15 +33,18 @@ class Narrower:
         """Search this snapshot."""
         self._tree = tree
 
-    def find_candidates(self, instruction: Instruction) -> NarrowResult:
+    def find_candidates(self, instruction: Instruction, *, readable: bool = False) -> NarrowResult:
         """Return the nodes that match the target and sit inside every scope.
 
         Candidates are grouped by the regions their scopes resolved to, so two "Save" buttons in
         different sections end up in different groups. The result also carries a trace of every
         decision, which explains an empty result.
+
+        ``readable`` is for conditions and extracts, which look at the page without acting on it:
+        any node with words on it can then be the target, such as a paragraph or a message.
         """
         result = NarrowResult()
-        targets = self._find_target_candidates(instruction.target, result)
+        targets = self._find_target_candidates(instruction.target, result, readable)
         if not targets:
             return result
 
@@ -74,12 +77,14 @@ class Narrower:
 
     # --- targets -----------------------------------------------------------------------------
 
-    def _find_target_candidates(self, target: Element, result: NarrowResult) -> list[Candidate]:
+    def _find_target_candidates(
+        self, target: Element, result: NarrowResult, readable: bool
+    ) -> list[Candidate]:
         """Find every node the target could mean, whatever its role."""
         matcher = TextMatcher(target.text, partial=target.partial)
         matches: list[Candidate] = []
         for node in self._tree.nodes:
-            if not node.can_be_target:
+            if not (self._can_be_read(node, matcher) if readable else node.can_be_target):
                 continue
             tier = matcher.match(node.label)
             if tier is not None:
@@ -100,7 +105,11 @@ class Narrower:
             f"[target] {target.text!r}: {len(innermost)} node(s) match ({len(matches)} before dedupe)"
         )
         if not innermost:
-            labels = [node.label for node in self._tree.nodes if node.can_be_target and node.label]
+            labels = [
+                node.label
+                for node in self._tree.nodes
+                if node.label and (readable or node.can_be_target)
+            ]
             result.suggestions = matcher.suggest_similar(labels)
             result.missing = f"the target {target.text!r}"
             result.trace.append(f"[miss] nothing on the page matches {target.text!r}")
@@ -213,3 +222,17 @@ class Narrower:
                 )
             )
         return tuple(entries)
+
+    @staticmethod
+    def _can_be_read(node: Node, matcher: TextMatcher) -> bool:
+        """True when a condition or an extract may look at this node.
+
+        A piece of text with no ref is left out when its parent has one and matches too, because
+        the parent is the same thing and can also be located on the page.
+        """
+        if not node.label:
+            return False
+        parent = node.parent
+        if node.has_ref or parent is None or not parent.has_ref:
+            return True
+        return matcher.match(parent.label) is None

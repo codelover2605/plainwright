@@ -1,0 +1,91 @@
+import pytest
+from playwright.async_api import Page
+
+from executor_helpers import Scripted, open_page, reading
+from plainwright.errors import AmbiguousError, AssertionFailedError, InstructionError
+
+
+@pytest.mark.parametrize(
+    ("sentence", "step"),
+    [
+        ("Save is displayed", reading("visible", "Save")),
+        ("Balance is 40 pounds is shown", reading("visible", "Balance is 40 pounds")),
+        ("Cancel is gone", reading("hidden", "Cancel")),
+        ("Save is enabled", reading("enabled", "Save")),
+        ("Delete is disabled", reading("disabled", "Delete")),
+        ("Subscribed is ticked", reading("checked", "Subscribed")),
+        ("Marketing is not ticked", reading("unchecked", "Marketing")),
+        ("Name is Ada Lovelace", reading("has_value", "Name", value="Ada Lovelace")),
+        ("Title is Ms", reading("has_value", "Title", value="Ms")),
+        ("Name contains Love", reading("contains", "Name", value="Love")),
+    ],
+)
+async def test_a_true_condition_passes(browser_page: Page, sentence: str, step: dict) -> None:
+    """Each condition is judged from the live page."""
+    await open_page(browser_page, "status")
+    result = await Scripted(browser_page, step).assert_that().run(sentence)
+    assert result.sentence == sentence
+    assert result.actual
+
+
+@pytest.mark.parametrize(
+    ("sentence", "step", "found"),
+    [
+        ("Cancel is displayed", reading("visible", "Cancel"), "nothing matches"),
+        ("Save is gone", reading("hidden", "Save"), "1 element"),
+        ("Delete is enabled", reading("enabled", "Delete"), "is disabled"),
+        ("Marketing is ticked", reading("checked", "Marketing"), "is unchecked"),
+        ("Name is Ada", reading("has_value", "Name", value="Ada"), "shows 'Ada  Lovelace'"),
+        ("Name contains love", reading("contains", "Name", value="love"), "shows"),
+        ("Save is ticked", reading("checked", "Save"), "could not be read"),
+        ("Phone is Ada", reading("has_value", "Phone", value="Ada"), "nothing matches"),
+    ],
+)
+async def test_a_false_condition_fails_and_says_what_was_there(
+    browser_page: Page, sentence: str, step: dict, found: str
+) -> None:
+    """A failure is an AssertionError that shows what the page had."""
+    await open_page(browser_page, "status")
+    with pytest.raises(AssertionFailedError, match=found) as error:
+        await Scripted(browser_page, step).assert_that(seconds=0.2).run(sentence)
+    assert isinstance(error.value, AssertionError)
+
+
+async def test_several_matches_need_no_model_for_presence(browser_page: Page) -> None:
+    """Whether something is shown does not depend on which match is meant."""
+    await open_page(browser_page, "applicants")
+    scripted = Scripted(browser_page, reading("visible", "First Name"))
+    result = await scripted.assert_that().run("First Name is displayed")
+    assert "3 element(s)" in result.actual
+
+
+async def test_a_state_of_one_of_several_matches_is_never_guessed(browser_page: Page) -> None:
+    """Without a picker, three First Name fields are ambiguous."""
+    await open_page(browser_page, "applicants")
+    scripted = Scripted(browser_page, reading("enabled", "First Name"))
+    with pytest.raises(AmbiguousError):
+        await scripted.assert_that().run("First Name is enabled")
+
+
+async def test_the_picker_is_asked_once_and_never_sees_the_expected_value(
+    browser_page: Page,
+) -> None:
+    """Polling reuses the choice, and the model cannot pick by the value it should check."""
+    await open_page(browser_page, "applicants")
+    scripted = Scripted(
+        browser_page,
+        reading("has_value", "First Name", value="Zed"),
+        pick={"group": "g1", "candidate_id": "c1", "reason": ""},
+    )
+    with pytest.raises(AssertionFailedError):
+        await scripted.assert_that(seconds=0.6).run("First Name is Zed")
+    assert len(scripted.pick_prompts) == 1
+    assert "Zed" not in scripted.pick_prompts[0]
+
+
+async def test_a_condition_value_must_be_the_authors(browser_page: Page) -> None:
+    """A model that changes the expected value is caught before anything is checked."""
+    await open_page(browser_page, "status")
+    scripted = Scripted(browser_page, reading("has_value", "Name", value="Ada Lovelace"))
+    with pytest.raises(InstructionError, match="did not give a usable reading"):
+        await scripted.assert_that().run("Name is ada lovelace")

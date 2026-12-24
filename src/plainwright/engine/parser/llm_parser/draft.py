@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from plainwright.engine.parser.verbs import ActVerb
+from plainwright.engine.parser.verbs import ActVerb, CheckVerb, ReadVerb
 
 
 class DraftElement(BaseModel):
@@ -62,3 +62,37 @@ class DraftParseResult(BaseModel):
         "whether a word belongs to the name. Each reading must differ in its target, its scopes "
         "or its control words. Do not pad with trivial variants.",
     )
+
+
+class DraftCondition(DraftInstruction):
+    """The model's reading of a wait or assert sentence."""
+
+    # The condition, one of the supported ones.
+    action: CheckVerb = Field(description="The condition the sentence is about.")
+    # The expected value, for has_value and contains.
+    value: str | None = Field(
+        default=None,
+        description="For has_value and contains, the expected text, copied exactly including "
+        "case. null for every other condition.",
+    )
+
+
+class DraftRead(DraftInstruction):
+    """The model's reading of an extract sentence."""
+
+    # Always "read": extracting only ever reads.
+    action: ReadVerb = Field(default="read", description="Always read.")
+
+
+class DraftConditionResult(DraftParseResult):
+    """One to three readings of a wait or assert sentence, best first."""
+
+    # The readings, most likely first.
+    readings: list[DraftCondition] = Field(min_length=1, max_length=3)
+
+
+class DraftReadResult(DraftParseResult):
+    """One to three readings of an extract sentence, best first."""
+
+    # The readings, most likely first.
+    readings: list[DraftRead] = Field(min_length=1, max_length=3)

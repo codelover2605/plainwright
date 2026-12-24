@@ -106,6 +106,51 @@ class ActionError(PlainwrightError):
         self.reason = reason
 
 
+class WaitTimeoutError(PlainwrightError):
+    """A wait ended before its condition became true."""
+
+    # The sentence the author wrote.
+    sentence: str
+    # How long was waited, in seconds.
+    seconds: float
+    # What the last look at the page found.
+    actual: str
+
+    def __init__(self, sentence: str, seconds: float, actual: str) -> None:
+        """Build a message from the sentence, the time waited and what was last seen."""
+        super().__init__(f"Waited {seconds:g}s for {sentence!r}. At the last look: {actual}")
+        self.sentence = sentence
+        self.seconds = seconds
+        self.actual = actual
+
+
+class AssertionFailedError(PlainwrightError, AssertionError):
+    """An assert's condition was not true. It is also an ``AssertionError``, for test runners."""
+
+    # The sentence the author wrote.
+    sentence: str
+    # What was on the page instead.
+    actual: str
+
+    def __init__(self, sentence: str, actual: str) -> None:
+        """Build a message from the sentence and what was found."""
+        super().__init__(f"Assertion failed: {sentence!r}. Found: {actual}")
+        self.sentence = sentence
+        self.actual = actual
+
+
+class ExtractError(PlainwrightError):
+    """The chosen element was found but its value could not be read."""
+
+    # Why it failed.
+    reason: str
+
+    def __init__(self, reason: str) -> None:
+        """Build a message from the reason."""
+        super().__init__(f"Could not read the value: {reason}")
+        self.reason = reason
+
+
 class ModelUnavailableError(PlainwrightError):
     """The model could not be reached: no credit, a bad key, a rate limit or a network failure.
 

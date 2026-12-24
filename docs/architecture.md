@@ -4,29 +4,67 @@ plainwright turns a sentence such as `type Ada into the First Name field within 
 into an action on a web page. The author writes free-form English. Code, not the model, decides
 what is allowed to happen.
 
-## The flow
+## The four executors
+
+| Step | Call | Returns | Fails with | Default time |
+| --- | --- | --- | --- | --- |
+| Act | `pw.act(sentence)` | `ActResult` | `ActionError` | 5s |
+| Wait | `pw.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
+| Assert | `pw.assert_that(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
+| Extract | `pw.extract(sentence)` | `ExtractResult` | `ExtractError` | 5s |
+
+All four are built the same way, on `Executor`:
 
 ```
-sentence
+executor.run(sentence, seconds=None)
   1. parse     LlmInstructionParser   one model call, then DraftChecker in code
                -> ParseResult: one to three readings, best first
-  2. capture   SnapshotCapturer       reads the page until two snapshots match
-               -> CapturedSnapshot: the page as a tree of nodes
-  3. narrow    Narrower               code only, no model
-               -> NarrowResult: candidates in groups, one group per set of scope regions
-  4. choose    CandidateChooser       a model is asked only when two or more candidates remain
-               -> Selection: the one node, and the group (so the scopes) it sits in
-  5. act       ActionPerformer        click, type, select or check the selected node, by its ref
-               -> ActResult: the reading used, the element, how it was chosen, the rounds
+  2. look      Resolver.until         capture, look, and repeat until done or out of time
+       capture   SnapshotCapturer     reads the page until two snapshots match
+       narrow    Narrower             code only, no model
+       choose    CandidateChooser     a model is asked only when two or more candidates remain
+  3. finish    the executor's own part, and a StepResult
 ```
 
-`Resolver` runs stages 1 to 4 and `Act` adds stage 5. `Plainwright(page).act("...")` is the entry
-point, and it also owns the usage ledger.
+`StepResult` holds what every step reports: the sentence, the reading used, the element, how it
+was chosen, the number of looks and the rejected readings.
 
-Stages 2 to 4 are tried for each reading, best first. A later reading is used only when an
-earlier one finds nothing. It is never used to break a tie. When no reading finds anything, the
-page is captured again until the wait (5 seconds by default) is over, because a section can render
-a moment after the page loads. Only "nothing found" is retried.
+Every step also raises `InstructionError` for a sentence that cannot be read, `AmbiguousError`
+or `ChoiceError` when one element cannot be chosen, and act and extract raise `NotFoundError`.
+
+Readings are tried in order, best first. A later one is used only when an earlier one finds
+nothing, never to break a tie. A page can render a section a moment after it loads, so a look
+that is not done is repeated on a fresh capture.
+
+What differs between them:
+
+| Executor | Parser task | Elements it can target | Done when | Finishes with |
+| --- | --- | --- | --- | --- |
+| Act | `ACT_PARSING` | controls | one element is chosen | `ActionPerformer` |
+| Wait, Assert | `CONDITION_PARSING` | anything with words | the condition is true | `ConditionJudge` |
+| Extract | `EXTRACT_PARSING` | anything with words | one element is chosen | `ElementReader` |
+
+**The model never decides whether a condition is true or what a value is.** `ConditionJudge`
+and `ElementReader` work from the live page.
+
+### Conditions
+
+`visible`, `hidden`, `enabled`, `disabled`, `checked`, `unchecked`, `has_value` (equal, ignoring
+extra spaces, case kept) and `contains`.
+
+- `visible` and `hidden` need no single element, so they never call the picker. `hidden` passes
+  when no reading finds anything, so **a misspelt name also counts as hidden**.
+- Every other condition needs exactly one element. The expected value is removed from what the
+  picker sees, so it cannot choose the element that makes the condition true. Its choice is
+  reused while the same elements are on the page.
+
+### Extract
+
+It returns the chosen option of a dropdown, `checked` or `unchecked` for a box, the contents of
+a field, or else the visible text.
+
+Not handled yet: a value identified only by what is next to it (the price beside a product
+name), comparisons such as "greater than", counts, and table rows.
 
 ## Rules the code keeps
 
@@ -53,8 +91,14 @@ a moment after the page loads. Only "nothing found" is retried.
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, the YAML view, `Offer`, and `llm_picker/` |
-| `engine/resolve/resolver.py` | `Resolver`: sentence to one element, with reading fallback and the wait |
-| `engine/act/` | `Act`, `ActResult` and `ActionPerformer` |
+| `engine/resolve/resolver/` | `Resolver` (capture and look until done), `PageView`, `Outcome`, `ElementSearch` |
+| `engine/page/` | `ElementReader`: the value and state of a live element |
+| `engine/executors/base.py` | `Executor` and `StepResult`: the shape of every executor |
+| `engine/executors/act/` | `Act`, `ActResult` and `ActionPerformer` |
+| `engine/executors/wait/` | `Wait` and `WaitResult` |
+| `engine/executors/assertion/` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
+| `engine/executors/extract/` | `Extract` and `ExtractResult` |
+| `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `ConditionJudge` |
 | `plainwright.py` | `Plainwright`: the entry point authors use |
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
@@ -78,12 +122,15 @@ There is no default model, so nothing is billed until one is chosen.
 ## Conventions
 
 - One class per concern. Source code has no module-level functions.
+- A new executor subclasses `Executor`, returns a `StepResult` subclass, raises a
+  `PlainwrightError` and takes `seconds`. It lives in its own package
+  under `engine/executors/`.
 - Every method has a docstring and every class field has a comment above it.
 - Public methods come first and private ones (leading underscore) last.
 - No hardcoded lists of ARIA roles. They are read from Playwright's own types.
 - No regular expressions in the snapshot parser.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
-  retried and counted like every other call. Bump the prompt's `PROMPT_VERSION` when its
+  retried and counted like every other call. Bump the prompt's version number when its
   wording changes, so token use can be compared before and after.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.

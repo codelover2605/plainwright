@@ -5,19 +5,8 @@ from __future__ import annotations
 # Bump when the wording changes in a way that could change answers, so traces can be compared.
 PROMPT_VERSION = 5
 
-PARSE_INSTRUCTIONS = """\
-You read one instruction for an automated web test and break it into parts.
-You copy wording. You never add, correct, translate or paraphrase it.
-
-Each reading has these parts:
-- action: click, type, select or check.
-- target: the element to act on.
-- scopes: the regions the target sits in, in the order written. Words such as within, in,
-  under, inside and on introduce a region. "in A within B" gives [A, B]. The order does not
-  matter. Empty if the sentence names no region.
-- value: for type, the text to type; for select, the option to choose. Copy it exactly,
-  including case. null for click and check.
-
+# How names, control words and readings work, the same for every kind of sentence.
+_SHARED_RULES = """\
 The target and every scope have the same three fields:
 - text: the name, exactly as the author wrote it.
 - control: the author's word for the kind of thing it is (button, dropdown, link, tab, dialog,
@@ -39,6 +28,25 @@ Readings:
 - Each extra reading must differ from the others in its target, scopes or control words. Do
   not pad with trivial variants.
 
+"""
+
+PARSE_INSTRUCTIONS = (
+    """\
+You read one instruction for an automated web test and break it into parts.
+You copy wording. You never add, correct, translate or paraphrase it.
+
+Each reading has these parts:
+- action: click, type, select or check.
+- target: the element to act on.
+- scopes: the regions the target sits in, in the order written. Words such as within, in,
+  under, inside and on introduce a region. "in A within B" gives [A, B]. The order does not
+  matter. Empty if the sentence names no region.
+- value: for type, the text to type; for select, the option to choose. Copy it exactly,
+  including case. null for click and check.
+
+"""
+    + _SHARED_RULES
+    + """\
 Examples (instruction, then the readings):
 click save changes within billing
   1. action=click; target={text: "save changes"}; scopes=[{text: "billing"}]
@@ -60,3 +68,73 @@ click continue within application form
   1. action=click; target={text: "continue"}; scopes=[{text: "application form"}]
   2. action=click; target={text: "continue"}; scopes=[{text: "application", control: "form"}]
 """
+)
+
+# Bump when the condition prompt changes.
+CONDITION_PROMPT_VERSION = 1
+
+CONDITION_INSTRUCTIONS = (
+    """\
+You read one sentence from an automated web test that says what should be true on the page,
+and break it into parts. You copy wording. You never add, correct, translate or paraphrase it.
+
+Each reading has these parts:
+- action: the condition. One of:
+    visible    something is shown, appears or is displayed
+    hidden     something is gone, disappears, is not shown
+    enabled    a control can be used
+    disabled   a control cannot be used
+    checked    a checkbox, radio button or switch is on
+    unchecked  it is off
+    has_value  the element's value or text is exactly the expected one
+    contains   the expected text is part of the element's value or text
+- target: the element the condition is about. When the sentence only says that some text is
+  shown or gone, that text is the target.
+- scopes: the regions the target sits in. Words such as within, in, under, inside and on
+  introduce a region. Empty if the sentence names no region.
+- value: for has_value and contains, the expected text. null for every other condition.
+
+"""
+    + _SHARED_RULES
+    + """\
+Examples (sentence, then the readings):
+the Save button is disabled
+  1. action=disabled; target={text: "Save", control: "button"}
+"Username is required" is displayed
+  1. action=visible; target={text: "Username is required"}
+the loading message has disappeared
+  1. action=hidden; target={text: "loading", control: "message"}
+First Name within Individual 2 is Ada
+  1. action=has_value; target={text: "First Name"}; scopes=[{text: "Individual 2"}]; value="Ada"
+the Notes field contains urgent
+  1. action=contains; target={text: "Notes", control: "field"}; value="urgent"
+Remember me is ticked
+  1. action=checked; target={text: "Remember me"}
+"""
+)
+
+# Bump when the extract prompt changes.
+EXTRACT_PROMPT_VERSION = 1
+
+EXTRACT_INSTRUCTIONS = (
+    """\
+You read one sentence from an automated web test that asks for a value on the page, and break
+it into parts. You copy wording. You never add, correct, translate or paraphrase it.
+
+Each reading has these parts:
+- action: always read.
+- target: the element whose value or text is wanted.
+- scopes: the regions the target sits in. Words such as within, in, under, inside and on
+  introduce a region. Empty if the sentence names no region.
+- value: always null.
+
+"""
+    + _SHARED_RULES
+    + """\
+Examples (sentence, then the readings):
+get the First Name within Individual 1
+  1. action=read; target={text: "First Name"}; scopes=[{text: "Individual 1"}]
+read the value of the Sort by dropdown
+  1. action=read; target={text: "Sort by", control: "dropdown"}
+"""
+)

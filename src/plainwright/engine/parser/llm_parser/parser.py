@@ -7,7 +7,7 @@ from pydantic_ai.models import Model
 
 from plainwright.engine.parser.llm_parser.checker import DraftChecker
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
-from plainwright.engine.parser.llm_parser.prompt import PARSE_INSTRUCTIONS, PROMPT_VERSION
+from plainwright.engine.parser.llm_parser.tasks import ACT_PARSING, ParsingTask
 from plainwright.engine.parser.models import ParseResult
 from plainwright.errors import InstructionError, ModelAnswerError
 from plainwright.llm import LlmRunner, LlmSettings
@@ -32,16 +32,24 @@ class LlmInstructionParser:
     _checker: DraftChecker
 
     def __init__(
-        self, model: Model | str, *, retries: int = 1, ledger: UsageLedger | None = None
+        self,
+        model: Model | str,
+        *,
+        task: ParsingTask = ACT_PARSING,
+        retries: int = 1,
+        ledger: UsageLedger | None = None,
     ) -> None:
-        """Use ``model``: a "provider:name" string or a Pydantic AI model object."""
+        """Use ``model``: a "provider:name" string or a Pydantic AI model object.
+
+        ``task`` says which kind of sentence is read: an action, a condition or an extract.
+        """
         self._checker = DraftChecker()
         self._runner = LlmRunner(
-            stage="parse",
-            prompt_version=PROMPT_VERSION,
+            stage=task.stage,
+            prompt_version=task.prompt_version,
             model=model,
-            output_type=DraftParseResult,
-            instructions=PARSE_INSTRUCTIONS,
+            output_type=task.output_type,
+            instructions=task.instructions,
             deps_type=str,
             check=self._check_drafts,
             retries=retries,
@@ -50,10 +58,14 @@ class LlmInstructionParser:
 
     @classmethod
     def from_settings(
-        cls, settings: LlmSettings, *, ledger: UsageLedger | None = None
+        cls,
+        settings: LlmSettings,
+        *,
+        task: ParsingTask = ACT_PARSING,
+        ledger: UsageLedger | None = None,
     ) -> LlmInstructionParser:
         """Build a parser for the configured model."""
-        return cls(settings.model, retries=settings.retries, ledger=ledger)
+        return cls(settings.model, task=task, retries=settings.retries, ledger=ledger)
 
     async def parse(self, text: str) -> ParseResult:
         """Read the sentence. Raises ``InstructionError`` when it cannot be read reliably."""

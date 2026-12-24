@@ -1,0 +1,51 @@
+import pytest
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import Page
+
+from executor_helpers import Scripted, open_page, reading
+from plainwright.engine.page import ElementReader
+from plainwright.errors import ExtractError, NotFoundError
+
+
+@pytest.mark.parametrize(
+    ("target", "value"),
+    [
+        ("Name", "Ada  Lovelace"),
+        ("Title", "Ms"),
+        ("Subscribed", "checked"),
+        ("Marketing", "unchecked"),
+        ("Save", "Save"),
+        ("Balance is 40 pounds", "Balance is 40 pounds"),
+    ],
+)
+async def test_extract_returns_what_the_element_shows(
+    browser_page: Page, target: str, value: str
+) -> None:
+    """Fields, dropdowns, boxes and text each give the value a person would see."""
+    await open_page(browser_page, "status")
+    scripted = Scripted(browser_page, reading("read", target))
+    result = await scripted.extract().run(f"get {target}")
+    assert result.value == value
+    assert result.how == "only-match"
+
+
+async def test_extract_of_something_missing_is_not_found(browser_page: Page) -> None:
+    """Nothing is made up."""
+    await open_page(browser_page, "status")
+    with pytest.raises(NotFoundError):
+        await Scripted(browser_page, reading("read", "Phone")).extract().run("get Phone")
+
+
+async def test_a_browser_failure_while_reading_is_an_extract_error(
+    browser_page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Like every executor, Extract raises a plainwright error, not Playwright's own."""
+
+    async def detached(self: ElementReader, node: object) -> str:
+        """Fail the way Playwright does when the element has gone."""
+        raise PlaywrightError("Element is not attached to the DOM")
+
+    monkeypatch.setattr(ElementReader, "value", detached)
+    await open_page(browser_page, "status")
+    with pytest.raises(ExtractError, match="not attached"):
+        await Scripted(browser_page, reading("read", "Name")).extract().run("get Name")

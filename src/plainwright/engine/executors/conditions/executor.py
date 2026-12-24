@@ -1,0 +1,61 @@
+"""What Wait and Assert share: they check a condition, and differ in patience and error."""
+
+from __future__ import annotations
+
+from abc import abstractmethod
+from dataclasses import dataclass
+from typing import TypeVar
+
+from plainwright.engine.executors.base import Executor, StepResult
+from plainwright.engine.executors.conditions.judge import ConditionJudge
+from plainwright.engine.executors.conditions.search import ConditionSearch
+from plainwright.engine.parser import LlmInstructionParser, ParseResult
+from plainwright.engine.resolve import Resolver
+from plainwright.errors import PlainwrightError
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConditionResult(StepResult):
+    """A condition that was found to be true."""
+
+    # What was on the page, in words.
+    actual: str
+
+
+Result = TypeVar("Result", bound=ConditionResult)
+
+
+class ConditionExecutor(Executor[Result]):
+    """Looks until the condition is true, or fails with the executor's own error.
+
+    A subclass names its result type and builds its error.
+    """
+
+    # The class of result to return.
+    result_type: type[Result]
+    # Judges a condition about one element.
+    _judge: ConditionJudge
+
+    def __init__(
+        self,
+        parser: LlmInstructionParser,
+        resolver: Resolver,
+        judge: ConditionJudge,
+        *,
+        seconds: float,
+    ) -> None:
+        """Judge with ``judge``, giving a condition up to ``seconds`` to become true."""
+        super().__init__(parser, resolver, seconds=seconds)
+        self._judge = judge
+
+    async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> Result:
+        """Check the condition until it is true or time runs out."""
+        search = ConditionSearch(parsed, self._judge)
+        outcome = await self._resolver.until(search.look, seconds)
+        if not outcome.done:
+            raise self._failure(sentence, seconds, outcome.actual)
+        return self.result_type(actual=outcome.actual, **self._common(sentence, parsed, outcome))
+
+    @abstractmethod
+    def _failure(self, sentence: str, seconds: float, actual: str) -> PlainwrightError:
+        """The error for a condition that never became true."""

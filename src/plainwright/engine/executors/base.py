@@ -1,0 +1,79 @@
+"""What every executor has in common."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, Generic, Literal, TypeVar
+
+from plainwright.engine.parser import Instruction, LlmInstructionParser, ParseResult
+from plainwright.engine.resolve import Outcome, Resolver
+
+
+@dataclass(frozen=True, kw_only=True)
+class StepResult:
+    """What any step did, for a log or a report. Each executor's result extends this."""
+
+    # The sentence the author wrote.
+    sentence: str
+    # The reading of it that was used.
+    instruction: Instruction
+    # Which reading that was, counting from 1. Above 1 means the best reading found nothing.
+    reading_rank: int
+    # The element used, such as `button "Save" in Login`. None when no single one was needed.
+    element: str | None
+    # "only-match" when code found one element, "picker" when a model chose. None with no element.
+    how: Literal["only-match", "picker"] | None
+    # How many times the page was captured. Above 1 means the step had to wait.
+    rounds: int
+    # Readings the model offered that the checker refused, with the reasons.
+    rejected: tuple[str, ...]
+
+
+Result = TypeVar("Result", bound=StepResult)
+
+
+class Executor(ABC, Generic[Result]):
+    """One kind of step. Act, Wait, Assert and Extract are built the same way.
+
+    ``run`` reads the sentence, then ``_execute`` does the executor's own work, using the
+    resolver to look at the page. Every executor gives a step a number of seconds, returns a
+    ``StepResult`` when it succeeds and raises a ``PlainwrightError`` when it does not.
+    """
+
+    # Reads the sentence into ranked readings.
+    _parser: LlmInstructionParser
+    # Looks at the page.
+    _resolver: Resolver
+    # How long a step may take to find what it needs, when the step does not say, in seconds.
+    _seconds: float
+
+    def __init__(self, parser: LlmInstructionParser, resolver: Resolver, *, seconds: float) -> None:
+        """Read with ``parser``, look with ``resolver`` and allow ``seconds`` for each step."""
+        self._parser = parser
+        self._resolver = resolver
+        self._seconds = seconds
+
+    async def run(self, sentence: str, *, seconds: float | None = None) -> Result:
+        """Run one step. ``seconds`` overrides how long this step may take."""
+        parsed = await self._parser.parse(sentence)
+        limit = self._seconds if seconds is None else seconds
+        return await self._execute(sentence, parsed, limit)
+
+    @abstractmethod
+    async def _execute(self, sentence: str, parsed: ParseResult, seconds: float) -> Result:
+        """Do the executor's own work for one parsed sentence."""
+
+    @staticmethod
+    def _common(sentence: str, parsed: ParseResult, outcome: Outcome) -> dict[str, Any]:
+        """The fields every result shares."""
+        selection = outcome.selection
+        return {
+            "sentence": sentence,
+            "instruction": outcome.instruction,
+            "reading_rank": outcome.reading_rank,
+            "element": selection.description if selection else None,
+            "how": selection.how if selection else None,
+            "rounds": outcome.rounds,
+            "rejected": parsed.rejected,
+        }

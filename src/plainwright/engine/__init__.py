@@ -1,5 +1,7 @@
-"""How an instruction becomes one element on the page.
+"""The engine behind the steps.
 
-parser/   read the author's sentence into ranked Instructions: a model reads, code checks
-resolve/  find the element on the page: snapshot, find, choose
+parser/      read a sentence into an Instruction
+resolve/     find what it means on the live page
+page/        read from live elements
+executors/   Act, Wait, Assert and Extract
 """

@@ -26,7 +26,8 @@ class DraftChecker:
       - the name and the control word of the target and of each scope must appear in the
         sentence. Case and spacing are ignored, because the page match ignores them too
       - the value must appear exactly, including case, because it is typed or selected as given
-      - ``type`` and ``select`` need a value, and ``click`` and ``check`` must not have one
+      - ``type``, ``select``, ``has_value`` and ``contains`` need a value, and no other verb
+        may have one
 
     Authors are free to use quotation marks or not. If the model leaves the marks around a
     name, they are removed here: that is a mistake code can fix, so it costs no second call.
@@ -105,7 +106,7 @@ class DraftChecker:
 
     @staticmethod
     def _check_value(raw: str, draft: DraftInstruction, problems: list[str]) -> None:
-        """The value must be present for type and select, absent otherwise, and exact."""
+        """The value must be present when the verb takes one, absent otherwise, and exact."""
         needs_value = draft.action in VERBS_WITH_VALUE
         if needs_value and not draft.value:
             problems.append(f"{draft.action} needs a value, and none was given.")

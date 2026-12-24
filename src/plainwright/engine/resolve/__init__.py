@@ -1,11 +1,11 @@
-"""Find the one element on the live page that an instruction means.
+"""Find what a sentence means on the live page.
 
-snapshot/     capture the page and parse it into a tree
-find/         match the wording and narrow to candidate elements
-choose/       pick the one candidate, asking a model only when code cannot
-resolver.py   Resolver: parse a sentence, then capture, narrow and choose, until found
+snapshot/  capture the page and parse it into a tree
+find/      match the wording and narrow to candidate elements
+choose/    pick the one candidate, asking a model only when code cannot
+resolver/  look at the page until a step has what it needs
 """
 
-from plainwright.engine.resolve.resolver import Resolution, Resolver
+from plainwright.engine.resolve.resolver import Outcome, PageView, Resolver
 
-__all__ = ["Resolution", "Resolver"]
+__all__ = ["Outcome", "PageView", "Resolver"]

@@ -23,14 +23,14 @@ class Element:
 class Instruction:
     """``type "Ada" into "First Name" within "Individual 1" within "Applicant Details"``."""
 
-    # The verb: click, type, select, check.
+    # What is asked: an action (click), a condition (enabled) or a read. See verbs.py.
     action: str
     # The element to act on.
     target: Element
     # The regions the target must sit inside, in any order. The resolver finds each one around
     # the target and arranges them by their real nesting on the page.
     scopes: tuple[Element, ...] = ()
-    # The text to type or the option to select, when the action takes one.
+    # The text to type, the option to select or the expected value, when the verb takes one.
     value: str | None = None
     # The sentence the author wrote, so a later stage can read the intent as worded. It is left
     # out of comparisons: two readings with the same parts are the same instruction.
