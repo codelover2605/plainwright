@@ -52,15 +52,17 @@ class PresenceMatcher:
     def find(self, view: PageView, instruction: Instruction) -> Presence:
         """The elements showing the reading's words.
 
-        ``hidden`` also counts text that only contains the words: "Loading" has not gone while
-        the page says "Loading...".
+        ``hidden`` is the stricter question. It counts text that only contains the words
+        ("Loading" has not gone while the page says "Loading..."), and it ignores the kind:
+        "the Settings dialog" is not proved gone because the words sit in a plain ``div``.
         """
         target = instruction.target
-        if instruction.action == "hidden":
+        hidden = instruction.action == "hidden"
+        if hidden:
             target = replace(target, partial=True)
         matcher = TextMatcher(target.text, partial=target.partial)
         matches = [node for node in view.tree.nodes if self._shows(node, matcher)]
-        roles = self._roles_of(target)
+        roles = () if hidden else self._roles_of(target)
         of_kind = [node for node in matches if not roles or node.role in roles]
         innermost = [
             node for node in of_kind if not any(node.is_ancestor_of(other) for other in of_kind)

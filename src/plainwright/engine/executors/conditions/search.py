@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from playwright.async_api import Error as PlaywrightError
+
 from plainwright.engine.executors.conditions.judge import ConditionJudge
 from plainwright.engine.executors.conditions.presence import PresenceMatcher
+from plainwright.engine.page import PageElements
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
 from plainwright.engine.resolve.choose import PickMemory
@@ -70,7 +73,16 @@ class ConditionSearch:
         if not looks[0].missing_scope:
             self._saw_scopes = True
         for instruction, look in zip(readings, looks, strict=True):
-            if await self._judge.any_shown(look.nodes):
+            try:
+                shown = await self._judge.any_shown(look.nodes)
+            except PlaywrightError as error:
+                # Neither shown nor gone: look again.
+                reason = PageElements.reason_of(error)
+                actual = (
+                    f"could not tell whether {instruction.target.text!r} is on screen: {reason}"
+                )
+                return Outcome(False, instruction, actual=actual)
+            if shown:
                 actual = f"{instruction.target.text!r} is on screen"
                 return Outcome(not hidden, instruction, actual=actual)
         if hidden and not self._saw_scopes:

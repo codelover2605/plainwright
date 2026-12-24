@@ -125,18 +125,21 @@ element => !element.checkVisibility
     async def is_shown(self, node: Node) -> bool:
         """True when a person can see the element.
 
-        A node with no ref is judged by the nearest element around it that has one.
+        A node with no ref is judged by the nearest element around it that has one. Only an
+        element that has left the page counts as not shown. Any other Playwright failure, such
+        as a page too busy to answer, is raised: not knowing is not the same as gone.
         """
         while node.ref is None and node.parent is not None:
             node = node.parent
         if node.ref is None:
             return True
+        locator = self._elements.locate(node)
         try:
-            return await self._elements.locate(node).evaluate(
-                self._SHOWN_SCRIPT, timeout=self._timeout_ms
-            )
+            return await locator.evaluate(self._SHOWN_SCRIPT, timeout=self._timeout_ms)
         except PlaywrightError:
-            return False  # it has gone since the snapshot
+            if await locator.count() == 0:
+                return False  # it has gone since the snapshot
+            raise
 
     async def is_enabled(self, node: Node) -> bool:
         """True when the element can be used."""

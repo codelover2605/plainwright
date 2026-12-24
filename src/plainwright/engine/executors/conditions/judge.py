@@ -55,10 +55,19 @@ class ConditionJudge:
         return passed, f"{selection.description} {shows}"
 
     async def any_shown(self, nodes: tuple[Node, ...]) -> bool:
-        """True when at least one of the elements can be seen."""
+        """True when at least one of the elements can be seen.
+
+        Raises the first Playwright failure when none is seen and one could not be checked.
+        """
+        failure: PlaywrightError | None = None
         for node in nodes:
-            if await self._reader.is_shown(node):
-                return True
+            try:
+                if await self._reader.is_shown(node):
+                    return True
+            except PlaywrightError as error:
+                failure = failure or error
+        if failure is not None:
+            raise failure
         return False
 
     async def _judge_value(self, instruction: Instruction, node: Node) -> tuple[bool, str]:
