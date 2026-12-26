@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -66,10 +64,13 @@ class ReadingStore:
     def put(self, entry: SavedReading) -> None:
         """Save the reading, replacing any earlier one of the same sentence."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        with self._locked():
+        lock = self._take_lock()
+        try:
             entries = self._load()
             entries[(entry.kind, entry.sentence)] = entry
             self._write([entries[key] for key in sorted(entries)])
+        finally:
+            lock.unlink(missing_ok=True)
 
     def _load(self) -> dict[tuple[str, str], SavedReading]:
         """Every entry in the file. A file that cannot be understood is an error, not empty.
@@ -113,22 +114,17 @@ class ReadingStore:
         temporary.write_text(self._HEADER + body, encoding="utf-8")
         os.replace(temporary, self._path)
 
-    @contextmanager
-    def _locked(self) -> Iterator[None]:
-        """Hold the lock file while the body runs."""
+    def _take_lock(self) -> Path:
+        """Create the lock file, waiting while another process has it. Delete it when done."""
         lock = self._path.with_name(f"{self._path.name}.lock")
         deadline = time.monotonic() + self._LOCK_SECONDS
         while True:
             try:
                 os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-                break
+                return lock
             except (FileExistsError, PermissionError) as error:
                 if time.monotonic() > deadline:
                     raise ReadingError(
                         f"{lock} has been there too long. Delete it if no tests are running."
                     ) from error
                 time.sleep(0.05)
-        try:
-            yield
-        finally:
-            lock.unlink(missing_ok=True)
