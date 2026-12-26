@@ -37,8 +37,8 @@ class PageView:
     def match(self, instruction: Instruction, *, readable: bool = False) -> NarrowResult:
         """Every element the instruction could mean. ``readable`` includes plain text.
 
-        Raises ``AmbiguousError`` when a word that was ignored belongs to a longer label on the
-        page: "click delete draft" may not click "draft" while there is a "Delete draft".
+        Raises ``AmbiguousError`` when a word left out of the name belongs to another label on
+        the page: "delete draft" may not click "draft" while there is a "Delete draft".
         """
         longer = self._narrower.longer_labels(instruction)
         if longer:

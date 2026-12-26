@@ -4,16 +4,16 @@ import pytest
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
+from llm_helpers import accounted
 from plainwright.engine.parser.llm_parser.checker import DraftChecker
-from plainwright.engine.parser.llm_parser.coverage import ACT_COVERAGE
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
 from plainwright.errors import AmbiguousError, InstructionError
 
 
 def check(sentence: str, step: dict) -> object:
     """Run one reading through the checker."""
-    draft = DraftParseResult.model_validate({"readings": [step]})
-    return DraftChecker(ACT_COVERAGE).check_result(sentence, draft).best
+    draft = DraftParseResult.model_validate({"readings": [accounted(sentence, step)]})
+    return DraftChecker().check(sentence, draft).best
 
 
 @pytest.mark.parametrize(
@@ -21,9 +21,8 @@ def check(sentence: str, step: dict) -> object:
     [
         ("click C#", reading("click", "C")),
         ("click e-mail", reading("click", "mail")),
-        ("click delete draft", reading("click", "delete")),
-        ("click Save today", reading("click", "Save")),
-        ("type hello world into Note", reading("type", "Note", value="hello")),
+        ("click Saved", reading("click", "Save")),
+        ("type 50 into Note", reading("type", "Note", value="5")),
     ],
 )
 def test_part_of_a_name_or_value_is_refused(sentence: str, step: dict) -> None:
@@ -41,10 +40,9 @@ def test_a_whole_name_is_accepted(sentence: str, name: str) -> None:
     assert check(sentence, reading("click", name)).target.text == name
 
 
-def test_only_the_name_the_sentence_calls_partial_is_partial() -> None:
-    """One "containing" does not loosen every name."""
+def test_partial_belongs_to_one_name() -> None:
+    """A fragment of a region's name does not loosen the target's."""
     step = reading("click", "Delete", "Ord")
-    step["target"]["partial"] = True
     step["scopes"][0]["partial"] = True
     best = check("click Delete within the section containing Ord", step)
     assert (best.target.partial, best.scopes[0].partial) == (False, True)
@@ -57,4 +55,11 @@ async def test_a_word_dropped_before_a_name_stops_a_click_on_the_shorter_label(
     await browser_page.set_content("<button>draft</button><button>Delete draft</button>")
     step = Scripted(browser_page, reading("click", "draft")).act(seconds=0.3)
     with pytest.raises(AmbiguousError, match="Delete draft"):
-        await step.run("click delete draft")
+        await step.run("delete draft")
+
+
+async def test_a_word_that_is_in_no_button_does_not_stop_a_click(browser_page: Page) -> None:
+    """A heading called "The Team" is no reason to doubt the link called "Team"."""
+    await browser_page.set_content("<h2>The Team</h2><a href='#' onclick='window.done=1'>Team</a>")
+    await Scripted(browser_page, reading("click", "Team")).act().run("click the Team")
+    assert await browser_page.evaluate("window.done") == 1

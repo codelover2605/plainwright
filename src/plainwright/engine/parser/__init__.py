@@ -1,8 +1,10 @@
 """Turn the author's sentence into an Instruction.
 
 models.py     the result: Instruction, Element and ParseResult
-verbs.py      the verbs an instruction may start with
-llm_parser/   the first parser: a model reads the sentence and code checks it
+verbs.py      the actions and conditions there are, and what each one means
+kinds.py      the words for kinds of thing that the page can be checked for
+llm_parser/   a model reads the sentence and code checks the facts
+readings/     saves each reading and replays it
 """
 
 from plainwright.engine.parser.kinds import KINDS, Kind

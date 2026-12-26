@@ -23,6 +23,9 @@ A step that cannot be sure fails: nothing is chosen by position unless you pass 
 
 ## Writing steps
 
+Write freely: "navigate to Settings" and "click Settings" mean the same. These are the things a
+step can do, not the words it must use. A sentence that asks for anything else fails and says why.
+
 - **Actions:** click, type, select, check, uncheck, clear.
 - **Conditions:** displayed, gone, enabled, disabled, ticked, unticked, "is X", "is not X",
   "contains X", "does not contain X", empty, not empty.
@@ -33,9 +36,9 @@ A step that cannot be sure fails: nothing is chosen by position unless you pass 
   sentence stays the same from run to run. Every step takes it.
 - **Position:** when several elements match and nothing else tells them apart, pass `index=2`
   (second in page order) or `index=-1` (last). "The 2nd" or "last" in
-  the sentence does not pick: the step fails and says to use `index=`.
+  the sentence does not pick.
   If the page reorders, the same index means a different element.
-- Neighbour words such as "next to" are refused, not guessed.
+- Neighbour words such as "next to" are not supported.
 
 ## Saved readings
 
@@ -43,8 +46,7 @@ Each sentence is read by the model once. The reading is saved in `plainwright-re
 which you commit and review with your tests.
 
 - On your machine a new sentence is read and saved. Where `CI` is set, a new sentence fails.
-- A reading the checks doubt is saved with `needs_review` lines, and the step fails. If the
-  reading is right, delete those lines. If not, reword the sentence or delete the entry.
+- A new reading runs straight away. Review the file's diff to see how each sentence was understood.
 - To read a sentence again, delete its entry.
 - Literal values in a sentence are written to the file. Keep secrets in `values=`.
 

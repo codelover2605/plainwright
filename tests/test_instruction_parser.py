@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from llm_helpers import scripted_model
+from llm_helpers import accounted, scripted_model
 from plainwright.engine.parser import (
     DraftChecker,
     DraftElement,
@@ -12,6 +12,7 @@ from plainwright.engine.parser import (
     DraftParseResult,
     Element,
     LlmInstructionParser,
+    ParseResult,
 )
 from plainwright.errors import InstructionError
 
@@ -27,11 +28,19 @@ def draft(
 ) -> DraftInstruction:
     """A draft that clicks "Save", with any field replaced. A scope may be plain text."""
     return DraftInstruction(
+        asked_by=[],
+        ignored=[],
         action=action,
         target=DraftElement(text=target, control=control, partial=partial),
         scopes=[DraftElement(text=s) if isinstance(s, str) else s for s in scopes],
         value=value,
     )
+
+
+def check(raw: str, *drafts: DraftInstruction) -> ParseResult:
+    """Check these drafts of the sentence, with its leftover words accounted for."""
+    readings = [accounted(raw, item.model_dump(exclude={"asked_by", "ignored"})) for item in drafts]
+    return DraftChecker().check(raw, DraftParseResult.model_validate({"readings": readings}))
 
 
 # --- the checker, with no model ----------------------------------------------------------------
@@ -40,7 +49,7 @@ def draft(
 def test_a_faithful_draft_becomes_an_instruction() -> None:
     """Names are copied through, and scopes keep the order they were written in."""
     raw = 'Type "Ada" into "First Name" within "Individual 2" within "Applicant Details"'
-    instruction = DraftChecker().check_instruction(
+    instruction = check(
         raw,
         draft(
             action="type",
@@ -48,7 +57,7 @@ def test_a_faithful_draft_becomes_an_instruction() -> None:
             scopes=("Individual 2", "Applicant Details"),
             value="Ada",
         ),
-    )
+    ).best
     assert instruction.action == "type"
     assert instruction.target == Element("First Name")
     assert instruction.scopes == (Element("Individual 2"), Element("Applicant Details"))
@@ -57,59 +66,57 @@ def test_a_faithful_draft_becomes_an_instruction() -> None:
 
 def test_the_control_word_and_partial_flag_are_carried_on_the_target() -> None:
     """They reach the Element, where the picker and the matcher read them."""
-    instruction = DraftChecker().check_instruction(
+    instruction = check(
         'click the button containing "Order #"',
         draft(target="Order #", control="button", partial=True),
-    )
+    ).best
     assert instruction.target == Element("Order #", control="button", partial=True)
 
 
 def test_a_scope_carries_a_control_word_and_partial_flag_too() -> None:
     """A region is an element the author names in the same way."""
     scope = DraftElement(text="Individual", control="section", partial=True)
-    instruction = DraftChecker().check_instruction(
+    instruction = check(
         'Click "Save" within the section containing "Individual"',
         draft(scopes=(scope,)),
-    )
+    ).best
     assert instruction.scopes == (Element("Individual", control="section", partial=True),)
 
 
 def test_names_are_compared_ignoring_case_and_spacing() -> None:
     """The page match ignores both, so the checker does too."""
-    instruction = DraftChecker().check_instruction(
-        'Click "Save  Changes"', draft(target="save changes")
-    )
+    instruction = check('Click "Save  Changes"', draft(target="save changes")).best
     assert instruction.target.text == "save changes"
 
 
 def test_an_invented_name_is_rejected() -> None:
     """A label that is not in the sentence is never accepted, even if it looks right."""
     with pytest.raises(InstructionError, match="not wording from the instruction"):
-        DraftChecker().check_instruction('Click "Save"', draft(target="Submit"))
+        check('Click "Save"', draft(target="Submit"))
 
 
 def test_an_invented_scope_is_rejected() -> None:
     """Scopes are held to the same rule as the target."""
     with pytest.raises(InstructionError, match="scope 'Checkout'"):
-        DraftChecker().check_instruction('Click "Save" within "Login"', draft(scopes=("Checkout",)))
+        check('Click "Save" within "Login"', draft(scopes=("Checkout",)))
 
 
 def test_an_invented_control_word_is_rejected_on_a_scope() -> None:
     """The control word of a scope must also be wording the author wrote."""
     scope = DraftElement(text="Login", control="dialog")
     with pytest.raises(InstructionError, match="scope's control word 'dialog'"):
-        DraftChecker().check_instruction('Click "Save" within "Login"', draft(scopes=(scope,)))
+        check('Click "Save" within "Login"', draft(scopes=(scope,)))
 
 
 def test_quotes_left_around_a_name_are_stripped_in_code() -> None:
     """Authors may quote or not. Marks the model leaves in are removed, with no retry."""
-    instruction = DraftChecker().check_instruction(
+    instruction = check(
         'Click "Save" in the "Login" dialog',
         draft(
             target='"Save"',
             scopes=(DraftElement(text="\u201cLogin\u201d", control='"dialog"'),),
         ),
-    )
+    ).best
     assert instruction.target == Element("Save")
     assert instruction.scopes[0].text == "Login"
 
@@ -117,27 +124,25 @@ def test_quotes_left_around_a_name_are_stripped_in_code() -> None:
 def test_the_value_must_match_exactly_including_case() -> None:
     """Typed text is not folded the way names are."""
     with pytest.raises(InstructionError, match="exactly"):
-        DraftChecker().check_instruction(
-            'Type "Ada" into "Name"', draft(action="type", target="Name", value="ada")
-        )
+        check('Type "Ada" into "Name"', draft(action="type", target="Name", value="ada"))
 
 
 def test_type_and_select_need_a_value() -> None:
     """Typing nothing is an error in the sentence, not an empty string."""
     with pytest.raises(InstructionError, match="needs a value"):
-        DraftChecker().check_instruction("Type into Name", draft(action="type", target="Name"))
+        check("Type into Name", draft(action="type", target="Name"))
 
 
 def test_click_and_check_take_no_value() -> None:
     """A value on a click means the model misread the sentence."""
     with pytest.raises(InstructionError, match="takes no value"):
-        DraftChecker().check_instruction('Click "Save" Ada', draft(value="Ada"))
+        check('Click "Save" Ada', draft(value="Ada"))
 
 
 def test_every_problem_is_reported_at_once() -> None:
     """The model's correction round sees all of them, not one at a time."""
     with pytest.raises(InstructionError) as caught:
-        DraftChecker().check_instruction('Click "Save"', draft(target="Submit", scopes=("Login",)))
+        check('Click "Save"', draft(target="Submit", scopes=("Login",)))
     assert len(caught.value.problems) == 2
 
 
@@ -146,8 +151,7 @@ def test_every_problem_is_reported_at_once() -> None:
 
 def test_invalid_readings_are_rejected_and_the_rest_kept_in_order() -> None:
     """One bad reading does not sink the others, and the checker says why it was rejected."""
-    readings = DraftParseResult(readings=[draft(target="Submit"), draft(target="Save")])
-    result = DraftChecker().check_result('Click "Save"', readings)
+    result = check('Click "Save"', draft(target="Submit"), draft(target="Save"))
     assert [i.target.text for i in result.instructions] == ["Save"]
     assert result.best.target.text == "Save"
     assert len(result.rejected) == 1
@@ -156,15 +160,13 @@ def test_invalid_readings_are_rejected_and_the_rest_kept_in_order() -> None:
 
 def test_identical_readings_are_collapsed() -> None:
     """Padding with the same reading twice gives one."""
-    readings = DraftParseResult(readings=[draft(), draft()])
-    assert len(DraftChecker().check_result('Click "Save"', readings).instructions) == 1
+    assert len(check('Click "Save"', draft(), draft()).instructions) == 1
 
 
 def test_when_every_reading_is_invalid_the_problems_name_each_reading() -> None:
     """The model's correction round sees which reading had which problem."""
-    readings = DraftParseResult(readings=[draft(target="Zed"), draft(target="Qux")])
     with pytest.raises(InstructionError) as caught:
-        DraftChecker().check_result('Click "Save"', readings)
+        check('Click "Save"', draft(target="Zed"), draft(target="Qux"))
     assert [p[:10] for p in caught.value.problems] == ["reading 1:", "reading 2:"]
 
 
@@ -259,14 +261,6 @@ async def test_quotes_the_model_leaves_in_are_stripped_without_a_retry() -> None
     assert len(prompts) == 1
 
 
-def test_the_prompt_carries_worked_examples_for_unquoted_wording() -> None:
-    """Examples are what teach the model where an unquoted name ends."""
-    from plainwright.engine.parser.llm_parser.prompt import PARSE_INSTRUCTIONS
-
-    assert "click save changes within billing" in PARSE_INSTRUCTIONS
-    assert "Examples" in PARSE_INSTRUCTIONS
-
-
 async def test_when_no_reading_is_valid_the_model_gets_one_correction() -> None:
     """The model gets the checker's wording and one chance to correct itself."""
     model, prompts = scripted_model(answer(reading("Submit")), answer(reading("Save")))
@@ -289,7 +283,7 @@ async def test_more_than_three_readings_is_not_accepted() -> None:
         await LlmInstructionParser(model, retries=1).parse('Click "Save"')
 
 
-async def test_an_unsupported_verb_is_an_instruction_error() -> None:
+async def test_a_verb_that_does_not_exist_is_an_instruction_error() -> None:
     """The schema only allows the supported actions."""
     model, _ = scripted_model({"readings": [{"action": "hover", "target": {"text": "Save"}}]})
     with pytest.raises(InstructionError):

@@ -60,14 +60,15 @@ async def test_a_reading_that_drops_words_is_refused(
     """The model may not leave out part of what the author wrote."""
     await browser_page.set_content('<button onclick="window.clicked = 1">Delete</button>')
     with pytest.raises(InstructionError):
-        await Scripted(browser_page, step).act().run(sentence)
+        await Scripted(browser_page, step | {"asked_by": ["click"]}).act().run(sentence)
     assert await clicked(browser_page) is None
 
 
 async def test_a_dropped_negation_is_refused(browser_page: Page) -> None:
     """ "is not ticked" read as ticked would pass on the opposite state."""
     await browser_page.set_content('<label><input type="checkbox" checked> News</label>')
-    scripted = Scripted(browser_page, reading("checked", "News"))
+    step = reading("checked", "News") | {"asked_by": ["is", "ticked"]}
+    scripted = Scripted(browser_page, step)
     with pytest.raises(InstructionError):
         await scripted.expect().run("News is not ticked")
 

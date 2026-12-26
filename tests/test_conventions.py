@@ -8,7 +8,7 @@ from typing import get_args
 
 from pydantic_ai import models
 
-from plainwright.engine.parser.verbs import ACTS, CONDITIONS, ActVerb, CheckVerb
+from plainwright.engine.parser.verbs import ACTS, CONDITIONS, READS, ActVerb, CheckVerb, ReadVerb
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "plainwright"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -84,3 +84,4 @@ def test_every_verb_in_the_schema_is_described_once() -> None:
     """The model may answer with exactly the verbs the tables describe."""
     assert set(ACTS) == set(get_args(ActVerb))
     assert set(CONDITIONS) == set(get_args(CheckVerb))
+    assert set(READS) == set(get_args(ReadVerb))

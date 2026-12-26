@@ -1,342 +1,173 @@
-"""Check the model's readings of an instruction against what the author actually wrote."""
+"""Check the model's readings of a sentence against what the author actually wrote."""
 
 from __future__ import annotations
 
-import re
-
-from plainwright.engine.parser.llm_parser.coverage import (
-    ACT_COVERAGE,
-    SentenceCoverage,
-    Vocabulary,
-)
 from plainwright.engine.parser.llm_parser.draft import (
     DraftElement,
     DraftInstruction,
     DraftParseResult,
 )
+from plainwright.engine.parser.llm_parser.sentence import Sentence
 from plainwright.engine.parser.llm_parser.word_order import WordOrder
 from plainwright.engine.parser.models import Element, Instruction, ParseResult
-from plainwright.engine.parser.verbs import VERBS_WITH_VALUE
+from plainwright.engine.parser.verbs import ACTS, CONDITIONS, VERBS_WITH_VALUE
 from plainwright.errors import InstructionError
 
 
 class DraftChecker:
     """Turns the model's readings into ``Instruction``s, or says exactly what is wrong.
 
-    The model is allowed to read a sentence, but never to add to it. Every name it returns must
-    be wording the author wrote, so a model that invents a label, "fixes" a typo or paraphrases
-    is caught here, in code, and not discovered later as a click on the wrong thing.
+    The model decides what the sentence means. Code checks only facts, so a model that invents a
+    label, "fixes" a typo or loses a word is caught here, and not discovered later as a click on
+    the wrong thing. The rules for each reading:
 
-    The rules for each reading:
-      - the name and the control word of the target and of each scope must appear in the
-        sentence, as whole words: "C" is not a name in "click C#". Case and runs of spaces are
-        ignored, because the page match ignores them too
-      - the value must appear exactly, including case, because it is typed or selected as given
-      - ``type``, ``select``, ``has_value`` and ``contains`` need a value, and no other verb
-        may have one
-      - "the page", "the screen" and "a message" are not scopes, so they are removed
-      - a scope must be introduced by a word such as "within", or followed by a kind of
-        container such as "row", so that "not" or "double" cannot pose as one
-      - a control word must be a word for a kind of thing, never "not" or "next to Alice".
-        One written straight after a name is added when the model left it out
-      - the value and the target must not be the wrong way round (``WordOrder``)
-      - a name is partial only when the sentence says so about that name, such as
-        "containing 'Ord'"
-      - a word that picks by position, such as "2nd" or "last", must be part of a name
-      - nothing the sentence says may be lost or changed (``SentenceCoverage``)
-
-    Authors are free to use quotation marks or not. If the model leaves the marks around a
-    name, they are removed here: that is a mistake code can fix, so it costs no second call.
-
-    These are two kinds of finding. A hard rule broken means the reading is never used. A doubt
-    is what the word check objects to, or a word it ignored: ``check_result`` rejects a doubtful
-    reading, and ``review`` hands the doubts to a person instead.
+      - every name and control word is in the sentence, as whole words
+      - the value is in the sentence exactly, including case, and is there only when the verb
+        takes one
+      - every word of the sentence is in some part of the reading (new readings only)
+      - an action says which words asked for it
+      - a condition's value and target are not the wrong way round (``WordOrder``)
 
     With several readings, one that breaks a rule is rejected and the rest are kept. Only when
-    every reading is invalid does the checker raise.
+    every reading is invalid does the checker raise. A best reading of "unsupported" ends the
+    step whatever the others say: a fallback must not do what the author did not ask for.
     """
-
-    # Comparisons no verb can express, such as "!=" and ">". Read without them, "Total > 5"
-    # would become "Total is 5".
-    _COMPARISON = re.compile(r"!=|>=|<=|==|\u2260|\u2265|\u2264|(?<!\S)[<>=](?!\S)")
 
     # Characters that wrap a name in the author's sentence but are not part of the name.
     _QUOTES = "\"'`\u2018\u2019\u201c\u201d"
 
-    # Scopes that only mean "here" or name what is being looked for, so they narrow nothing.
-    _NOT_REGIONS = frozenset({"message", "page", "screen", "text"})
+    def check(self, raw: str, drafts: DraftParseResult) -> ParseResult:
+        """The valid readings, best first. Raises ``InstructionError`` if none is valid."""
+        kept, rejected = self._sort(raw, drafts)
+        instructions = dict.fromkeys(instruction for _, instruction in kept)
+        return ParseResult(tuple(instructions), tuple(rejected))
 
-    # What comes before a region's name, as in "within the Login dialog".
-    _INTRODUCES_SCOPE = (
-        r"\b(at|for|from|in|inside|of|on|under|within)\s+((a|an|my|our|the|this)\s+)?"
-    )
+    def valid_drafts(self, raw: str, drafts: DraftParseResult) -> list[DraftInstruction]:
+        """The drafts that pass, best first, to be saved. Raises as ``check`` does."""
+        return [draft for draft, _ in self._sort(raw, drafts)[0]]
 
-    # Words that say a name is only a fragment.
-    _PARTIAL_CUES = (
-        r"\b(contain|containing|contains|start|starting|starts|begin|"
-        r"beginning|begins|end|ending|ends|like|partial)\b"
-    )
+    def check_saved(self, raw: str, drafts: DraftParseResult) -> ParseResult:
+        """Saved readings as instructions. Their words were accounted for when they were new."""
+        self._refuse_unsupported(raw, drafts)
+        return ParseResult(
+            tuple(self._instruction(raw, draft, is_new=False) for draft in drafts.readings)
+        )
 
-    # What may stand between such a word and the fragment, as in "starting with the text".
-    _BEFORE_FRAGMENT = r"\s+((a|an|in|of|text|the|with|word|words)\s+)*[\"'\u2018\u201c]?"
+    @staticmethod
+    def _refuse_unsupported(raw: str, drafts: DraftParseResult) -> None:
+        """Raise ``InstructionError`` with the model's reason when it says no verb fits."""
+        best = drafts.readings[0]
+        if best.action == "unsupported":
+            raise InstructionError(raw, [f"not supported: {best.reason or 'no action does this.'}"])
 
-    # Words that follow a name without saying what kind of thing it is.
-    _NOT_KINDS = frozenset({"message", "page", "screen", "text"})
-
-    # Which words a sentence of this kind may use outside its names and value.
-    _coverage: SentenceCoverage
-    # Tells a swapped value and target.
-    _order: WordOrder
-
-    def __init__(self, coverage: SentenceCoverage = ACT_COVERAGE) -> None:
-        """Check sentences of the kind ``coverage`` describes."""
-        self._coverage = coverage
-        self._order = WordOrder(is_condition=coverage.is_condition, kinds=Vocabulary.KINDS)
-
-    def check_result(self, raw: str, drafts: DraftParseResult) -> ParseResult:
-        """Return the valid readings, best first. Raises ``InstructionError`` if none is valid."""
-        valid: list[Instruction] = []
-        rejected: list[str] = []
-        for number, draft in enumerate(drafts.readings, start=1):
-            try:
-                instruction = self.check_instruction(raw, draft)
-            except InstructionError as error:
-                rejected.extend(f"reading {number}: {problem}" for problem in error.problems)
-                continue
-            if instruction not in valid:
-                valid.append(instruction)
-        if not valid:
-            raise InstructionError(raw, rejected)
-        return ParseResult(tuple(valid), tuple(rejected))
-
-    def check_instruction(self, raw: str, draft: DraftInstruction) -> Instruction:
-        """One reading as an instruction. Raises ``InstructionError`` on a problem or a doubt."""
-        instruction, doubts = self.assess(raw, draft)
-        if doubts:
-            raise InstructionError(raw, doubts)
-        return instruction
-
-    def review(
+    def _sort(
         self, raw: str, drafts: DraftParseResult
-    ) -> tuple[list[DraftInstruction], list[str]]:
-        """The readings worth saving, and why a person must look before they run.
-
-        When some reading raises no doubt, only such readings are kept and the list is empty.
-        Otherwise every reading that passes the hard rules is kept, with its doubts. Raises
-        ``InstructionError`` when none passes them.
-        """
-        clean: list[DraftInstruction] = []
-        doubtful: list[DraftInstruction] = []
-        reasons: list[str] = []
+    ) -> tuple[list[tuple[DraftInstruction, Instruction]], list[str]]:
+        """The drafts that pass, each with its instruction, and what is wrong with the rest."""
+        self._refuse_unsupported(raw, drafts)
+        kept: list[tuple[DraftInstruction, Instruction]] = []
         rejected: list[str] = []
         for number, draft in enumerate(drafts.readings, start=1):
             try:
-                instruction, doubts = self.assess(raw, draft)
+                kept.append((draft, self._instruction(raw, draft, is_new=True)))
             except InstructionError as error:
                 rejected.extend(f"reading {number}: {problem}" for problem in error.problems)
-                continue
-            doubts = doubts + [f"the word {word!r} is ignored" for word in instruction.ignored]
-            if doubts:
-                doubtful.append(draft)
-                reasons.extend(doubts)
-            else:
-                clean.append(draft)
-        if clean:
-            return clean, []
-        if not doubtful:
+        if not kept:
             raise InstructionError(raw, rejected)
-        return doubtful, list(dict.fromkeys(reasons))
+        return kept, rejected
 
-    def accept(self, raw: str, drafts: DraftParseResult) -> ParseResult:
-        """Saved readings as instructions: hard rules only, their doubts already dealt with."""
-        readings = tuple(self.assess(raw, draft)[0] for draft in drafts.readings)
-        return ParseResult(readings)
+    def _instruction(self, raw: str, draft: DraftInstruction, *, is_new: bool) -> Instruction:
+        """One reading as an instruction. Raises ``InstructionError`` listing every problem."""
+        if draft.action == "unsupported" or draft.target is None:
+            raise InstructionError(raw, ["it names no action and target."])
+        sentence = Sentence(raw)
+        target = self._clean(draft.target)
+        scopes = [self._clean(scope) for scope in draft.scopes]
 
-    def assess(self, raw: str, draft: DraftInstruction) -> tuple[Instruction, list[str]]:
-        """One reading as an instruction, with what the word check doubts about it.
-
-        Raises ``InstructionError``, listing the problems, when a hard rule is broken.
-        """
-        problems: list[str] = []
-        sentence = self._fold(raw)
-        target = self._with_kind(self._clean(draft.target), sentence)
-        scopes = [self._with_kind(self._clean(scope), sentence) for scope in draft.scopes]
-        # "on the page" means here, so it is not a region to look inside.
-        scopes = [scope for scope in scopes if scope.text.casefold() not in self._NOT_REGIONS]
-
-        self._check_element("target", target, sentence, problems)
+        problems = self._element_problems("target", target, sentence)
         for scope in scopes:
-            self._check_element("scope", scope, sentence, problems)
-            if self._fold(scope.text) in sentence:
-                self._check_introduced(scope.text, sentence, problems)
-        self._check_value(raw, draft, problems)
-        self._check_comparisons(sentence, [target, *scopes], draft.value, problems)
-        if draft.value and self._order.is_swapped(
-            sentence, self._fold(target.text), self._fold(draft.value)
-        ):
-            problems.append(
-                f"the value {draft.value!r} and the target {target.text!r} are the wrong way round."
-            )
-        doubts: list[str] = []
-        ignored: tuple[str, ...] = ()
-        if not problems:
-            elements = [target, *scopes]
-            names = [element.text for element in elements]
-            names += [element.control for element in elements if element.control]
-            report = self._coverage.check(raw, draft.action, names, draft.value)
-            problems += report.refusals
-            doubts += report.problems
-            ignored = report.ignored
-
+            problems += self._element_problems("scope", scope, sentence)
+        problems += self._value_problems(draft, target, sentence)
+        if is_new:
+            problems += self._word_problems(draft, [target, *scopes], sentence)
         if problems:
             raise InstructionError(raw, problems)
-        instruction = Instruction(
+        return Instruction(
             action=draft.action,
-            target=self._to_element(target, sentence),
-            scopes=tuple(self._to_element(scope, sentence) for scope in scopes),
+            target=self._element(target),
+            scopes=tuple(self._element(scope) for scope in scopes),
             value=draft.value,
             source=raw,
-            ignored=ignored,
-        )
-        return instruction, doubts
-
-    def _clean(self, element: DraftElement) -> DraftElement:
-        """Remove one pair of surrounding quotation marks from the name and the control word."""
-        control = self._strip_quotes(element.control) if element.control is not None else None
-        return element.model_copy(
-            update={"text": self._strip_quotes(element.text), "control": control or None}
+            asked_by=tuple(draft.asked_by),
+            ignored=tuple(draft.ignored),
         )
 
-    def _with_kind(self, element: DraftElement, sentence: str) -> DraftElement:
-        """Add the kind of thing written straight after the name, when the model left it out.
-
-        "click the Save button" read without "button" would click a link called Save.
-        """
-        if element.control is not None or not element.text.strip():
-            return element
-        name = re.escape(self._fold(element.text))
-        found = re.search(rf"(?<![\w-]){name}(?![\w-])[\"'\u2019\u201d]?", sentence)
-        if not found:
-            return element
-        kinds: list[str] = []
-        for word in sentence[found.end() :].split():
-            bare = word.rstrip(".,;:!?").replace("-", "")
-            if bare not in Vocabulary.KINDS or bare in self._NOT_KINDS:
-                break
-            kinds.append(word.rstrip(".,;:!?"))
-            if word != word.rstrip(".,;:!?"):
-                break
-        return element.model_copy(update={"control": " ".join(kinds) or None})
-
-    def _check_element(
-        self, label: str, element: DraftElement, sentence: str, problems: list[str]
-    ) -> None:
-        """An element's name, and its control word if it has one, must be wording from the sentence."""
-        fragment = element.partial and self._is_called_partial(element.text, sentence)
-        self._check_name(label, element.text, sentence, problems, fragment=fragment)
-        if element.control is None:
-            return
-        self._check_name(f"{label}'s control word", element.control, sentence, problems)
-        others = [
-            word
-            for word in element.control.casefold().split()
-            if word.replace("-", "") not in Vocabulary.KINDS
-        ]
-        if others:
-            problems.append(
-                f"the {label}'s control word {element.control!r} is not a kind of thing."
-            )
-
-    def _check_name(
-        self,
-        label: str,
-        text: str,
-        sentence: str,
-        problems: list[str],
-        *,
-        fragment: bool = False,
-    ) -> None:
-        """A name must be non-empty and whole words from the sentence, unless a ``fragment``."""
-        if not text.strip():
+    @staticmethod
+    def _element_problems(label: str, element: DraftElement, sentence: Sentence) -> list[str]:
+        """An element's name, and its control word if it has one, must be in the sentence."""
+        problems = []
+        if not element.text:
             problems.append(f"the {label} is empty.")
-        elif not self._is_written(self._fold(text), sentence, fragment=fragment):
+        elif not sentence.has_name(element.text, fragment=element.partial):
             problems.append(
-                f"the {label} {text!r} is not wording from the instruction. "
+                f"the {label} {element.text!r} is not wording from the instruction. "
                 "Copy it exactly, and do not invent or correct names."
             )
-
-    def _check_comparisons(
-        self,
-        sentence: str,
-        elements: list[DraftElement],
-        value: str | None,
-        problems: list[str],
-    ) -> None:
-        """A comparison sign outside the names and the value asks for something no verb does."""
-        rest = sentence
-        for written in [value or "", *(element.text for element in elements)]:
-            if written:
-                rest = rest.replace(self._fold(written), " ")
-        found = self._COMPARISON.search(rest)
-        if found:
-            problems.append(f"comparing with {found[0]!r} is not supported.")
-
-    def _check_introduced(self, scope: str, sentence: str, problems: list[str]) -> None:
-        """The sentence must present the scope's words as a region."""
-        name = re.escape(self._fold(scope))
-        quote = "[\"'\u2018\u2019\u201c\u201d]?"
-        containers = "|".join(sorted(Vocabulary.CONTAINERS))
-        # "within the section containing Alice" introduces Alice.
-        described = rf"(({'|'.join(sorted(Vocabulary.KINDS))})\s+)?"
-        fragment = rf"(({self._PARTIAL_CUES})\s+)?"
-        before = rf"{self._INTRODUCES_SCOPE}{described}{fragment}{quote}{name}(?!\w)"
-        after = rf"(?<!\w){name}{quote}\s+({containers})\b"
-        if not re.search(before, sentence) and not re.search(after, sentence):
+        if element.control and not sentence.has_name(element.control):
             problems.append(
-                f"the sentence does not present {scope!r} as a region. Words such as "
-                "within or in introduce one."
+                f"the {label}'s control word {element.control!r} is not wording from the "
+                "instruction."
             )
-
-    def _is_called_partial(self, name: str, sentence: str) -> bool:
-        """True when the sentence says this name is only a fragment."""
-        written = re.escape(self._fold(name))
-        return bool(re.search(self._PARTIAL_CUES + self._BEFORE_FRAGMENT + written, sentence))
+        return problems
 
     @staticmethod
-    def _is_written(name: str, sentence: str, *, fragment: bool) -> bool:
-        """True when the name is in the sentence and, unless a fragment, is not cut out of a word."""
-        if fragment:
-            return name in sentence
-        pattern = rf"(?<![\w\-+#]){re.escape(name)}(?![\w\-+#%])"
-        return re.search(pattern, sentence) is not None
-
-    def _to_element(self, draft: DraftElement, sentence: str) -> Element:
-        """The checked draft element as the Element the rest of the pipeline uses."""
-        partial = draft.partial and self._is_called_partial(draft.text, sentence)
-        return Element(draft.text, control=draft.control, partial=partial)
+    def _value_problems(
+        draft: DraftInstruction, target: DraftElement, sentence: Sentence
+    ) -> list[str]:
+        """The value must be there when the verb takes one, absent otherwise, and exact."""
+        verb, value = draft.action, draft.value
+        if verb not in VERBS_WITH_VALUE:
+            return [] if value is None else [f"{verb} takes no value, but {value!r} was given."]
+        if not value:
+            return [f"{verb} needs a value, and none was given."]
+        if not sentence.has_value(value):
+            problem = f"the value {value!r} does not appear exactly in the instruction."
+            return [f"{problem} Copy it exactly, including case."]
+        names = Sentence.fold(target.text), Sentence.fold(value)
+        if verb in CONDITIONS and WordOrder.is_swapped(sentence.folded, *names):
+            return [f"the value {value!r} and the target {target.text!r} are the wrong way round."]
+        return []
 
     @staticmethod
-    def _check_value(raw: str, draft: DraftInstruction, problems: list[str]) -> None:
-        """The value must be present when the verb takes one, absent otherwise, and exact."""
-        needs_value = draft.action in VERBS_WITH_VALUE
-        if needs_value and not draft.value:
-            problems.append(f"{draft.action} needs a value, and none was given.")
-        elif not needs_value and draft.value is not None:
-            problems.append(f"{draft.action} takes no value, but {draft.value!r} was given.")
-        elif draft.value is not None and not DraftChecker._is_whole_in(draft.value, raw):
+    def _word_problems(
+        draft: DraftInstruction, elements: list[DraftElement], sentence: Sentence
+    ) -> list[str]:
+        """Every word of the sentence must be in the reading, and none made up."""
+        problems = []
+        if draft.action in ACTS and not draft.asked_by:
+            problems.append(f"asked_by is empty: nothing in the sentence asks for {draft.action}.")
+        invented = sentence.unwritten([*draft.asked_by, *draft.ignored])
+        if invented:
+            problems.append(f"{' '.join(invented)!r} is not wording from the instruction.")
+        parts = [element.text for element in elements]
+        parts += [element.control for element in elements if element.control]
+        parts += [draft.value] if draft.value else []
+        missing = sentence.unaccounted(parts, draft.asked_by, draft.ignored)
+        if missing:
             problems.append(
-                f"the value {draft.value!r} does not appear exactly in the instruction. "
-                "Copy it exactly, including case."
+                f"these words are in no part of the reading: {', '.join(map(repr, missing))}. "
+                "List them in ignored only if they change nothing about what is asked. If they "
+                "do and no action allows for them, answer unsupported."
             )
+        return problems
 
-    @staticmethod
-    def _is_whole_in(value: str, raw: str) -> bool:
-        """True when the value is written in the sentence and not cut out of something longer.
-
-        "5" is not a value of "Balance is -5" or of "Total is £5".
-        """
-        pattern = rf"(?<![\w\-+\u00a3$\u20ac.,]){re.escape(value)}(?![\w%]|[.,]\d)"
-        return re.search(pattern, raw) is not None
+    @classmethod
+    def _clean(cls, element: DraftElement) -> DraftElement:
+        """Remove quotation marks left around the name and the control word."""
+        control = cls._strip_quotes(element.control or "")
+        return element.model_copy(
+            update={"text": cls._strip_quotes(element.text), "control": control or None}
+        )
 
     @classmethod
     def _strip_quotes(cls, text: str) -> str:
@@ -347,6 +178,6 @@ class DraftChecker:
         return stripped
 
     @staticmethod
-    def _fold(text: str) -> str:
-        """Lower-case the text and collapse runs of whitespace, for a lenient name comparison."""
-        return " ".join(text.split()).casefold()
+    def _element(draft: DraftElement) -> Element:
+        """The checked draft element as the Element the rest of the pipeline uses."""
+        return Element(draft.text, control=draft.control, partial=draft.partial)

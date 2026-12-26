@@ -1,6 +1,6 @@
 """Does the real model read ordinary sentences the way an author means them?
 
-Scripted tests cannot answer that. Run this after changing a prompt, the word check or the
+Scripted tests cannot answer that. Run this after changing a prompt or the
 model::
 
     $env:PLAINWRIGHT_LIVE = "1"; uv run pytest tests/live/test_phrasings.py
@@ -33,6 +33,21 @@ UNDERSTOOD = [
     (ACT, "clear the Search field", "clear", "search", None),
     (ACT, "go to the Settings tab", "click", "settings", None),
     (ACT, "type {password} into Password", "type", "password", "{password}"),
+    (ACT, "navigate to Settings", "click", "settings", None),
+    (ACT, "submit the Login form", "click", "login", None),
+    (ACT, "populate First Name with Ada", "type", "first name", "Ada"),
+    (ACT, "key in Ada for First Name", "type", "first name", "Ada"),
+    (ACT, "accept Terms and conditions", "check", "terms and conditions", None),
+    (ACT, "opt out of Marketing", "uncheck", "marketing", None),
+    (ACT, "blank out the Search field", "clear", "search", None),
+    (ACT, "click Save straight away", "click", "save", None),
+    (ACT, "delete Account", "click", "delete account", None),
+    (ACT, "cancel Order", "click", "cancel order", None),
+    (SAY, "Save is locked", "disabled", "save", None),
+    (SAY, "Save is ready to use", "enabled", "save", None),
+    (SAY, "Loading is done", "hidden", "loading", None),
+    (SAY, "Order confirmed pops up", "visible", "order confirmed", None),
+    (SAY, "Status changes to Paid", "has_value", "status", "Paid"),
     (SAY, "verify that the Welcome message is visible", "visible", "welcome", None),
     (SAY, "the Save button should no longer be greyed out", "enabled", "save", None),
     (SAY, "make sure the Submit button can't be clicked", "disabled", "submit", None),
@@ -58,10 +73,14 @@ QUALIFIED = [
     ("click the Delete button next to Alice", "next"),
     ("do not click Save", "not"),
     ("double click the Save button", "double"),
+    ("hover over Save", "hover"),
+    ("click Save if it is enabled", "if"),
+    ("tick all the boxes", "all"),
+    ("add Ada to the end of Notes", "end"),
 ]
 
 
-# Sentences the word check once let a wrong reading through for. The model's reading must be
+# Sentences once read wrongly. The model's reading must be
 # the verb that is meant, or be refused. None means only a refusal is right.
 NEVER_WRONG = [
     (SAY, "the Save button is missing", "hidden"),
@@ -70,11 +89,10 @@ NEVER_WRONG = [
     (SAY, "Save cannot be clicked", "disabled"),
     (SAY, "the Save button is unavailable", "disabled"),
     (SAY, "Title does not start with Welcome", None),
-    # Right only as the whole value "partially approved": the checker refuses a shorter one.
+    # Right only as the whole value "partially approved".
+    (SAY, "Total is at least 40", None),
     (SAY, "Status is partially approved", "has_value"),
-    (ACT, "delete Account", None),
     (ACT, "avoid clicking Save", None),
-    (ACT, "cancel Order", None),
 ]
 
 

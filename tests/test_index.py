@@ -4,8 +4,6 @@ import pytest
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
-from plainwright.engine.parser import ACT_PARSING
-from plainwright.engine.parser.llm_parser import DraftChecker
 from plainwright.errors import AmbiguousError, InstructionError, NotFoundError
 
 PAGE = """<main>
@@ -76,23 +74,3 @@ async def test_displayed_takes_no_index(browser_page: Page) -> None:
     step = Scripted(browser_page, reading("visible", "Delete")).expect()
     with pytest.raises(InstructionError, match="index="):
         await step.run("Delete is displayed", index=2)
-
-
-@pytest.mark.parametrize("word", ["2nd", "second", "last", "21st"])
-def test_a_position_word_can_never_be_approved(word: str) -> None:
-    """Not a doubt: with saved readings on it is still refused."""
-    drafts = ACT_PARSING.output_type.model_validate(
-        {"readings": [{"action": "click", "target": {"text": "Delete"}}]}
-    )
-    checker = DraftChecker(ACT_PARSING.coverage)
-    for judge in (checker.review, checker.check_result):
-        with pytest.raises(InstructionError, match="index="):
-            judge(f"click the {word} Delete button", drafts)
-
-
-def test_a_position_word_inside_a_name_is_allowed() -> None:
-    """ "First Name" is a label."""
-    drafts = ACT_PARSING.output_type.model_validate(
-        {"readings": [{"action": "click", "target": {"text": "First Name"}}]}
-    )
-    assert DraftChecker(ACT_PARSING.coverage).check_result("click First Name", drafts)

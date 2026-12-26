@@ -2,144 +2,130 @@
 
 from __future__ import annotations
 
-# Bump when the wording changes in a way that could change answers, so traces can be compared.
-PROMPT_VERSION = 6
+from collections.abc import Mapping, Sequence
 
-# How names, control words and readings work, the same for every kind of sentence.
-_SHARED_RULES = """\
+from plainwright.engine.parser.llm_parser.examples import (
+    ACT_EXAMPLES,
+    CONDITION_EXAMPLES,
+    EXTRACT_EXAMPLES,
+    Example,
+)
+from plainwright.engine.parser.verbs import ACTS, CONDITIONS, READS, Verb
+
+
+class PromptWriter:
+    """Writes the prompt for one kind of sentence. The three differ only in what is passed in."""
+
+    # What the model is asked to do.
+    _TASK = """\
+You read one sentence from an automated web test. {purpose}
+Authors write freely. Work out what they mean, however they word it, then break the sentence
+into parts. You copy wording: never add, correct, translate or paraphrase it.
+
+"""
+
+    # How to choose the verb. The list of verbs goes in the middle.
+    _CHOOSE = """\
+action: choose the one whose meaning is what the author wants. No particular word is needed.
+{verbs}
+  unsupported: none of these does all of what is asked
+Never settle for the nearest one. If any part of the request would be lost, answer unsupported,
+with target null and a reason that tells the author what to change. That includes:
+- anything this list does not do, such as hovering, dragging or pressing a key
+- more than one step, or a step that depends on an "if"
+- picking by position ("2nd", "last") or by neighbour ("next to"), unless it is part of a name.
+  For position, the reason says to leave the word out and pass index=, which counts from 1 (-1
+  is the last)
+- a sentence that names no element, such as "click it"
+{advice}
+"""
+
+    # How names, words and readings work, the same for every kind of sentence.
+    _PARTS = """\
+The other parts:
+- target: the element the sentence is about.
+- scopes: the regions the target sits in, in the order written: "in A within B" gives [A, B].
+  The page or the screen itself is not a region. Empty if none is named.
+- value: only for {valued}.
+  Copy it exactly, including case. A placeholder such as {{name}} keeps its braces.
+- asked_by: the words that told you which action to choose.
+- ignored: every word that is in none of the other parts. List the small ones too, such as
+  "the" and "within", each once.
+
+Every word of the sentence must be in one of the parts, so that nothing is lost by accident.
+
 The target and every scope have the same three fields:
 - text: the name, exactly as the author wrote it.
-- control: the author's word for the kind of thing it is (button, dropdown, link, tab, dialog,
-  section, message, page...) when they wrote one beside the name. Keep it out of the text. null if there is
-  none.
+- control: the author's word for the kind of thing it is (button, dropdown, link, dialog, row...)
+  when they wrote one beside the name. Keep it out of the text. null if there is none.
 - partial: true only when the author says the name is a fragment ("containing", "starts with").
 
-Rules:
-- Authors may or may not use quotation marks. When a name or value is in quotation marks,
-  return everything inside them, without the marks.
-- Otherwise copy the shortest wording that names the thing, as written. Do not drop words that
-  belong to the name, and do not add words that do not.
-- Every name, control word and value you return must appear in the instruction.
+Names:
+- Authors may or may not use quotation marks. When a name or value is in quotation marks, copy
+  everything inside them, without the marks.
+- Otherwise copy the shortest wording that names the thing. Do not drop words that belong to the
+  name, and do not add words that do not: words about how or when to act are ignored.
 
 Readings:
-- Give one to three readings, the most likely first.
-- Give more than one only when the wording is genuinely open: where a name ends, or whether a
-  word belongs to the name or is a control word or a region. Otherwise give exactly one.
-- Each extra reading must differ from the others in its target, scopes or control words. Do
-  not pad with trivial variants.
+- Give exactly one, unless it is genuinely open where a name ends, or whether a word belongs to
+  the name, is a control word or is a region. Then give up to three, the most likely first.
+- Each must differ from the others in its target, scopes or control words.
+
+Examples (the sentence, then its readings; null and empty parts are left out):
 
 """
 
-PARSE_INSTRUCTIONS = (
-    """\
-You read one instruction for an automated web test and break it into parts.
-You copy wording. You never add, correct, translate or paraphrase it.
+    @classmethod
+    def write(
+        cls, purpose: str, verbs: Mapping[str, Verb], advice: str, examples: Sequence[Example]
+    ) -> str:
+        """The whole prompt."""
+        meanings = "\n".join(f"  {name}: {verb.meaning}" for name, verb in verbs.items())
+        valued = ", ".join(name for name, verb in verbs.items() if verb.takes_value)
+        return (
+            cls._TASK.format(purpose=purpose)
+            + cls._CHOOSE.format(verbs=meanings, advice=advice)
+            + cls._PARTS.format(valued=valued or "actions that take one, which is none here")
+            + "\n\n".join(example.render() for example in examples)
+            + "\n"
+        )
 
-Each reading has these parts:
-- action: click, type, select, check, uncheck (untick, turn off) or clear (empty a field).
-- target: the element to act on.
-- scopes: the regions the target sits in, in the order written. Words such as within, in,
-  under, inside and on introduce a region. "in A within B" gives [A, B]. The order does not
-  matter. Empty if the sentence names no region.
-- value: for type, the text to type; for select, the option to choose. Copy it exactly,
-  including case. null for every other action.
 
-"""
-    + _SHARED_RULES
-    + """\
-Examples (instruction, then the readings):
-click save changes within billing
-  1. action=click; target={text: "save changes"}; scopes=[{text: "billing"}]
-type Ada into first name within individual 2 within applicant details
-  1. action=type; target={text: "first name"}; value="Ada";
-     scopes=[{text: "individual 2"}, {text: "applicant details"}]
-click the login button in the login dialog
-  1. action=click; target={text: "login", control: "button"};
-     scopes=[{text: "login", control: "dialog"}]
-select Mrs from the title dropdown
-  1. action=select; target={text: "title", control: "dropdown"}; value="Mrs"
-check subscribed
-  1. action=check; target={text: "subscribed"}
-click the item containing Order #
-  1. action=click; target={text: "Order #", control: "item", partial: true}
-type "Ada Lovelace" into "Full name"
-  1. action=type; target={text: "Full name"}; value="Ada Lovelace"
-click continue within application form
-  1. action=click; target={text: "continue"}; scopes=[{text: "application form"}]
-  2. action=click; target={text: "continue"}; scopes=[{text: "application", control: "form"}]
-"""
+# Bump when the wording, the verbs or the examples change in a way that could change answers, so
+# token use and saved readings can be compared.
+PROMPT_VERSION = 7
+CONDITION_PROMPT_VERSION = 3
+EXTRACT_PROMPT_VERSION = 2
+
+PARSE_INSTRUCTIONS = PromptWriter.write(
+    "It says what to do on the page.",
+    ACTS,
+    """
+When the page would settle it but the sentence does not:
+- "set X to Y" is type, unless a word such as option or dropdown says X is a list.
+- When the verb may be part of a button's name ("delete Account", "cancel Order"), click, and
+  keep the verb in the name. Never click the thing that would be deleted or cancelled.
+- Adding to what a field already holds is unsupported, because type replaces it.
+""",
+    ACT_EXAMPLES,
 )
 
-# Bump when the condition prompt changes.
-CONDITION_PROMPT_VERSION = 2
-
-CONDITION_INSTRUCTIONS = (
+CONDITION_INSTRUCTIONS = PromptWriter.write(
+    "It says what should be true of the page.",
+    CONDITIONS,
     """\
-You read one sentence from an automated web test that says what should be true on the page,
-and break it into parts. You copy wording. You never add, correct, translate or paraphrase it.
+- a comparison such as "more than", "at least", "!=" or ">", or a count
 
-Each reading has these parts:
-- action: the condition. One of:
-    visible    something is shown, appears or is displayed
-    hidden     something is gone, disappears, is not shown
-    enabled    a control can be used
-    disabled   a control cannot be used
-    checked    a checkbox, radio button or switch is on
-    unchecked  it is off
-    has_value  the element's value or text is exactly the expected one
-    contains   the expected text is part of the element's value or text
-    not_has_value  the value or text is something other than the given one
-    not_contains   the given text is not part of the value or text
-    empty      a field has nothing in it
-    not_empty  a field has something in it
-- target: the element the condition is about. When the sentence only says that some text is
-  shown or gone, that text is the target.
-- scopes: the regions the target sits in. Words such as within, in, under, inside and on
-  introduce a region. Empty if the sentence names no region.
-- value: for has_value, not_has_value, contains and not_contains, the text given. null for every
-  other condition.
-
-"""
-    + _SHARED_RULES
-    + """\
-Examples (sentence, then the readings):
-the Save button is disabled
-  1. action=disabled; target={text: "Save", control: "button"}
-"Username is required" is displayed
-  1. action=visible; target={text: "Username is required"}
-the loading message has disappeared
-  1. action=hidden; target={text: "loading", control: "message"}
-First Name within Individual 2 is Ada
-  1. action=has_value; target={text: "First Name"}; scopes=[{text: "Individual 2"}]; value="Ada"
-the Notes field contains urgent
-  1. action=contains; target={text: "Notes", control: "field"}; value="urgent"
-Remember me is ticked
-  1. action=checked; target={text: "Remember me"}
-"""
+When a sentence could mean two of them:
+- When it only says that some text is shown or gone, that text is the target.
+- "available" means enabled.
+- Something in progress that is done, finished or stopped, such as loading, is hidden.
+- "is", "shows", "reads" and "says" with a value mean has_value, which is stricter than contains.
+- Work out double negatives: "no longer disabled" is enabled.
+""",
+    CONDITION_EXAMPLES,
 )
 
-# Bump when the extract prompt changes.
-EXTRACT_PROMPT_VERSION = 1
-
-EXTRACT_INSTRUCTIONS = (
-    """\
-You read one sentence from an automated web test that asks for a value on the page, and break
-it into parts. You copy wording. You never add, correct, translate or paraphrase it.
-
-Each reading has these parts:
-- action: always read.
-- target: the element whose value or text is wanted.
-- scopes: the regions the target sits in. Words such as within, in, under, inside and on
-  introduce a region. Empty if the sentence names no region.
-- value: always null.
-
-"""
-    + _SHARED_RULES
-    + """\
-Examples (sentence, then the readings):
-get the First Name within Individual 1
-  1. action=read; target={text: "First Name"}; scopes=[{text: "Individual 1"}]
-read the value of the Sort by dropdown
-  1. action=read; target={text: "Sort by", control: "dropdown"}
-"""
+EXTRACT_INSTRUCTIONS = PromptWriter.write(
+    "It asks for a value on the page.", READS, "", EXTRACT_EXAMPLES
 )

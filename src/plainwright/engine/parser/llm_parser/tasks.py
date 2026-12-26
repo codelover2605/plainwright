@@ -4,12 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plainwright.engine.parser.llm_parser.coverage import (
-    ACT_COVERAGE,
-    CONDITION_COVERAGE,
-    READ_COVERAGE,
-    SentenceCoverage,
-)
 from plainwright.engine.parser.llm_parser.draft import (
     DraftConditionResult,
     DraftParseResult,
@@ -39,28 +33,28 @@ class ParsingTask:
     instructions: str
     # The version of those instructions.
     prompt_version: int
-    # Which words such a sentence may use outside its names and value.
-    coverage: SentenceCoverage
 
 
 ACT_PARSING = ParsingTask(
-    "act", "parse", DraftParseResult, PARSE_INSTRUCTIONS, PROMPT_VERSION, ACT_COVERAGE
+    kind="act",
+    stage="parse",
+    output_type=DraftParseResult,
+    instructions=PARSE_INSTRUCTIONS,
+    prompt_version=PROMPT_VERSION,
 )
 
 CONDITION_PARSING = ParsingTask(
-    "condition",
-    "parse-condition",
-    DraftConditionResult,
-    CONDITION_INSTRUCTIONS,
-    CONDITION_PROMPT_VERSION,
-    CONDITION_COVERAGE,
+    kind="condition",
+    stage="parse-condition",
+    output_type=DraftConditionResult,
+    instructions=CONDITION_INSTRUCTIONS,
+    prompt_version=CONDITION_PROMPT_VERSION,
 )
 
 EXTRACT_PARSING = ParsingTask(
-    "extract",
-    "parse-extract",
-    DraftReadResult,
-    EXTRACT_INSTRUCTIONS,
-    EXTRACT_PROMPT_VERSION,
-    READ_COVERAGE,
+    kind="extract",
+    stage="parse-extract",
+    output_type=DraftReadResult,
+    instructions=EXTRACT_INSTRUCTIONS,
+    prompt_version=EXTRACT_PROMPT_VERSION,
 )

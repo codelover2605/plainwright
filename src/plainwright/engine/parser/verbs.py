@@ -1,7 +1,8 @@
 """What an instruction can ask for: an action, a condition or a read.
 
-Each verb is described once, in ``ACTS`` or ``CONDITIONS``. The ``Literal`` types give the
-model's schema, and a test keeps them and the tables in step.
+Each verb is described once, by its effect and never by the words that ask for it. The prompt
+is written from these tables, so to teach the model a verb, describe it better here. The
+``Literal`` types give the model's schema, and a test keeps them and the tables in step.
 """
 
 from __future__ import annotations
@@ -12,23 +13,18 @@ from typing import Literal, get_args
 
 @dataclass(frozen=True)
 class Verb:
-    """One verb, and how a sentence is allowed to ask for it."""
+    """One verb."""
 
+    # What it does, or what it says is true, as the model is told.
+    meaning: str
     # True when it needs a value: the text to type, the option, or what is expected.
     takes_value: bool = False
-    # True when it says that something is not so.
-    is_negative: bool = False
-    # Words of which the sentence must use at least one. Empty when none is needed.
-    needs: str = ""
-    # Words that, when the sentence uses them, require a verb that also claims them.
-    claims: str = ""
 
 
-# The verbs that act on an element. The single source for the parser's schema and its checks.
+# The verbs that act on an element.
 ActVerb = Literal["click", "type", "select", "check", "uncheck", "clear"]
 
-# What a wait or an assert can ask of an element. "has_value" means the element's value or text
-# equals the expected one, and "contains" means the expected one is part of it.
+# What a wait or an assert can ask of an element.
 CheckVerb = Literal[
     "visible",
     "hidden",
@@ -44,79 +40,43 @@ CheckVerb = Literal[
     "not_empty",
 ]
 
+# The one verb of an extract sentence.
+ReadVerb = Literal["read"]
+
+# What the model answers when no verb does what the sentence asks.
+Unsupported = Literal["unsupported"]
+
 ACTS: dict[str, Verb] = {
-    "click": Verb(
-        claims="check choose click select",
-        needs="check choose click clicks follow go hit open opens pick press presses push select tap taps toggle",
-    ),
-    "type": Verb(
-        takes_value=True,
-        claims="enter type",
-        needs="enter enters fill input put set type types write",
-    ),
-    "select": Verb(
-        takes_value=True,
-        claims="choose select",
-        needs="choose chooses pick picks select selects set",
-    ),
-    "check": Verb(
-        needs="check enable mark select switch tick turn", claims="check choose select tick"
-    ),
-    "uncheck": Verb(needs="deselect off uncheck untick", claims="deselect off uncheck untick"),
-    "clear": Verb(needs="clear empty erase wipe", claims="clear empty erase wipe"),
+    "click": Verb("press, open or follow something: a button, link, tab, menu item or card"),
+    "type": Verb("replace what is in a field with the given text", takes_value=True),
+    "select": Verb("choose the given option from a list or dropdown", takes_value=True),
+    "check": Verb("leave a checkbox, radio button or switch turned on"),
+    "uncheck": Verb("leave a checkbox or switch turned off"),
+    "clear": Verb("leave a field with nothing in it"),
 }
 
 CONDITIONS: dict[str, Verb] = {
-    "visible": Verb(
-        claims="available begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts"
-    ),
-    "hidden": Verb(
-        is_negative=True,
-        claims="available begin beginning begins contain containing contains end ending ends include includes including mention mentions start starting starts",
-    ),
-    "enabled": Verb(
-        needs="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
-        claims="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
-    ),
-    "disabled": Verb(
-        is_negative=True,
-        needs="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
-        claims="active available clickable clicked disabled enabled grayed greyed inactive unavailable usable",
-    ),
-    "checked": Verb(
-        needs="checked off on selected ticked unchecked unselected unticked",
-        claims="checked selected ticked unchecked unselected unticked",
-    ),
-    "unchecked": Verb(
-        is_negative=True,
-        needs="checked off on selected ticked unchecked unselected unticked",
-        claims="checked selected ticked unchecked unselected unticked",
-    ),
-    "has_value": Verb(takes_value=True, claims="selected unselected"),
-    "not_has_value": Verb(takes_value=True, is_negative=True, claims="selected unselected"),
-    "contains": Verb(
-        takes_value=True,
-        needs="contain containing contains include includes including mention mentions",
-        claims="contain containing contains include includes including mention mentions",
-    ),
-    "not_contains": Verb(
-        takes_value=True,
-        is_negative=True,
-        needs="contain containing contains include includes including mention mentions",
-        claims="contain containing contains include includes including mention mentions",
-    ),
-    "empty": Verb(needs="blank empty filled", claims="blank empty filled"),
-    "not_empty": Verb(is_negative=True, needs="blank empty filled", claims="blank empty filled"),
+    "visible": Verb("it is on the page for a person to see"),
+    "hidden": Verb("it is not on the page, or no longer is"),
+    "enabled": Verb("a control can be used"),
+    "disabled": Verb("a control cannot be used"),
+    "checked": Verb("a checkbox, radio button or switch is on"),
+    "unchecked": Verb("a checkbox, radio button or switch is off"),
+    "has_value": Verb("its value or text is exactly the given one", takes_value=True),
+    "not_has_value": Verb("its value or text is anything but the given one", takes_value=True),
+    "contains": Verb("the given text is part of its value or text", takes_value=True),
+    "not_contains": Verb("the given text is no part of its value or text", takes_value=True),
+    "empty": Verb("a field has nothing in it"),
+    "not_empty": Verb("a field has something in it"),
 }
+
+READS: dict[str, Verb] = {"read": Verb("return the value or text of one element")}
 
 # The act verbs as a tuple, for membership tests and messages.
 ACT_VERBS: tuple[str, ...] = get_args(ActVerb)
 
 # Conditions about whether something is on the page. They need no single element.
 PRESENCE_VERBS: frozenset[str] = frozenset({"visible", "hidden"})
-
-# The one verb of an extract sentence: read the element's value or text.
-ReadVerb = Literal["read"]
 
 # Verbs that need a value.
 VERBS_WITH_VALUE: frozenset[str] = frozenset(

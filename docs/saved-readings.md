@@ -1,6 +1,8 @@
 # Plan: saved readings
 
-Status: built. This records why. How it works now is in [architecture.md](architecture.md).
+Status: built, then simplified. This records why it was first built. The word lists, the doubts and
+`needs_review` described here are gone: the model now judges the wording. How it works now is in
+[architecture.md](architecture.md).
 
 ## Why
 

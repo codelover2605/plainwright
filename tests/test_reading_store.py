@@ -9,16 +9,16 @@ from plainwright.engine.parser.readings import ReadingStore, SavedReading
 from plainwright.errors import ReadingError
 
 
-def entry(sentence: str, *needs_review: str) -> SavedReading:
+def entry(sentence: str) -> SavedReading:
     """One saved act sentence."""
     readings = [{"action": "click", "target": {"text": "Save"}}]
-    return SavedReading("act", sentence, readings, list(needs_review), "test", 1)
+    return SavedReading("act", sentence, readings, "test", 1)
 
 
 def test_an_entry_comes_back_as_it_was_saved(tmp_path: Path) -> None:
-    """Including what needs review, and unusual characters."""
+    """Including unusual characters."""
     store = ReadingStore(tmp_path / "readings.yaml")
-    saved = entry("click Save: yes #1 \u00a3", "leaves out 'yes'")
+    saved = entry("click Save: yes #1 \u00a3")
     store.put(saved)
     assert store.get("act", saved.sentence) == saved
     assert store.get("condition", saved.sentence) is None

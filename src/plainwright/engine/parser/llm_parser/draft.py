@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from plainwright.engine.parser.verbs import ActVerb, CheckVerb, ReadVerb
+from plainwright.engine.parser.verbs import ActVerb, CheckVerb, ReadVerb, Unsupported
 
 
 class DraftElement(BaseModel):
@@ -24,29 +24,67 @@ class DraftElement(BaseModel):
     # True when the author says the name is only a fragment of the real one.
     partial: bool = Field(
         default=False,
-        description="True only if the author says the name is partial or a fragment, for "
-        "example 'containing' or 'starts with'. Otherwise false.",
+        description="True only if the author says the name is a fragment of a longer one.",
     )
 
 
 class DraftInstruction(BaseModel):
-    """The model's reading of one sentence. It is a draft: code checks it before it is used."""
+    """The model's reading of one sentence. It is a draft: code checks it before it is used.
 
-    # The verb, one of the supported actions.
-    action: ActVerb = Field(description="The action the author wants performed.")
-    # The element to act on.
-    target: DraftElement = Field(description="The element to act on.")
+    The words that asked for the verb come first, so the model finds its evidence before it
+    chooses.
+    """
+
+    # The author's words that ask for the verb.
+    asked_by: list[str] = Field(
+        description="The words of the sentence that say what is asked, copied exactly."
+    )
+    # The verb, or "unsupported".
+    action: ActVerb | Unsupported = Field(
+        description="What is asked, by its meaning. unsupported if no action does all of it."
+    )
+    # The element the verb is about. None only when unsupported.
+    target: DraftElement | None = Field(
+        description="The element the sentence is about. null only when unsupported."
+    )
     # The regions the target sits in, in the order written.
     scopes: list[DraftElement] = Field(
         default_factory=list,
-        description="The regions the element sits in, in the order written. Empty if the "
-        "sentence names no region.",
+        description="The regions the element sits in, in the order written. Empty if none.",
     )
-    # The text to type or the option to select.
+    # The text to type, the option to select or the value expected.
     value: str | None = Field(
         default=None,
-        description="For type and select, the text or option, copied exactly including case. "
-        "null for every other action.",
+        description="The value given for an action that takes one, copied exactly including "
+        "case. Otherwise null.",
+    )
+    # The words that changed nothing.
+    ignored: list[str] = Field(
+        description="Every other word of the sentence, small words included."
+    )
+    # Why no verb fits, for the author.
+    reason: str | None = Field(
+        default=None,
+        description="Only when unsupported: what cannot be done, and how to reword the "
+        "sentence if that would help.",
+    )
+
+
+class DraftCondition(DraftInstruction):
+    """The model's reading of a wait or assert sentence."""
+
+    # The condition, or "unsupported".
+    action: CheckVerb | Unsupported = Field(
+        description="What must be true, by its meaning. unsupported if no condition says all of it."
+    )
+
+
+class DraftRead(DraftInstruction):
+    """The model's reading of an extract sentence."""
+
+    # "read", or "unsupported".
+    action: ReadVerb | Unsupported = Field(
+        description="read, or unsupported if more than one element's text is asked for."
     )
 
 
@@ -57,31 +95,9 @@ class DraftParseResult(BaseModel):
     readings: list[DraftInstruction] = Field(
         min_length=1,
         max_length=3,
-        description="One to three readings of the instruction, most likely first. Give more "
-        "than one only when the wording is genuinely open, for example where a name ends or "
-        "whether a word belongs to the name. Each reading must differ in its target, its scopes "
-        "or its control words. Do not pad with trivial variants.",
+        description="One to three readings, most likely first. More than one only when it is "
+        "genuinely open where a name ends or what a word belongs to.",
     )
-
-
-class DraftCondition(DraftInstruction):
-    """The model's reading of a wait or assert sentence."""
-
-    # The condition, one of the supported ones.
-    action: CheckVerb = Field(description="The condition the sentence is about.")
-    # The expected value, for has_value and contains.
-    value: str | None = Field(
-        default=None,
-        description="For has_value, not_has_value, contains and not_contains, the text given, "
-        "copied exactly including case. null for every other condition.",
-    )
-
-
-class DraftRead(DraftInstruction):
-    """The model's reading of an extract sentence."""
-
-    # Always "read": extracting only ever reads.
-    action: ReadVerb = Field(default="read", description="Always read.")
 
 
 class DraftConditionResult(DraftParseResult):

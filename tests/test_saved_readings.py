@@ -46,21 +46,44 @@ async def test_locked_mode_refuses_a_new_sentence(tmp_path: Path) -> None:
     assert prompts == []
 
 
-async def test_a_doubtful_reading_waits_for_approval(tmp_path: Path) -> None:
-    """It is saved, refused, and runs once the needs_review lines are deleted."""
+async def test_a_reading_never_approved_is_read_again(tmp_path: Path) -> None:
+    """Earlier versions marked a doubtful reading. It must not start running by itself."""
     path = tmp_path / "readings.yaml"
-    parser, _ = saved_parser(path, "record", reading("click", "Save"))
-    with pytest.raises(ReadingError, match="'blue' is ignored"):
-        await parser.parse("click the blue Save button")
-    text = path.read_text()
-    start = text.index("  needs_review:")
-    path.write_text(text[:start] + text[text.index("  recorded:") :])
-    best = (await parser.parse("click the blue Save button")).best
-    assert (best.action, best.target.text, best.ignored) == ("click", "Save", ("blue",))
+    path.write_text(
+        "- {kind: act, sentence: click Save, readings: [{action: click, target: {text: click}}],"
+        " needs_review: [doubt], recorded: {model: m, prompt: 6}}\n"
+    )
+    locked, _ = saved_parser(path, "locked", reading("click", "Save"))
+    with pytest.raises(ReadingError, match="no saved reading"):
+        await locked.parse("click Save")
+    recording, prompts = saved_parser(path, "record", reading("click", "Save"))
+    assert (await recording.parse("click Save")).best.target.text == "Save"
+    assert len(prompts) == 1 and "needs_review" not in path.read_text()
 
 
-async def test_a_reading_that_breaks_a_hard_rule_is_not_saved(tmp_path: Path) -> None:
-    """There is nothing to approve."""
+async def test_an_approved_reading_from_before_still_replays(tmp_path: Path) -> None:
+    """It has no asked_by or ignored, which did not exist."""
+    path = tmp_path / "readings.yaml"
+    path.write_text(
+        "- {kind: act, sentence: click Save now, readings: [{action: click, target: {text: Save}}],"
+        " recorded: {model: m, prompt: 6}}\n"
+    )
+    parser, prompts = saved_parser(path, "locked", reading("click", "Other"))
+    assert (await parser.parse("click Save now")).best.target.text == "Save"
+    assert prompts == []
+
+
+async def test_an_unsupported_sentence_is_not_saved(tmp_path: Path) -> None:
+    """There is nothing to replay."""
+    path = tmp_path / "readings.yaml"
+    parser, _ = saved_parser(path, "record", {"action": "unsupported", "target": None})
+    with pytest.raises(InstructionError, match="not supported"):
+        await parser.parse("hover over Save")
+    assert not path.exists()
+
+
+async def test_an_invalid_reading_is_not_saved(tmp_path: Path) -> None:
+    """An invented name is refused."""
     path = tmp_path / "readings.yaml"
     parser, _ = saved_parser(path, "record", reading("click", "Submit"))
     with pytest.raises(InstructionError):
@@ -68,7 +91,7 @@ async def test_a_reading_that_breaks_a_hard_rule_is_not_saved(tmp_path: Path) ->
     assert not path.exists()
 
 
-async def test_a_hand_edit_is_held_to_the_hard_rules(tmp_path: Path) -> None:
+async def test_a_hand_edit_is_checked(tmp_path: Path) -> None:
     """A reviewer cannot type in a name the sentence does not have."""
     path = tmp_path / "readings.yaml"
     parser, _ = saved_parser(path, "record", reading("click", "Save"))

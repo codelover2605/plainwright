@@ -101,18 +101,20 @@ class Narrower:
         return kept, ""
 
     def longer_labels(self, instruction: Instruction) -> list[str]:
-        """Labels holding the target's name together with a word the reading ignored."""
-        name = " ".join(instruction.target.text.casefold().split())
-        phrases = [
-            phrase
-            for word in instruction.ignored
-            for phrase in (f"{word} {name}", f"{name} {word}")
+        """Labels that are the target's name and a word beside it that the reading left out.
+
+        Only a label standing in for the same kind of element as the name itself counts: a
+        heading called "The Team" is no reason to doubt a link called "Team".
+        """
+        name = self._words_of(instruction.target.text)
+        others = [self._words_of(word) for word in (*instruction.asked_by, *instruction.ignored)]
+        longer = {phrase for word in others for phrase in (f"{word} {name}", f"{name} {word}")}
+        roles = {node.role for node in self._tree.nodes if self._words_of(node.label) == name}
+        found = [
+            node.label
+            for node in self._tree.nodes
+            if node.role in roles and self._words_of(node.label) in longer
         ]
-        found = []
-        for node in self._tree.nodes:
-            label = f" {' '.join((node.label or '').casefold().split())} "
-            if any(f" {phrase} " in label for phrase in phrases):
-                found.append(node.label)
         return list(dict.fromkeys(found))
 
     # --- targets -----------------------------------------------------------------------------
@@ -315,6 +317,11 @@ class Narrower:
         if node.has_ref or parent is None or not parent.has_ref:
             return True
         return matcher.match(parent.label) is None
+
+    @staticmethod
+    def _words_of(text: str | None) -> str:
+        """The text in one case with single spaces."""
+        return " ".join((text or "").casefold().split())
 
     def _is_clickable_thing(self, node: Node, kind: Kind | None) -> bool:
         """True unless the node only heads or holds other things."""

@@ -23,10 +23,8 @@ class SavedReading:
     kind: str
     # The sentence, as the author wrote it.
     sentence: str
-    # The model's readings that passed the hard rules, best first, as plain data.
+    # The model's readings that passed the checks, best first, as plain data.
     readings: list[dict[str, Any]]
-    # Why a person must look before it may run. Empty when it may, or once they have.
-    needs_review: list[str]
     # Which model and prompt version read it.
     model: str
     prompt: int
@@ -43,7 +41,7 @@ class ReadingStore:
     # The note at the top of the file, for whoever opens it.
     _HEADER = (
         "# How each sentence was read. Review changes like code.\n"
-        "# Approve an entry by deleting its needs_review lines. Delete an entry to read it again.\n"
+        "# Delete an entry to have it read again.\n"
     )
     # How long to wait for another process to finish writing, in seconds.
     _LOCK_SECONDS = 10.0
@@ -73,7 +71,11 @@ class ReadingStore:
             self._write([entries[key] for key in sorted(entries)])
 
     def _load(self) -> dict[tuple[str, str], SavedReading]:
-        """Every entry in the file. A file that cannot be understood is an error, not empty."""
+        """Every entry in the file. A file that cannot be understood is an error, not empty.
+
+        An entry an earlier version marked ``needs_review`` was never approved, so it counts as
+        not recorded.
+        """
         if not self._path.is_file():
             return {}
         try:
@@ -83,11 +85,11 @@ class ReadingStore:
                     kind=item["kind"],
                     sentence=item["sentence"],
                     readings=list(item["readings"]),
-                    needs_review=list(item.get("needs_review") or []),
                     model=item["recorded"]["model"],
                     prompt=item["recorded"]["prompt"],
                 )
                 for item in items
+                if not item.get("needs_review")
             ]
         except (yaml.YAMLError, KeyError, TypeError, AttributeError) as error:
             raise ReadingError(f"{self._path} cannot be read: {error!r}") from error
@@ -97,15 +99,14 @@ class ReadingStore:
         """Replace the file with these entries."""
         items = []
         for entry in entries:
-            item: dict[str, Any] = {
-                "kind": entry.kind,
-                "sentence": entry.sentence,
-                "readings": entry.readings,
-            }
-            if entry.needs_review:
-                item["needs_review"] = entry.needs_review
-            item["recorded"] = {"model": entry.model, "prompt": entry.prompt}
-            items.append(item)
+            items.append(
+                {
+                    "kind": entry.kind,
+                    "sentence": entry.sentence,
+                    "readings": entry.readings,
+                    "recorded": {"model": entry.model, "prompt": entry.prompt},
+                }
+            )
         body = yaml.safe_dump(items, sort_keys=False, allow_unicode=True, width=100)
         temporary = self._path.with_name(f"{self._path.name}.{os.getpid()}.tmp")
         temporary.write_text(self._HEADER + body, encoding="utf-8")

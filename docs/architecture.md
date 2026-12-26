@@ -1,8 +1,11 @@
 # How plainwright works
 
 plainwright turns a sentence such as `type Ada into the First Name field within Individual 1`
-into an action on a web page. The author writes free-form English. Code, not the model, decides
-what is allowed to happen.
+into an action on a web page. The author writes free-form English. **The model decides what the
+sentence means. Code checks facts:** what is written in the sentence, and what is on the page.
+
+To tell where a rule belongs, ask whether a new way of saying the same thing would force an edit
+to it. If so, it belongs in the prompt.
 
 ## The four executors
 
@@ -34,7 +37,7 @@ was chosen, the number of looks, the rejected readings, the words that were igno
 the page had stopped changing. With `log_path` or `PLAINWRIGHT_LOG`, `StepLog` writes each
 step, passed or failed, as one line of JSON with its time and tokens.
 
-`act` takes `values={"name": secret}` to fill `{name}` in a sentence. The model and the log see
+Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The model and the log see
 only the placeholder. Password fields are never repeated in a message or returned by extract.
 
 Every step also raises `InstructionError` for a sentence that cannot be read, `AmbiguousError`
@@ -110,6 +113,30 @@ decides what is a label, never the kind word in the sentence.
 Several matches that cannot be told apart are looked at again while there is time, and then
 raise `AmbiguousError`, in all four executors.
 
+## Reading a sentence
+
+The model answers with one to three readings, best first. Each one holds:
+
+| Part | What it is |
+| --- | --- |
+| `asked_by` | the author's words that ask for the verb, such as "navigate to" |
+| `action` | a verb from `verbs.py`, or `unsupported` with a `reason` |
+| `target`, `scopes`, `value` | copied from the sentence |
+| `ignored` | every other word |
+
+`DraftChecker` then checks that names and control words are whole words of the sentence, that the
+value is exact, that every word is in some part, and that a condition's value and target are not
+swapped (`WordOrder`). If no reading passes, the reasons go back to the model once.
+
+`unsupported` ends the step with the model's reason. It is never retried, and no other reading is
+tried in its place.
+
+**What this does not catch:** a model that misunderstands a verb, or lists a word that matters as
+ignored. Both show in the step log and the saved reading, after the step has run.
+
+To fix a misreading, first describe the verb better in `verbs.py` or add an example to
+`examples.py`, then bump the prompt version. Every example is run through the checker by a test.
+
 Not handled yet: picking one of several matches by neighbour ("next to"; for position use
 `index=`), comparisons such as "greater than", and counts.
 
@@ -117,13 +144,10 @@ Not handled yet: picking one of several matches by neighbour ("next to"; for pos
 
 `engine/parser/readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
 
-`DraftChecker` sorts what it finds in two. A **hard rule** broken (an invented name, part of a
-word, an inexact value, a `!=`) means the reading is never saved or run. A **doubt** (whatever
-`SentenceCoverage` objects to, or a word it ignored) is saved in `needs_review` and blocks the
-step until a person deletes it. With saved readings off, a doubt is refused outright.
-
-A replay runs the hard rules again, not the word check, and is kept after the model or prompt
-changes. The picker is not saved, because its answer depends on the page.
+A valid reading is saved and replayed, and is kept after the model or prompt changes. A replay
+checks the names and values again, so a slip in a hand edit is caught. An invalid or unsupported
+reading is not saved. An entry marked `needs_review` by an earlier version counts as not recorded.
+The picker is not saved, because its answer depends on the page.
 
 ## Rules the code keeps
 
@@ -144,35 +168,27 @@ changes. The picker is not saved, because its answer depends on the page.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
 - **A kind word rules things out.** "button" never means a heading, and "dialog" never means a
   named section. Clickable blocks and plain `div` regions are allowed, and so is a link for a
-  button when acting. The table is `kinds.py`.
-- **Words are the author's.** `DraftChecker` rejects a name that is not whole words from the
-  sentence, a control word that is not a kind of thing, a scope that no word such as "within"
-  introduces, and a value cut out of a longer one.
-- **Nothing is lost or changed.** `SentenceCoverage` rejects a reading that drops "within Login",
-  "2nd", "next to Alice" or "not", or turns "close" or "untick" into a click.
-- **An act says what it does.** The sentence must use a word that asks for the verb, so
-  `delete Account` and a bare `Save` are refused.
-- **A condition is understood in full.** Every word after the target's name must be one the
-  checker knows. Before the name, a word that cannot be naming anything ("blue") is ignored
-  and reported. A verb's words are in `verbs.py` and the other lists in `coverage.py`; add one
-  with a test, and a run of `tests/live/test_phrasings.py`.
+  button when acting. The table is `kinds.py`. Any other word, such as "tile", rules nothing out.
+- **Words are the author's.** A name is whole words from the sentence, and a value is exact.
+- **Nothing is lost silently.** Every word is in a name, the value, `asked_by` or `ignored`. The
+  checker does not know what "not" means, only that nothing was said about it.
+- **A name is not cut short.** "delete draft" may not click "draft" while there is also a
+  "Delete draft" of the same role (`Narrower.longer_labels`).
 - **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a
   container, a title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
 - **Symbols the author wrote are part of the name.** "C#" is not "C". A required-field marker
   and a closing full stop or colon are ignored.
-- **What a reading may not do:** swap the value and the target (`WordOrder` reads the linking
-  word), or drop a kind word written straight after a name (`DraftChecker` adds it back).
 - **Position:** `index=` is a step option, never part of a reading or the saved file. It counts
-  the narrowed candidates in page order and skips the picker. A position word left outside every
-  name is a hard rule. The model usually keeps it inside the name ("2nd Delete"), which then fails
-  to match with a hint to use `index=`, so that "Last Name" stays usable. `displayed` and `gone` take no index.
+  the narrowed candidates in page order and skips the picker. The prompt tells the model to answer
+  `unsupported` for a position word, and one kept inside a name ("2nd Delete") fails to match with
+  a hint to use `index=`. `displayed` and `gone` take no index.
 
 ## Where things live
 
 | Package | What it does |
 | --- | --- |
-| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, and `llm_parser/` (draft, prompt, checker, coverage, parser) |
+| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (draft, prompt, examples, sentence, checker, parser) and `readings/` |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, the YAML view, `Offer`, and `llm_picker/` |
@@ -228,8 +244,7 @@ There is no default model, so nothing is billed until one is chosen.
   wording changes, so token use can be compared before and after.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. A request to a real model raises unless the test is a live one.
-  `tests/test_sentence_table.py` tries every verb against ordinary sentences. A pair the checker
-  gets wrong goes in its `KNOWN_GAPS` until fixed.
+  They cannot show whether a real model understands a sentence: only `tests/live/` can.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model and a real site (Swag Labs). It is skipped unless
   `PLAINWRIGHT_LIVE=1`, and its login test reads the demo account from the environment.

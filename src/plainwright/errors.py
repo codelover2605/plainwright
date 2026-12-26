@@ -172,4 +172,4 @@ class ChoiceError(PlainwrightError):
 
 
 class ReadingError(PlainwrightError):
-    """A saved reading cannot be used: not recorded, not yet approved, or the file is broken."""
+    """A saved reading cannot be used: not recorded, or the file is broken."""
