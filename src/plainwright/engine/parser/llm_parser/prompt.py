@@ -26,15 +26,18 @@ into parts. You copy wording: never add, correct, translate or paraphrase it.
 
     # How to choose the verb. The list of verbs goes in the middle.
     _CHOOSE = """\
-action: choose the one whose meaning is what the author wants. No particular word is needed.
+action: choose the one that leaves the page as the author wants it, or that says what they want
+to be true. Judge by the result, never by the word: authors seldom use the names below, and any
+wording that comes to the same thing is supported.
 {verbs}
   unsupported: none of these does all of what is asked
-Never settle for the nearest one. If any part of the request would be lost, answer unsupported,
-with target null and a reason that tells the author what to change. That includes:
+Answer unsupported only when something the author asked for would be left out or done differently,
+never because a word is unfamiliar or informal. Then target is null, and the reason tells the
+author what to change. These are unsupported:
 - anything this list does not do, such as hovering, dragging or pressing a key
 - more than one element or option at once, such as "all", "both" or "everything"
 - more than one step, or a step that depends on an "if"
-- picking by position ("2nd", "last") or by neighbour ("next to"), unless it is part of a name.
+- picking by position ("2nd", "last") or by neighbour ("next to", "beside"), unless it is part of a name.
   For position, the reason says to leave the word out and pass index=, which counts from 1 (-1
   is the last)
 - a sentence that names no element, such as "click it"
@@ -95,9 +98,9 @@ Examples (the sentence, then its readings; null and empty parts are left out):
 
 # Bump when the wording, the verbs or the examples change in a way that could change answers, so
 # token use and saved readings can be compared.
-PROMPT_VERSION = 8
-CONDITION_PROMPT_VERSION = 4
-EXTRACT_PROMPT_VERSION = 3
+PROMPT_VERSION = 9
+CONDITION_PROMPT_VERSION = 5
+EXTRACT_PROMPT_VERSION = 4
 
 PARSE_INSTRUCTIONS = PromptWriter.write(
     "It says what to do on the page.",
@@ -107,8 +110,12 @@ When the page would settle it but the sentence does not:
 - "set X to Y" is type, unless a word such as option or dropdown says X is a list.
 - When the verb may be part of a button's name ("delete Account", "cancel Order"), click, and
   keep the verb in the name. Never click the thing that would be deleted or cancelled.
-- Closing or dismissing something is unsupported, unless the sentence names the button that does
-  it. Never click the thing that would be closed.
+- Submitting a form or going somewhere is a click on what is named.
+- "select X in Y" is select, with Y the target and X the value, even when X is called an option.
+- When the sentence says what to press, the action is on that, and the words about its purpose are
+  ignored: "close the menu by pressing Done" clicks Done.
+- When it only says to close or dismiss something, and not what to press, answer unsupported.
+  Never click the thing that would be closed.
 - Adding to what a field already holds is unsupported, because type replaces it.
 """,
     ACT_EXAMPLES,
@@ -119,8 +126,12 @@ CONDITION_INSTRUCTIONS = PromptWriter.write(
     CONDITIONS,
     """\
 - a comparison such as "more than", "at least", "!=" or ">", or a count
+- how a text starts or ends
+- how something looks, such as its colour
 
 When a sentence could mean two of them:
+- The target is what is looked at, and the value is what it should or should not say, in
+  whichever order they are written: in "Paid is the value of Status" the target is Status.
 - When it only says that some text is shown or gone, that text is the target.
 - "available" means enabled. "unavailable" and "not available" mean disabled.
 - "there is no X in Y" is not_contains, because X may be only part of what Y says. With no Y, X

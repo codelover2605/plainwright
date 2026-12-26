@@ -94,3 +94,16 @@ async def test_a_counted_label_is_suggested(browser_page: Page) -> None:
     act = Scripted(browser_page, reading("click", "Cart")).act(seconds=0.2)
     with pytest.raises(NotFoundError, match=r"Cart \(3\)"):
         await act.run("click Cart")
+
+
+@pytest.mark.parametrize("wrapper", ["footer", "header"])
+async def test_a_heading_does_not_claim_the_page_header_or_footer(
+    browser_page: Page, wrapper: str
+) -> None:
+    """Even when they are its direct siblings."""
+    await browser_page.set_content(
+        f"<h2>Billing</h2><input aria-label='City'><{wrapper}><button>Save</button></{wrapper}>"
+    )
+    step = Scripted(browser_page, reading("click", "Save", "Billing")).act()
+    with pytest.raises(NotFoundError):
+        await step.run("click Save within Billing", seconds=0.5)

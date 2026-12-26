@@ -9,9 +9,8 @@ from plainwright.engine.parser.llm_parser.draft import (
     DraftParseResult,
 )
 from plainwright.engine.parser.llm_parser.sentence import Sentence
-from plainwright.engine.parser.llm_parser.word_order import WordOrder
 from plainwright.engine.parser.models import Element, Instruction, ParseResult
-from plainwright.engine.parser.verbs import ACTS, CONDITIONS, VERBS_WITH_VALUE
+from plainwright.engine.parser.verbs import ACTS, VERBS_WITH_VALUE
 from plainwright.errors import InstructionError
 
 
@@ -27,7 +26,6 @@ class DraftChecker:
         takes one
       - every word of the sentence is in some part of the reading (new readings only)
       - an action says which words asked for it
-      - a condition's value and target are not the wrong way round (``WordOrder``)
 
     A word for a kind of thing that the model ignored is put back, with no second call.
 
@@ -92,7 +90,7 @@ class DraftChecker:
         problems = self._element_problems("target", target, sentence)
         for scope in scopes:
             problems += self._element_problems("scope", scope, sentence)
-        problems += self._value_problems(draft, target, sentence)
+        problems += self._value_problems(draft, sentence)
         if is_new:
             problems += self._word_problems(draft, [target, *scopes], sentence)
         if problems:
@@ -150,9 +148,7 @@ class DraftChecker:
         return problems
 
     @staticmethod
-    def _value_problems(
-        draft: DraftInstruction, target: DraftElement, sentence: Sentence
-    ) -> list[str]:
+    def _value_problems(draft: DraftInstruction, sentence: Sentence) -> list[str]:
         """The value must be there when the verb takes one, absent otherwise, and exact."""
         verb, value = draft.action, draft.value
         if verb not in VERBS_WITH_VALUE:
@@ -162,9 +158,6 @@ class DraftChecker:
         if not sentence.has_value(value):
             problem = f"the value {value!r} does not appear exactly in the instruction."
             return [f"{problem} Copy it exactly, including case."]
-        names = Sentence.fold(target.text), Sentence.fold(value)
-        if verb in CONDITIONS and WordOrder.is_swapped(sentence.folded, *names):
-            return [f"the value {value!r} and the target {target.text!r} are the wrong way round."]
         return []
 
     @staticmethod

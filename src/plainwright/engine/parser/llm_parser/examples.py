@@ -97,6 +97,17 @@ ACT_EXAMPLES = (
         ),
     ),
     Example(
+        "agree to the terms of use",
+        (
+            DraftInstruction(
+                asked_by=["agree", "to"],
+                action="check",
+                target=DraftElement(text="terms of use"),
+                ignored=["the"],
+            ),
+        ),
+    ),
+    Example(
         "opt out of marketing emails",
         (
             DraftInstruction(
@@ -134,6 +145,29 @@ ACT_EXAMPLES = (
                 target=DraftElement(text="continue"),
                 scopes=[DraftElement(text="application", control="form")],
                 ignored=["within"],
+            ),
+        ),
+    ),
+    Example(
+        "close the menu by pressing Done",
+        (
+            DraftInstruction(
+                asked_by=["pressing"],
+                action="click",
+                target=DraftElement(text="Done"),
+                ignored=["close", "the", "menu", "by"],
+            ),
+        ),
+    ),
+    Example(
+        "close the Filters panel",
+        (
+            DraftInstruction(
+                asked_by=["close"],
+                action="unsupported",
+                target=None,
+                ignored=["the", "Filters", "panel"],
+                reason="say what to press to close it, such as: click Close within Filters.",
             ),
         ),
     ),
@@ -195,6 +229,17 @@ CONDITION_EXAMPLES = (
                 action="enabled",
                 target=DraftElement(text="Save", control="button"),
                 ignored=["the", "should"],
+            ),
+        ),
+    ),
+    Example(
+        "nobody can press Continue yet",
+        (
+            DraftCondition(
+                asked_by=["nobody", "can", "press"],
+                action="disabled",
+                target=DraftElement(text="Continue"),
+                ignored=["yet"],
             ),
         ),
     ),

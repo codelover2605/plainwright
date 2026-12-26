@@ -125,17 +125,17 @@ The model answers with one to three readings, best first. Each one holds:
 | `ignored` | every other word |
 
 `DraftChecker` then checks that names and control words are whole words of the sentence, that the
-value is exact, that every word is in some part, and that a condition's value and target are not
-swapped (`WordOrder`). If no reading passes, the reasons go back to the model once.
+value is exact, and that every word is in some part. If no reading passes, the reasons go back to the model once.
 
 `unsupported` ends the step with the model's reason. It is never retried, and no other reading is
 tried in its place.
 
-**What this does not catch:** a model that misunderstands a verb, or lists a word that matters as
-ignored. Both show in the step log and the saved reading, after the step has run.
+**What this does not catch:** a model that misunderstands a verb, swaps the value and the target, or
+lists a word that matters as ignored. Both show in the step log and the saved reading, after the step has run.
 
 To fix a misreading, first describe the verb better in `verbs.py` or add an example to
-`examples.py`, then bump the prompt version. Every example is run through the checker by a test.
+`examples.py`, then bump the prompt version. Every example is run through the checker by a test. A model does not
+answer the same way every time, so judge a change on ten runs of a sentence, not one.
 
 Not handled yet: picking one of several matches by neighbour ("next to"; for position use
 `index=`), comparisons such as "greater than", and counts.

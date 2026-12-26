@@ -50,7 +50,9 @@ ACTS: dict[str, Verb] = {
     "click": Verb("press, open or follow something: a button, link, tab, menu item or card"),
     "type": Verb("replace what is in a field with the given text", takes_value=True),
     "select": Verb("choose the given option from a list or dropdown", takes_value=True),
-    "check": Verb("leave a checkbox, radio button or switch turned on"),
+    "check": Verb(
+        "leave a checkbox, radio button or switch turned on, as when agreeing to something"
+    ),
     "uncheck": Verb("leave a checkbox or switch turned off"),
     "clear": Verb("leave a field with nothing in it"),
 }
@@ -58,9 +60,9 @@ ACTS: dict[str, Verb] = {
 CONDITIONS: dict[str, Verb] = {
     "visible": Verb("it is on the page for a person to see"),
     "hidden": Verb("it is not on the page, or no longer is"),
-    "enabled": Verb("a control can be used"),
-    "disabled": Verb("a control cannot be used"),
-    "checked": Verb("a checkbox, radio button or switch is on"),
+    "enabled": Verb("a control can be used: clicked, typed into or changed"),
+    "disabled": Verb("a control cannot be used: not clicked, typed into or changed"),
+    "checked": Verb("a checkbox, radio button or switch is on, as when something was agreed to"),
     "unchecked": Verb("a checkbox, radio button or switch is off"),
     "has_value": Verb("its value or text is exactly the given one", takes_value=True),
     "not_has_value": Verb("its value or text is anything but the given one", takes_value=True),
