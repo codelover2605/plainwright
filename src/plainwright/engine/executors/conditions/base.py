@@ -53,7 +53,7 @@ class ConditionExecutor(Executor[Result]):
         """Check the condition until it is true or time runs out."""
         if options.index is not None and parsed.best.action in PRESENCE_VERBS:
             raise InstructionError(
-                sentence, ["index= picks one element, and displayed and gone do not ask for one."]
+                sentence, ["index= picks one element, and visible and hidden do not ask for one."]
             )
         # The picker is never told the expected value, so it is safe to fill it here.
         readings = tuple(options.placeholders.fill_value(item) for item in parsed.instructions)

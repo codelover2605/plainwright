@@ -27,8 +27,9 @@ class StepResult:
     reading_rank: int
     # The element used, such as `button "Save" in Login`. None when no single one was needed.
     element: str | None
-    # "only-match" when code found one element, "picker" when a model chose. None with no element.
-    how: Literal["only-match", "picker"] | None
+    # "only-match" when code found one element, "picker" when a model chose, "index" when the
+    # author said which. None with no element.
+    how: Literal["only-match", "picker", "index"] | None
     # How many times the page was captured. Above 1 means the step had to wait.
     rounds: int
     # Readings the model offered that the checker refused, with the reasons.

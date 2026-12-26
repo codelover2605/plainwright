@@ -1,6 +1,8 @@
 """Narrow a snapshot to the elements an instruction could mean. Code only, no model.
 
 narrower.py  Narrower: match the target, then check the scopes around it
+targets.py   TargetFinder: what the target could mean
+scopes.py    ScopeFinder: the regions the scopes name
 text.py      TextMatcher: how a label matches the author's words
 markers.py   ScopeMarkers: what labels a region of the page
 models.py    the results: Candidate, CandidateGroup, NarrowResult

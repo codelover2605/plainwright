@@ -75,6 +75,22 @@ def test_private_methods_come_last() -> None:
     assert misplaced == []
 
 
+def test_every_class_field_is_explained() -> None:
+    """The comment sits right above the field."""
+    unexplained = []
+    for path in sorted(SOURCE.rglob("*.py")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for node in ast.walk(ast.parse("\n".join(lines))):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            for item in node.body:
+                if isinstance(item, ast.AnnAssign) and not lines[
+                    item.lineno - 2
+                ].strip().startswith("#"):
+                    unexplained.append(f"{path.name}: {node.name}.{ast.unparse(item.target)}")
+    assert unexplained == []
+
+
 def test_offline_tests_cannot_call_a_real_model() -> None:
     """A test that forgets to script its model fails instead of spending money."""
     assert models.ALLOW_MODEL_REQUESTS is False

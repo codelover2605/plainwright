@@ -6,10 +6,11 @@ from collections.abc import Awaitable, Callable
 
 from playwright.async_api import Error as PlaywrightError
 
-from plainwright.engine.page import ElementReader, PageElements
+from plainwright.engine.page import ElementReader
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose import Selection
 from plainwright.engine.resolve.snapshot import Node
+from plainwright.errors import BrowserError
 
 
 class ConditionJudge:
@@ -53,7 +54,7 @@ class ConditionJudge:
         except PlaywrightError as error:
             # The element changed under us, or is not the kind this condition is about.
             return False, (
-                f"{selection.description} could not be read: {PageElements.reason_of(error)}"
+                f"{selection.description} could not be read: {BrowserError.reason_of(error)}"
             )
         return passed, f"{selection.description} {shows}"
 

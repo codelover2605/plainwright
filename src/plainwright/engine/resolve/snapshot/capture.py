@@ -92,6 +92,6 @@ class SnapshotCapturer:
                 settled = current == previous
                 previous = current
         except PlaywrightError as error:
-            raise BrowserError(str(error).strip().splitlines()[0]) from error
+            raise BrowserError(BrowserError.reason_of(error)) from error
         tree = SnapshotParser().parse(previous)
         return CapturedSnapshot(tree=tree, text=previous, attempts=attempts, settled=settled)

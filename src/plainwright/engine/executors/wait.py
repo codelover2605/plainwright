@@ -6,11 +6,8 @@ from dataclasses import dataclass
 
 from plainwright.engine.executors.conditions import (
     ConditionExecutor,
-    ConditionJudge,
     ConditionResult,
 )
-from plainwright.engine.parser import InstructionParser
-from plainwright.engine.resolve import Resolver
 from plainwright.errors import WaitTimeoutError
 
 
@@ -23,17 +20,6 @@ class Wait(ConditionExecutor[WaitResult]):
     """Runs one wait step: ``the Late action button is displayed``."""
 
     result_type = WaitResult
-
-    def __init__(
-        self,
-        parser: InstructionParser,
-        resolver: Resolver,
-        judge: ConditionJudge,
-        *,
-        seconds: float = 30.0,
-    ) -> None:
-        """Wait up to ``seconds`` for a condition."""
-        super().__init__(parser, resolver, judge, seconds=seconds)
 
     def _failure(self, sentence: str, seconds: float, actual: str) -> WaitTimeoutError:
         """The condition did not become true in time."""

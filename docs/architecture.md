@@ -19,7 +19,7 @@ to it. If so, it belongs in the prompt.
 All four are built the same way, on `Executor`:
 
 ```
-executor.run(sentence, seconds=None, values=None)
+executor.run(sentence, seconds=None, values=None, index=None)
   1. parse     SavedReadingParser     the saved reading, or (when recording) a new one from
                LlmInstructionParser   one model call, then DraftChecker in code
                -> ParseResult: one to three readings, best first
@@ -51,10 +51,11 @@ Read these in order to follow `pw.act("click Save within Login")`:
 
 1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
 2. `engine/executors/base.py`: `Executor.run` parses the sentence, then calls `_execute`.
-3. `engine/executors/act/act.py`: `_execute` asks the resolver for the element, then acts.
+3. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts.
 4. `engine/resolve/resolver/resolver.py`: `until` captures the page and runs a `Search` on it.
 5. `engine/resolve/resolver/element_search.py`: tries each reading: match, then select.
-6. `engine/resolve/find/narrower.py` and `engine/resolve/choose/chooser.py`: match and select.
+6. `engine/resolve/find/narrower.py` (with `targets.py` and `scopes.py`) and
+   `engine/resolve/choose/chooser.py`: match and select.
 7. `engine/page/action_performer.py`: performs the click.
 
 Wait and Assert differ at steps 3 and 5: `conditions/base.py` and `conditions/search.py`.
@@ -191,7 +192,7 @@ The picker is not saved, because its answer depends on the page.
 - **Position:** `index=` is a step option, never part of a reading or the saved file. It counts
   the narrowed candidates in page order and skips the picker. The prompt tells the model to answer
   `unsupported` for a position word, and one kept inside a name ("2nd Delete") fails to match with
-  a hint to use `index=`. `displayed` and `gone` take no index.
+  a hint to use `index=`. `visible` and `hidden` take no index.
 
 ## Where things live
 
@@ -199,15 +200,15 @@ The picker is not saved, because its answer depends on the page.
 | --- | --- |
 | `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (draft, prompt, examples, sentence, checker, parser) and `readings/` |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
-| `engine/resolve/find/` | `Narrower`, `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
+| `engine/resolve/find/` | `Narrower`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, the YAML view, `Offer`, and `llm_picker/` |
 | `engine/resolve/resolver/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
 | `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, `ActionPerformer` |
 | `engine/executors/base.py` | `Executor` and `StepResult`: the shape of every executor |
-| `engine/executors/act/` | `Act` and `ActResult` |
-| `engine/executors/wait/` | `Wait` and `WaitResult` |
-| `engine/executors/assertion/` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
-| `engine/executors/extract/` | `Extract` and `ExtractResult` |
+| `engine/executors/act.py` | `Act` and `ActResult` |
+| `engine/executors/wait.py` | `Wait` and `WaitResult` |
+| `engine/executors/assertion.py` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
+| `engine/executors/extract.py` | `Extract` and `ExtractResult` |
 | `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `PresenceMatcher`, `ConditionJudge` |
 | `engine/executors/step_log.py` | `StepLog`: one line of JSON per step |
 | `plainwright.py` | `Plainwright`: the entry point authors use |
@@ -237,8 +238,8 @@ There is no default model, so nothing is billed until one is chosen.
 
 - One class per concern. Source code has no module-level functions.
 - A new executor subclasses `Executor`, returns a `StepResult` subclass, raises a
-  `PlainwrightError` and takes `seconds`. It lives in its own package
-  under `engine/executors/`.
+  `PlainwrightError` and takes `seconds`. It is one file in `engine/executors/`. How long each
+  kind of step waits by default is set in `Plainwright` only.
 - Every method has a docstring and every class field has a comment above it.
 - Public methods come first and private ones (leading underscore) last.
 - A constant used by one class is a class attribute. One shared by several modules is a
@@ -251,6 +252,8 @@ There is no default model, so nothing is billed until one is chosen.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's version number when its
   wording changes, so token use can be compared before and after.
+- Tests sit in the folder named after the code they test: `parser/`, `resolve/`, `executors/`, and
+  `project/` for settings, usage and conventions. A regression goes with its subject.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. A request to a real model raises unless the test is a live one.
   They cannot show whether a real model understands a sentence: only `tests/live/` can.

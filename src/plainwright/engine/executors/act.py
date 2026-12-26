@@ -33,7 +33,7 @@ class Act(Executor[ActResult]):
         resolver: Resolver,
         performer: ActionPerformer,
         *,
-        seconds: float = 5.0,
+        seconds: float,
     ) -> None:
         """Act with ``performer``, waiting up to ``seconds`` for the element."""
         super().__init__(parser, resolver, seconds=seconds)

@@ -10,7 +10,7 @@ from playwright.async_api import Locator
 from plainwright.engine.page.elements import PageElements
 from plainwright.engine.parser import ACT_VERBS, Instruction
 from plainwright.engine.resolve.snapshot import Node
-from plainwright.errors import ActionError
+from plainwright.errors import ActionError, BrowserError
 
 
 class ActionPerformer:
@@ -56,7 +56,7 @@ class ActionPerformer:
         except PlaywrightError as error:
             # Playwright's own error quotes what was typed, and a traceback would print it.
             cause = error if instruction.value is None else None
-            raise ActionError(instruction.action, self._elements.reason_of(error)) from cause
+            raise ActionError(instruction.action, BrowserError.reason_of(error)) from cause
 
     async def _click(self, locator: Locator, value: str | None) -> None:
         """Click the element."""

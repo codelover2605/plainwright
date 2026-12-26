@@ -8,11 +8,10 @@ from playwright.async_api import Error as PlaywrightError
 
 from plainwright.engine.executors.conditions.judge import ConditionJudge
 from plainwright.engine.executors.conditions.presence import PresenceMatcher
-from plainwright.engine.page import PageElements
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
 from plainwright.engine.resolve.choose import PickMemory
-from plainwright.errors import AmbiguousError, NotFoundError
+from plainwright.errors import AmbiguousError, BrowserError, NotFoundError
 
 
 class ConditionSearch:
@@ -97,7 +96,7 @@ class ConditionSearch:
                 shown = await self._judge.any_shown(look.nodes)
             except PlaywrightError as error:
                 # Neither shown nor gone: look again.
-                reason = PageElements.reason_of(error)
+                reason = BrowserError.reason_of(error)
                 actual = (
                     f"could not tell whether {instruction.target.text!r} is on screen: {reason}"
                 )

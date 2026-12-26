@@ -31,8 +31,3 @@ class PageElements:
         if node.ref is None:
             raise PlaywrightError(f"the {node.role} {node.label!r} cannot be reached on its own")
         return self._page.locator(f"aria-ref={node.ref}")
-
-    @staticmethod
-    def reason_of(error: PlaywrightError) -> str:
-        """The first line of a Playwright error, which says what went wrong without the log."""
-        return str(error).strip().splitlines()[0]

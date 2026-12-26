@@ -8,11 +8,11 @@ from playwright.async_api import Error as PlaywrightError
 
 from plainwright.engine.executors.base import Executor, StepResult
 from plainwright.engine.executors.options import StepOptions
-from plainwright.engine.page import ElementReader, PageElements
+from plainwright.engine.page import ElementReader
 from plainwright.engine.parser import Element, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.snapshot import Node
-from plainwright.errors import ExtractError
+from plainwright.errors import BrowserError, ExtractError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -39,7 +39,7 @@ class Extract(Executor[ExtractResult]):
         resolver: Resolver,
         reader: ElementReader,
         *,
-        seconds: float = 5.0,
+        seconds: float,
     ) -> None:
         """Read with ``reader``, waiting up to ``seconds`` for the element."""
         super().__init__(parser, resolver, seconds=seconds)
@@ -62,7 +62,7 @@ class Extract(Executor[ExtractResult]):
                 raise ExtractError("password fields are not read.")
             value = await self._reader.value_of(node, target)
         except PlaywrightError as error:
-            raise ExtractError(PageElements.reason_of(error)) from error
+            raise ExtractError(BrowserError.reason_of(error)) from error
         if value is None:
             raise ExtractError(f"found only the label {target.text!r}, with no value beside it.")
         return value

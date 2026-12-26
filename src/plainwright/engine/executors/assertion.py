@@ -1,6 +1,6 @@
 """The Assert executor: fail the test unless something is true of the page.
 
-The package is called ``assertion`` because ``assert`` is a Python keyword.
+The module is called ``assertion`` because ``assert`` is a Python keyword.
 """
 
 from __future__ import annotations
@@ -9,11 +9,8 @@ from dataclasses import dataclass
 
 from plainwright.engine.executors.conditions import (
     ConditionExecutor,
-    ConditionJudge,
     ConditionResult,
 )
-from plainwright.engine.parser import InstructionParser
-from plainwright.engine.resolve import Resolver
 from plainwright.errors import AssertionFailedError
 
 
@@ -30,17 +27,6 @@ class Assert(ConditionExecutor[AssertResult]):
     """
 
     result_type = AssertResult
-
-    def __init__(
-        self,
-        parser: InstructionParser,
-        resolver: Resolver,
-        judge: ConditionJudge,
-        *,
-        seconds: float = 5.0,
-    ) -> None:
-        """Give a condition up to ``seconds`` before failing it."""
-        super().__init__(parser, resolver, judge, seconds=seconds)
 
     def _failure(self, sentence: str, seconds: float, actual: str) -> AssertionFailedError:
         """The condition is not true of the page."""

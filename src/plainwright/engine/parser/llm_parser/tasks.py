@@ -10,12 +10,12 @@ from plainwright.engine.parser.llm_parser.draft import (
     DraftReadResult,
 )
 from plainwright.engine.parser.llm_parser.prompt import (
+    ACT_INSTRUCTIONS,
+    ACT_PROMPT_VERSION,
     CONDITION_INSTRUCTIONS,
     CONDITION_PROMPT_VERSION,
     EXTRACT_INSTRUCTIONS,
     EXTRACT_PROMPT_VERSION,
-    PARSE_INSTRUCTIONS,
-    PROMPT_VERSION,
 )
 
 
@@ -39,8 +39,8 @@ ACT_PARSING = ParsingTask(
     kind="act",
     stage="parse",
     output_type=DraftParseResult,
-    instructions=PARSE_INSTRUCTIONS,
-    prompt_version=PROMPT_VERSION,
+    instructions=ACT_INSTRUCTIONS,
+    prompt_version=ACT_PROMPT_VERSION,
 )
 
 CONDITION_PARSING = ParsingTask(

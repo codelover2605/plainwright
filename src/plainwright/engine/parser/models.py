@@ -13,8 +13,8 @@ class Element:
     # The words the author wrote, such as "First Name" or "Applicant Details".
     text: str
     # The author's word for the kind of thing it is, from wording like "Login button" or
-    # "Login dialog". Matching ignores it, because authors and pages do not always use the same
-    # words. The stage that chooses among candidates reads it, with the real roles in front of it.
+    # "Login dialog". See kinds.py for the words that the page is checked for. Any other is only
+    # read by the stage that chooses among candidates.
     control: str | None = None
     # True when the text is a stable fragment of a name that changes between runs.
     partial: bool = False

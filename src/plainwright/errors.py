@@ -10,6 +10,11 @@ class PlainwrightError(Exception):
 class BrowserError(PlainwrightError):
     """The page could not be read, for example because it was closed."""
 
+    @staticmethod
+    def reason_of(error: Exception) -> str:
+        """The first line of a Playwright error, which says what went wrong without the log."""
+        return str(error).strip().splitlines()[0]
+
 
 class SnapshotParseError(PlainwrightError):
     """The snapshot text is not in a shape the parser understands."""
@@ -73,8 +78,8 @@ class NotFoundError(PlainwrightError):
 class AmbiguousError(PlainwrightError):
     """More than one element could be meant and none was chosen.
 
-    plainwright never picks by position, so the author must make the instruction sharper:
-    add a scope or change the wording.
+    The author must make the instruction sharper with a scope or other wording, or say which one
+    with ``index=``.
     """
 
     # Why no single element was chosen.
@@ -94,8 +99,7 @@ class AmbiguousError(PlainwrightError):
 class ActionError(PlainwrightError):
     """The chosen element was found but the action could not be performed on it.
 
-    Raised for an action plainwright does not know, a missing value (typing with no text), and a
-    Playwright failure such as the element never becoming clickable.
+    Raised for a Playwright failure, such as the element never becoming clickable.
     """
 
     # The verb that failed, such as "click".

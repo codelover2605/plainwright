@@ -25,8 +25,9 @@ class SavedReading:
     sentence: str
     # The model's readings that passed the checks, best first, as plain data.
     readings: list[dict[str, Any]]
-    # Which model and prompt version read it.
+    # Which model read it.
     model: str
+    # The version of the prompt it was read with.
     prompt: int
 
 
