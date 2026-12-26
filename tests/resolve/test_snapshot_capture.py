@@ -1,4 +1,8 @@
+import pytest
+from playwright.async_api import Page
+
 from plainwright.engine.resolve.snapshot.capture import SnapshotCapturer
+from plainwright.errors import BrowserError
 from snapshot_helpers import find
 
 
@@ -65,3 +69,11 @@ async def test_refs_resolve_to_the_same_element(browser_page) -> None:
     captured = await SnapshotCapturer.for_page(browser_page, interval=0.01).capture()
     ref = find(captured.tree, "button", "Two").ref
     assert await browser_page.locator(f"aria-ref={ref}").text_content() == "Two"
+
+
+async def test_a_closed_page_is_a_plainwright_error(browser_page: Page) -> None:
+    """Playwright's own error does not escape."""
+    capturer = SnapshotCapturer.for_page(browser_page)
+    await browser_page.close()
+    with pytest.raises(BrowserError):
+        await capturer.capture()

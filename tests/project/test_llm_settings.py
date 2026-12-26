@@ -1,6 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
+from plainwright import Plainwright
+from plainwright.errors import ModelUnavailableError
 from plainwright.llm import LlmSettings
 
 
@@ -96,3 +98,9 @@ def test_the_provider_can_come_from_the_config_file(write_llm_config) -> None:
     """config/llm.json may split the model the same way."""
     write_llm_config({"provider": "google", "model": "gemini-3.5-flash-lite"})
     assert LlmSettings.load().model == "google:gemini-3.5-flash-lite"
+
+
+def test_a_missing_api_key_is_a_plainwright_error(browser_page: object = None) -> None:
+    """It says which model could not be used."""
+    with pytest.raises(ModelUnavailableError, match="openai"):
+        Plainwright(browser_page, settings=LlmSettings(model="openai:gpt-6-luna"))

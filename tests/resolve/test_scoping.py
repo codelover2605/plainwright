@@ -3,7 +3,7 @@
 import pytest
 from playwright.async_api import Page
 
-from executor_helpers import Scripted, reading
+from executor_helpers import Scripted, clicked, reading
 from plainwright.errors import AmbiguousError, NotFoundError
 
 CARDS = """
@@ -107,3 +107,33 @@ async def test_a_heading_does_not_claim_the_page_header_or_footer(
     step = Scripted(browser_page, reading("click", "Save", "Billing")).act()
     with pytest.raises(NotFoundError):
         await step.run("click Save within Billing", seconds=0.5)
+
+
+FLAT_HEADINGS = """
+<main>
+  <h2>Billing</h2>
+  <h2>Shipping</h2>
+  <button onclick="window.clicked = 'shipping'">Delete</button>
+</main>
+"""
+
+
+async def test_a_heading_covers_only_its_own_section(browser_page: Page) -> None:
+    """Side by side headings share a parent, but Shipping's button is not within Billing."""
+    await browser_page.set_content(FLAT_HEADINGS)
+    act = Scripted(browser_page, reading("click", "Delete", "Billing")).act(seconds=0.3)
+    with pytest.raises(NotFoundError):
+        await act.run("click Delete within Billing")
+    assert await clicked(browser_page) is None
+
+
+async def test_a_heading_section_still_holds_what_follows_it(browser_page: Page) -> None:
+    """The element under its own heading is found, and lower headings stay inside."""
+    await browser_page.set_content(
+        """<main><h2>Billing</h2><h3>Card</h3>
+        <button onclick="window.clicked = 'billing'">Delete</button>
+        <h2>Shipping</h2><button onclick="window.clicked = 'shipping'">Delete</button></main>"""
+    )
+    act = Scripted(browser_page, reading("click", "Delete", "Billing")).act()
+    await act.run("click Delete within Billing")
+    assert await clicked(browser_page) == "billing"

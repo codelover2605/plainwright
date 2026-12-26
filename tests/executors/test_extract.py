@@ -59,3 +59,25 @@ async def test_the_entry_point_returns_the_value_itself(browser_page: Page) -> N
     pw = Plainwright(browser_page, settings=LlmSettings(model="test"))
     pw._extract = Scripted(browser_page, reading("read", "Name")).extract()
     assert await pw.extract("get Name") == "Ada"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<dl><dt>Total</dt><dd>\u00a35</dd></dl>",
+        "<table><tr><th>Total</th><td>\u00a35</td></tr></table>",
+    ],
+    ids=["definition list", "table row"],
+)
+async def test_a_label_leads_to_the_value_beside_it(browser_page: Page, html: str) -> None:
+    """The label is never returned as its own value."""
+    await browser_page.set_content(html)
+    result = await Scripted(browser_page, reading("read", "Total")).extract().run("get the Total")
+    assert result.value == "\u00a35"
+
+
+async def test_a_label_with_no_value_beside_it_fails(browser_page: Page) -> None:
+    """Returning "Total" for the total would look like success."""
+    await browser_page.set_content("<div><span>Total</span></div>")
+    with pytest.raises(ExtractError, match="only the label"):
+        await Scripted(browser_page, reading("read", "Total")).extract().run("get the Total")

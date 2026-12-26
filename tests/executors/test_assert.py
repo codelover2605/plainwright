@@ -106,3 +106,41 @@ async def test_elements_that_differ_only_by_a_hidden_state_are_never_guessed(
     with pytest.raises(AmbiguousError, match="nothing tells them apart"):
         await scripted.expect().run("Save is enabled")
     assert not scripted.pick_prompts
+
+
+async def test_the_picker_is_not_told_the_condition_or_the_states(browser_page: Page) -> None:
+    """Otherwise it would choose the button that makes "is disabled" true."""
+    await browser_page.set_content(
+        '<section aria-label="A"><button disabled>Save</button></section>'
+        '<section aria-label="B"><button>Save</button></section>'
+    )
+    pick = {"group": "g1", "candidate_id": "c2", "reason": ""}
+    scripted = Scripted(browser_page, reading("disabled", "Save"), pick=pick)
+    with pytest.raises(AssertionFailedError):
+        await scripted.expect().run("Save is disabled")
+    prompt = scripted.pick_prompts[0]
+    assert "disabled" not in prompt
+
+
+async def test_an_option_that_cannot_be_reached_says_so(browser_page: Page) -> None:
+    """It fails with a reason rather than a time out or a claim that the page kept changing."""
+    await browser_page.set_content(
+        "<label for='t'>Title</label><select id='t'><option selected>Ms</option></select><p>Ms</p>"
+    )
+    scripted = Scripted(
+        browser_page,
+        reading("checked", "Ms"),
+        pick={"group": "g1", "candidate_id": "c1", "reason": ""},
+    )
+    with pytest.raises(AssertionFailedError) as error:
+        await scripted.expect(seconds=1).run("Ms is ticked")
+    assert "kept changing" not in str(error.value)
+    assert len(scripted.pick_prompts) <= 1
+
+
+async def test_a_typo_in_an_assert_shows_the_nearest_labels(browser_page: Page) -> None:
+    """The author is told what the page does have."""
+    await browser_page.set_content("<button>Save draft</button>")
+    step = Scripted(browser_page, reading("enabled", "Save drfat")).expect(seconds=0.2)
+    with pytest.raises(AssertionFailedError, match="Save draft"):
+        await step.run("Save drfat is enabled")

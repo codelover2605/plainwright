@@ -10,7 +10,7 @@ from pydantic_ai import models
 
 from plainwright.engine.parser.verbs import ACTS, CONDITIONS, READS, ActVerb, CheckVerb, ReadVerb
 
-SOURCE = Path(__file__).resolve().parents[1] / "src" / "plainwright"
+SOURCE = Path(__file__).resolve().parents[2] / "src" / "plainwright"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 

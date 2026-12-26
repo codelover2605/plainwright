@@ -1,6 +1,11 @@
+import pytest
+from playwright.async_api import Page
+
+from executor_helpers import Scripted, reading
 from llm_helpers import scripted_model
 from plainwright.engine.parser import LlmInstructionParser
 from plainwright.engine.parser.llm_parser.prompt import PROMPT_VERSION
+from plainwright.errors import InstructionError
 from plainwright.usage import ModelCall, UsageLedger
 
 
@@ -63,3 +68,12 @@ async def test_the_parser_records_its_tokens() -> None:
     assert recorded.model == UsageLedger.label_of(model)
     assert recorded.requests == 1
     assert recorded.prompt_version == PROMPT_VERSION
+
+
+async def test_tokens_of_a_failed_call_are_recorded(browser_page: Page) -> None:
+    """A rejected answer was still paid for."""
+    ledger = UsageLedger()
+    scripted = Scripted(browser_page, reading("click", "Invented"), ledger=ledger)
+    with pytest.raises(InstructionError):
+        await scripted.act().run("click Save")
+    assert ledger.calls[0].requests == 2

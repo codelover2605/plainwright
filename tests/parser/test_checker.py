@@ -1,8 +1,9 @@
 """The checker holds readings to facts about the sentence, and has no opinion on its meaning."""
 
 import pytest
+from playwright.async_api import Page
 
-from executor_helpers import reading
+from executor_helpers import Scripted, clicked, reading
 from llm_helpers import accounted, scripted_model
 from plainwright.engine.parser import (
     ACT_PARSING,
@@ -229,3 +230,31 @@ def test_a_verb_that_is_also_a_kind_is_left_alone() -> None:
     """In "switch Title to Dr", "switch" is what asks."""
     step = reading("select", "Title", value="Dr") | {"asked_by": ["switch"], "ignored": ["to"]}
     assert check(ACT, "switch Title to Dr", step).best.target.control is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "step"),
+    [
+        ("click Delete within Login", reading("click", "Delete")),
+        ("click the 2nd Delete", reading("click", "Delete")),
+        ("click Delete next to Alice", reading("click", "Delete")),
+        ("do not click Delete", reading("click", "Delete")),
+    ],
+)
+async def test_a_reading_that_drops_words_is_refused(
+    browser_page: Page, sentence: str, step: dict
+) -> None:
+    """The model may not leave out part of what the author wrote."""
+    await browser_page.set_content('<button onclick="window.clicked = 1">Delete</button>')
+    with pytest.raises(InstructionError):
+        await Scripted(browser_page, step | {"asked_by": ["click"]}).act().run(sentence)
+    assert await clicked(browser_page) is None
+
+
+async def test_a_dropped_negation_is_refused(browser_page: Page) -> None:
+    """ "is not ticked" read as ticked would pass on the opposite state."""
+    await browser_page.set_content('<label><input type="checkbox" checked> News</label>')
+    step = reading("checked", "News") | {"asked_by": ["is", "ticked"]}
+    scripted = Scripted(browser_page, step)
+    with pytest.raises(InstructionError):
+        await scripted.expect().run("News is not ticked")

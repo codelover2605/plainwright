@@ -42,6 +42,11 @@ async def open_page(page: Page, name: str) -> None:
     await page.set_content((PAGES / f"{name}.html").read_text(encoding="utf-8"))
 
 
+async def clicked(page: Page) -> str | None:
+    """What the page recorded as clicked."""
+    return await page.evaluate("window.clicked || null")
+
+
 class Scripted:
     """Executors on one page whose parser and picker give scripted answers."""
 

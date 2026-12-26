@@ -1,5 +1,6 @@
 """``values=`` fills names and values in every step, and stays out of the log."""
 
+import json
 import traceback
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
 from plainwright.engine.executors.step_log import StepLog
-from plainwright.errors import ActionError
+from plainwright.errors import ActionError, AssertionFailedError, ExtractError, InstructionError
 from plainwright.usage import UsageLedger
 
 PAGE = "<main><h2>Order ORD-991</h2><label>Note <input value='s3cret-note'></label></main>"
@@ -70,3 +71,54 @@ async def test_only_a_name_is_shown_to_the_model_that_chooses(browser_page: Page
     assert await browser_page.get_by_label("Order 991").first.input_value() == "made-up-9"
     sent = "".join(step.pick_prompts)
     assert "Order 991" in sent and "{note}" in sent and "made-up-9" not in sent
+
+
+PASSWORD_PAGE = '<label>Password <input type="password"></label>'
+
+
+async def test_a_secret_reaches_the_page_and_not_the_log(
+    browser_page: Page, tmp_path: Path
+) -> None:
+    """The model and the log see only the placeholder."""
+    await browser_page.set_content(PASSWORD_PAGE)
+    ledger = UsageLedger()
+    act = Scripted(browser_page, reading("type", "Password", value="{pw}"), ledger=ledger).act()
+    act.log = StepLog(tmp_path / "steps.jsonl", ledger)
+    result = await act.run("type {pw} into Password", values={"pw": "S3cret!"})
+    assert await browser_page.input_value("input") == "S3cret!"
+    logged = (tmp_path / "steps.jsonl").read_text(encoding="utf-8")
+    assert "S3cret!" not in logged and "S3cret!" not in str(result)
+    line = json.loads(logged)
+    assert line["ok"] is True and line["model_calls"] == 1 and line["input_tokens"] > 0
+
+
+async def test_a_password_is_never_repeated_or_read(browser_page: Page) -> None:
+    """Neither a failed assertion nor an extract shows it."""
+    await browser_page.set_content(PASSWORD_PAGE)
+    await browser_page.fill("input", "S3cret!")
+    scripted = Scripted(browser_page, reading("has_value", "Password", value="x"))
+    with pytest.raises(AssertionFailedError) as error:
+        await scripted.expect().run("Password is x")
+    assert "S3cret!" not in str(error.value)
+    with pytest.raises(ExtractError, match="password"):
+        await Scripted(browser_page, reading("read", "Password")).extract().run("get the Password")
+
+
+@pytest.mark.parametrize("values", [None, {}])
+async def test_a_placeholder_with_no_value_is_never_typed(
+    browser_page: Page, values: dict | None
+) -> None:
+    """Typing "{pw}" and passing would hide the mistake."""
+    await browser_page.set_content("<label>Password <input></label>")
+    act = Scripted(browser_page, reading("type", "Password", value="{pw}")).act()
+    with pytest.raises(InstructionError, match="no value was given"):
+        await act.run("type {pw} into Password", values=values)
+    assert await browser_page.input_value("input") == ""
+
+
+async def test_a_condition_never_compares_with_a_placeholder(browser_page: Page) -> None:
+    """ "is not {name}" would be true of anything."""
+    await browser_page.set_content("<label>Name <input value='Ada'></label>")
+    step = reading("not_has_value", "Name", value="{name}")
+    with pytest.raises(InstructionError, match="no value was given"):
+        await Scripted(browser_page, step).expect().run("Name is not {name}")

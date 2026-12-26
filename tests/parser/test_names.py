@@ -7,7 +7,7 @@ from executor_helpers import Scripted, reading
 from llm_helpers import accounted
 from plainwright.engine.parser.llm_parser.checker import DraftChecker
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
-from plainwright.errors import AmbiguousError, InstructionError
+from plainwright.errors import AmbiguousError, InstructionError, NotFoundError
 
 
 def check(sentence: str, step: dict) -> object:
@@ -63,3 +63,15 @@ async def test_a_word_that_is_in_no_button_does_not_stop_a_click(browser_page: P
     await browser_page.set_content("<h2>The Team</h2><a href='#' onclick='window.done=1'>Team</a>")
     await Scripted(browser_page, reading("click", "Team")).act().run("click the Team")
     assert await browser_page.evaluate("window.done") == 1
+
+
+@pytest.mark.parametrize(("wanted", "label"), [("C#", "C"), ("C", "C#")])
+async def test_a_symbol_in_a_name_is_part_of_the_name(
+    browser_page: Page, wanted: str, label: str
+) -> None:
+    """C and C# are different buttons."""
+    await browser_page.set_content(f"<button>{label}</button>")
+    with pytest.raises(NotFoundError):
+        await (
+            Scripted(browser_page, reading("click", wanted)).act(seconds=0.3).run(f"click {wanted}")
+        )
