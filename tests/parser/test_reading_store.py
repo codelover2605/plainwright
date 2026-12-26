@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from plainwright.engine.parser.readings import ReadingStore, SavedReading
+from plainwright.engine.parser.saved_readings import ReadingStore, SavedReading
 from plainwright.errors import ReadingError
 
 

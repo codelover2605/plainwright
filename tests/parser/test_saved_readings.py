@@ -9,7 +9,7 @@ from executor_helpers import reading
 from llm_helpers import scripted_model
 from plainwright import Plainwright
 from plainwright.engine.parser import ACT_PARSING, LlmInstructionParser
-from plainwright.engine.parser.readings import (
+from plainwright.engine.parser.saved_readings import (
     ReadingMode,
     ReadingSettings,
     ReadingStore,

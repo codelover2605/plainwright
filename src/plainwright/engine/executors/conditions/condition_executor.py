@@ -8,8 +8,8 @@ from typing import TypeVar
 
 from plainwright.engine.executors.conditions.condition_judge import ConditionJudge
 from plainwright.engine.executors.conditions.condition_search import ConditionSearch
-from plainwright.engine.executors.executor import Executor, StepResult
-from plainwright.engine.executors.step_options import StepOptions
+from plainwright.engine.executors.shared.executor import Executor, StepResult
+from plainwright.engine.executors.shared.step_options import StepOptions
 from plainwright.engine.parser import PRESENCE_VERBS, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 from plainwright.errors import InstructionError, PlainwrightError

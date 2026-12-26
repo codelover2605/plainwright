@@ -9,10 +9,10 @@ from pathlib import Path
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Locator
 
-from plainwright.engine.page.field_writer import FieldWriter
-from plainwright.engine.page.key_names import KeyNames
-from plainwright.engine.page.option_picker import OptionPicker
-from plainwright.engine.page.page_actions import PageActions
+from plainwright.engine.page.actions.field_writer import FieldWriter
+from plainwright.engine.page.actions.key_names import KeyNames
+from plainwright.engine.page.actions.option_picker import OptionPicker
+from plainwright.engine.page.actions.page_actions import PageActions
 from plainwright.engine.page.page_elements import PageElements
 from plainwright.engine.parser import ACT_VERBS, Instruction
 from plainwright.engine.resolve.snapshot import Node

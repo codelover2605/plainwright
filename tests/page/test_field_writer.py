@@ -4,7 +4,7 @@ import pytest
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
-from plainwright.engine.page.field_writer import FieldWriter
+from plainwright.engine.page.actions.field_writer import FieldWriter
 from plainwright.errors import ActionError
 
 # Lays the number out a moment after it is typed, as many amount boxes do.

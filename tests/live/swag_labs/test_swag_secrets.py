@@ -15,7 +15,7 @@ import pytest
 from playwright.async_api import Page
 
 from plainwright import Plainwright
-from plainwright.engine.parser.readings import ReadingSettings
+from plainwright.engine.parser.saved_readings import ReadingSettings
 
 
 class Disclosures:

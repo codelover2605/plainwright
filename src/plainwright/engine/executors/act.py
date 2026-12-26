@@ -5,8 +5,8 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, replace
 
-from plainwright.engine.executors.executor import Executor, StepResult
-from plainwright.engine.executors.step_options import StepOptions
+from plainwright.engine.executors.shared.executor import Executor, StepResult
+from plainwright.engine.executors.shared.step_options import StepOptions
 from plainwright.engine.page import ActionPerformer
 from plainwright.engine.parser import Instruction, InstructionParser, ParseResult
 from plainwright.engine.resolve import Outcome, Resolver

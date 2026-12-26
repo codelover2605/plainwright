@@ -5,9 +5,12 @@ reading_store.py         ReadingStore and SavedReading: the file
 reading_settings.py      ReadingSettings: which mode and which file
 """
 
-from plainwright.engine.parser.readings.reading_settings import ReadingSettings
-from plainwright.engine.parser.readings.reading_store import ReadingStore, SavedReading
-from plainwright.engine.parser.readings.saved_reading_parser import ReadingMode, SavedReadingParser
+from plainwright.engine.parser.saved_readings.reading_settings import ReadingSettings
+from plainwright.engine.parser.saved_readings.reading_store import ReadingStore, SavedReading
+from plainwright.engine.parser.saved_readings.saved_reading_parser import (
+    ReadingMode,
+    SavedReadingParser,
+)
 
 __all__ = [
     "ReadingMode",

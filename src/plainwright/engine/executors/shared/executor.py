@@ -8,9 +8,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, Literal, TypeVar
 
-from plainwright.engine.executors.placeholders import Placeholders
-from plainwright.engine.executors.step_log import StepLog
-from plainwright.engine.executors.step_options import StepOptions
+from plainwright.engine.executors.shared.placeholders import Placeholders
+from plainwright.engine.executors.shared.step_log import StepLog
+from plainwright.engine.executors.shared.step_options import StepOptions
 from plainwright.engine.parser import Instruction, InstructionParser, ParseResult
 from plainwright.engine.resolve import Outcome, Resolver
 

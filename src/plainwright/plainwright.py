@@ -12,7 +12,7 @@ from plainwright.engine.executors.act import Act, ActResult
 from plainwright.engine.executors.assertion import Assert, AssertResult
 from plainwright.engine.executors.conditions import ConditionJudge
 from plainwright.engine.executors.extract import Extract
-from plainwright.engine.executors.step_log import StepLog
+from plainwright.engine.executors.shared.step_log import StepLog
 from plainwright.engine.executors.wait import Wait, WaitResult
 from plainwright.engine.page import ActionPerformer, ElementReader, PageElements
 from plainwright.engine.parser import (
@@ -23,7 +23,11 @@ from plainwright.engine.parser import (
     LlmInstructionParser,
     ParsingTask,
 )
-from plainwright.engine.parser.readings import ReadingSettings, ReadingStore, SavedReadingParser
+from plainwright.engine.parser.saved_readings import (
+    ReadingSettings,
+    ReadingStore,
+    SavedReadingParser,
+)
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.choose import CandidateChooser
 from plainwright.engine.resolve.snapshot import SnapshotCapturer

@@ -8,7 +8,7 @@ from urllib.parse import urljoin
 
 from playwright.async_api import Page, Response
 
-from plainwright.engine.page.key_names import KeyNames
+from plainwright.engine.page.actions.key_names import KeyNames
 from plainwright.errors import ActionError
 
 

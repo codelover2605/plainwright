@@ -51,7 +51,7 @@ Read these in order to follow `pw.act("click Save within Login")`. Each file is 
 class.
 
 1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
-2. `engine/executors/executor.py`: `Executor.run` has the sentence read, then calls `_execute`.
+2. `engine/executors/shared/executor.py`: `Executor.run` has the sentence read, then calls `_execute`.
 3. `engine/parser/llm_parser/llm_instruction_parser.py`: `parse` asks the model, and
    `draft_checker.py` checks the answer. The result is an `Instruction`.
 4. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts. An action
@@ -61,7 +61,7 @@ class.
 7. `engine/resolve/find/candidate_finder.py`: `find_candidates` finds every element that could be
    meant, with `target_finder.py` and `scope_finder.py`.
 8. `engine/resolve/choose/candidate_chooser.py`: `choose` picks one, or fails.
-9. `engine/page/action_performer.py`: `perform` does the click.
+9. `engine/page/actions/action_performer.py`: `perform` does the click.
 
 Wait and Assert differ at steps 4 and 6: `conditions/condition_executor.py` and
 `conditions/condition_search.py`.
@@ -153,7 +153,7 @@ Not handled yet: picking one of several matches by neighbour ("next to"; for pos
 
 ## Saved readings
 
-`engine/parser/readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
+`engine/parser/saved_readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
 
 A valid reading is saved and replayed, and is kept after the model or prompt changes. A replay
 checks the names and values again, so a slip in a hand edit is caught. An invalid or unsupported
@@ -213,19 +213,18 @@ The picker is not saved, because its answer depends on the page.
 
 | Package | What it does |
 | --- | --- |
-| `engine/parser/` | `instruction.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (a model reads the sentence) and `readings/` (the reading is saved) |
+| `engine/parser/` | `instruction.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (a model reads the sentence) and `saved_readings/` (the reading is kept and replayed) |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `CandidateFinder`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, `CandidateView`, `YamlViewRenderer`, `Offer` and `LlmCandidatePicker` |
 | `engine/resolve/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
-| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, and `ActionPerformer` with its helpers `FieldWriter`, `OptionPicker`, `PageActions` and `KeyNames` |
-| `engine/executors/executor.py` | `Executor` and `StepResult`: the shape of every executor |
+| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, and in `actions/` `ActionPerformer` with its helpers `FieldWriter`, `OptionPicker`, `PageActions` and `KeyNames` |
+| `engine/executors/shared/` | What every step has: `Executor` and `StepResult`, `StepOptions`, `Placeholders`, `StepLog` |
 | `engine/executors/act.py` | `Act` and `ActResult` |
 | `engine/executors/wait.py` | `Wait` and `WaitResult` |
 | `engine/executors/assertion.py` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
 | `engine/executors/extract.py` | `Extract` and `ExtractResult` |
 | `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `PresenceMatcher`, `ConditionJudge` |
-| `engine/executors/step_log.py` | `StepLog`: one line of JSON per step |
 | `plainwright.py` | `Plainwright`: the entry point authors use |
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
@@ -271,7 +270,7 @@ There is no default model, so nothing is billed until one is chosen.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's version number when its
   wording changes, so token use can be compared before and after.
-- Tests sit in the folder named after the code they test: `parser/`, `resolve/`, `executors/`, and
+- Tests sit in the folder named after the code they test: `parser/`, `resolve/`, `page/`, `executors/`, and
   `project/` for settings, usage and conventions. A regression goes with its subject.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. A request to a real model raises unless the test is a live one.

@@ -13,7 +13,7 @@ A step is a sentence. It goes through four packages in `src/plainwright/engine/`
 | `executors/` | What kind of step is this? | `act.py` |
 | `parser/` | What does the sentence say? | `llm_parser/llm_instruction_parser.py` |
 | `resolve/` | Which element on the page is that? | `resolver.py` |
-| `page/` | How is it done, or read, in the browser? | `action_performer.py` |
+| `page/` | How is it done, or read, in the browser? | `actions/action_performer.py` |
 
 The model decides what the words mean. Code checks facts, and never guesses.
 
@@ -36,7 +36,7 @@ The model decides what the words mean. Code checks facts, and never guesses.
 **Add an action, such as "focus"**
 
 1. `parser/verbs.py`: add it to `ActVerb` and `ACTS`, saying what it means and what it needs.
-2. `page/action_performer.py`: add a method and one line in the dictionary. Nothing starts if this
+2. `page/actions/action_performer.py`: add a method and one line in the dictionary. Nothing starts if this
    is forgotten.
 3. `parser/llm_parser/parsing_prompt.py`: bump `ACT_PROMPT_VERSION`.
 4. Add a test on a real page in `tests/executors/test_act_verbs.py`, and sentences in

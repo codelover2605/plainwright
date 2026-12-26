@@ -2,7 +2,7 @@
 
 import pytest
 
-from plainwright.engine.page.key_names import KeyNames
+from plainwright.engine.page.actions.key_names import KeyNames
 
 
 @pytest.mark.parametrize(

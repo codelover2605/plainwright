@@ -6,8 +6,8 @@ from dataclasses import dataclass
 
 from playwright.async_api import Error as PlaywrightError
 
-from plainwright.engine.executors.executor import Executor, StepResult
-from plainwright.engine.executors.step_options import StepOptions
+from plainwright.engine.executors.shared.executor import Executor, StepResult
+from plainwright.engine.executors.shared.step_options import StepOptions
 from plainwright.engine.page import ElementReader
 from plainwright.engine.parser import Element, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver

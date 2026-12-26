@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plainwright.engine.executors.placeholders import Placeholders
+from plainwright.engine.executors.shared.placeholders import Placeholders
 
 
 @dataclass(frozen=True)

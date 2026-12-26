@@ -78,6 +78,21 @@ def test_a_file_is_named_after_its_class() -> None:
     assert misnamed == []
 
 
+def test_a_package_lists_its_files() -> None:
+    """The docstring of ``__init__.py`` is the map of the folder, so it must be complete."""
+    wrong = []
+    for init in SOURCE.rglob("__init__.py"):
+        if init.parent == SOURCE:
+            continue
+        guide = ast.get_docstring(ast.parse(init.read_text(encoding="utf-8"))) or ""
+        listed = set(re.findall(r"^(\w+(?:\.py|/)) ", guide, re.MULTILINE))
+        files = {path.name for path in init.parent.glob("*.py")} - {"__init__.py"}
+        folders = {f"{path.parent.name}/" for path in init.parent.glob("*/__init__.py")}
+        if listed != files | folders:
+            wrong.append(f"{init.parent.name}: {sorted(listed ^ (files | folders))}")
+    assert wrong == []
+
+
 def test_there_are_no_generators() -> None:
     """Plain loops that return lists are easier to follow and to step through."""
     found = [

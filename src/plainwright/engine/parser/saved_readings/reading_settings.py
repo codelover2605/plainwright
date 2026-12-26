@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import get_args
 
 from plainwright.config import ProjectConfig
-from plainwright.engine.parser.readings.saved_reading_parser import ReadingMode
+from plainwright.engine.parser.saved_readings.saved_reading_parser import ReadingMode
 
 
 @dataclass(frozen=True)
