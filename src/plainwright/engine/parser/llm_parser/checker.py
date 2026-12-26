@@ -23,7 +23,7 @@ class DraftChecker:
 
       - every name and control word is in the sentence, as whole words
       - the value is in the sentence exactly, including case, and is there only when the verb
-        takes one
+        takes one. It is not the same words as the target
       - every word of the sentence is in some part of the reading (new readings only)
       - an action says which words asked for it
 
@@ -90,7 +90,7 @@ class DraftChecker:
         problems = self._element_problems("target", target, sentence)
         for scope in scopes:
             problems += self._element_problems("scope", scope, sentence)
-        problems += self._value_problems(draft, sentence)
+        problems += self._value_problems(draft, target, sentence)
         if is_new:
             problems += self._word_problems(draft, [target, *scopes], sentence)
         if problems:
@@ -148,7 +148,9 @@ class DraftChecker:
         return problems
 
     @staticmethod
-    def _value_problems(draft: DraftInstruction, sentence: Sentence) -> list[str]:
+    def _value_problems(
+        draft: DraftInstruction, target: DraftElement, sentence: Sentence
+    ) -> list[str]:
         """The value must be there when the verb takes one, absent otherwise, and exact."""
         verb, value = draft.action, draft.value
         if verb not in VERBS_WITH_VALUE:
@@ -158,6 +160,8 @@ class DraftChecker:
         if not sentence.has_value(value):
             problem = f"the value {value!r} does not appear exactly in the instruction."
             return [f"{problem} Copy it exactly, including case."]
+        if not target.partial and not sentence.has_both(target.text, value):
+            return [f"the value {value!r} and the target {target.text!r} are the same words."]
         return []
 
     @staticmethod

@@ -125,7 +125,7 @@ The model answers with one to three readings, best first. Each one holds:
 | `ignored` | every other word |
 
 `DraftChecker` then checks that names and control words are whole words of the sentence, that the
-value is exact, and that every word is in some part. If no reading passes, the reasons go back to the model once.
+value is exact and not the same words as the target, and that every word is in some part. If no reading passes, the reasons go back to the model once.
 
 `unsupported` ends the step with the model's reason. It is never retried, and no other reading is
 tried in its place.

@@ -60,9 +60,10 @@ Every word of the sentence must be in one of the parts, so that nothing is lost 
 
 The target and every scope have the same three fields:
 - text: the name, exactly as the author wrote it.
-- control: the author's word for the kind of thing it is (button, dropdown, link, dialog, row...)
-  when they wrote one beside the name. Keep it out of the text, with any word that joins the
-  two: in "the row for X" or "the dialog called X" the text is X. null if there is none.
+- control: the author's word for the kind of thing it is (button, field, bar, message, spinner,
+  dialog, row...) when they wrote one beside the name. The page shows the name without it: a
+  field is labelled "Email", not "Email field". Keep it out of the text, with any word that joins
+  the two: in "the row for X" or "the dialog called X" the text is X. null if there is none.
 - partial: true only when the author says the name is a fragment ("containing", "starts with").
 
 Names:
@@ -98,9 +99,9 @@ Examples (the sentence, then its readings; null and empty parts are left out):
 
 # Bump when the wording, the verbs or the examples change in a way that could change answers, so
 # token use and saved readings can be compared.
-PROMPT_VERSION = 9
-CONDITION_PROMPT_VERSION = 5
-EXTRACT_PROMPT_VERSION = 4
+PROMPT_VERSION = 10
+CONDITION_PROMPT_VERSION = 6
+EXTRACT_PROMPT_VERSION = 5
 
 PARSE_INSTRUCTIONS = PromptWriter.write(
     "It says what to do on the page.",

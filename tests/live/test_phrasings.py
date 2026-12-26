@@ -124,10 +124,10 @@ async def read(task: ParsingTask, sentence: str) -> tuple[str, str, str | None]:
 async def test_an_ordinary_sentence_is_understood(
     task: ParsingTask, sentence: str, verb: str, target: str, value: str | None
 ) -> None:
-    """The target may carry a kind word such as "menu", but must name the right thing."""
+    """A kind word kept in the name would find nothing, and "gone" is true of nothing."""
     action, text, given = await read(task, sentence)
     assert (action, given) == (verb, value)
-    assert target in text.casefold()
+    assert text.casefold() == target
 
 
 @pytest.mark.parametrize(("sentence", "word"), QUALIFIED)

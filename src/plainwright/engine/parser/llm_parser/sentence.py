@@ -45,6 +45,13 @@ class Sentence:
         pattern = rf"(?<![\w\-+\u00a3$\u20ac.,]){re.escape(value)}(?![\w%]|[.,]\d)"
         return re.search(pattern, self.raw) is not None
 
+    def has_both(self, name: str, value: str) -> bool:
+        """True when the name and the value are written in two places, and not one read twice."""
+        words = self.words(self.raw)
+        taken = [False] * len(words)
+        parts = sorted((self.words(name), self.words(value)), key=len, reverse=True)
+        return all(self._take(words, taken, part) for part in parts if part)
+
     def words_after(self, name: str) -> list[str]:
         """The word straight after the name, for each place it is written."""
         pattern = rf"(?<![\w-]){re.escape(self.fold(name))}(?![\w-])[\"'\u2019\u201d]?\s+([\w-]+)"
@@ -96,11 +103,12 @@ class Sentence:
         return " ".join(text.split()).casefold()
 
     @staticmethod
-    def _take(words: list[str], taken: list[bool], part: list[str]) -> None:
-        """Mark the first place the part is written that nothing else has taken."""
+    def _take(words: list[str], taken: list[bool], part: list[str]) -> bool:
+        """Mark the first place the part is written that is still free. False if there is none."""
         size = len(part)
         for start in range(len(words) - size + 1):
             span = slice(start, start + size)
             if size and words[span] == part and not any(taken[span]):
                 taken[span] = [True] * size
-                return
+                return True
+        return False

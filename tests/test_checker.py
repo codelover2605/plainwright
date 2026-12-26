@@ -126,6 +126,15 @@ def test_a_value_may_not_be_cut_out_of_a_longer_one(sentence: str) -> None:
         check(SAY, sentence, step)
 
 
+def test_one_word_is_not_both_the_name_and_the_value() -> None:
+    """ "copy the Reference" was once read as typing "Reference" into Reference."""
+    step = reading("type", "Reference", value="Reference")
+    with pytest.raises(InstructionError, match="are the same words"):
+        check(ACT, "copy the Reference", accounted("copy the Reference", step))
+    twice = "type Reference into Reference"
+    assert check(ACT, twice, accounted(twice, step)).best.value == "Reference"
+
+
 # --- unsupported --------------------------------------------------------------------------------
 
 UNSUPPORTED = {

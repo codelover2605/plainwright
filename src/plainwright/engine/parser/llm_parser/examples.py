@@ -36,15 +36,15 @@ class Example:
 
 ACT_EXAMPLES = (
     Example(
-        "type Ada into first name within individual 2 within applicant details",
+        "type Ada into the first name field within individual 2 within applicant details",
         (
             DraftInstruction(
                 asked_by=["type"],
                 action="type",
-                target=DraftElement(text="first name"),
+                target=DraftElement(text="first name", control="field"),
                 scopes=[DraftElement(text="individual 2"), DraftElement(text="applicant details")],
                 value="Ada",
-                ignored=["into", "within"],
+                ignored=["into", "the", "within"],
             ),
         ),
     ),
@@ -262,6 +262,17 @@ CONDITION_EXAMPLES = (
                 action="hidden",
                 target=DraftElement(text="loading", control="message"),
                 ignored=["the"],
+            ),
+        ),
+    ),
+    Example(
+        "there is no warning message",
+        (
+            DraftCondition(
+                asked_by=["there", "is", "no"],
+                action="hidden",
+                target=DraftElement(text="warning", control="message"),
+                ignored=[],
             ),
         ),
     ),
