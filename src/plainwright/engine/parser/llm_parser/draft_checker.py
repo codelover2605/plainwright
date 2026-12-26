@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from plainwright.engine.parser.instruction import Element, Instruction, ParseResult
 from plainwright.engine.parser.kinds import Kind
 from plainwright.engine.parser.llm_parser.draft import (
     DraftAct,
@@ -10,7 +11,6 @@ from plainwright.engine.parser.llm_parser.draft import (
     DraftParseResult,
 )
 from plainwright.engine.parser.llm_parser.sentence import Sentence
-from plainwright.engine.parser.models import Element, Instruction, ParseResult
 from plainwright.engine.parser.verbs import ACTS, VERBS
 from plainwright.errors import InstructionError
 
@@ -41,13 +41,13 @@ class DraftChecker:
 
     def check(self, raw: str, drafts: DraftParseResult) -> ParseResult:
         """The valid readings, best first. Raises ``InstructionError`` if none is valid."""
-        kept, rejected = self._sort(raw, drafts)
+        kept, rejected = self._split_valid(raw, drafts)
         instructions = dict.fromkeys(instruction for _, instruction in kept)
         return ParseResult(tuple(instructions), tuple(rejected))
 
     def valid_drafts(self, raw: str, drafts: DraftParseResult) -> list[DraftInstruction]:
         """The drafts that pass, best first, to be saved. Raises as ``check`` does."""
-        return [draft for draft, _ in self._sort(raw, drafts)[0]]
+        return [draft for draft, _ in self._split_valid(raw, drafts)[0]]
 
     def check_saved(self, raw: str, drafts: DraftParseResult) -> ParseResult:
         """Saved readings as instructions. Their words were accounted for when they were new."""
@@ -63,7 +63,7 @@ class DraftChecker:
         if best.action == "unsupported":
             raise InstructionError(raw, [f"not supported: {best.reason or 'no action does this.'}"])
 
-    def _sort(
+    def _split_valid(
         self, raw: str, drafts: DraftParseResult
     ) -> tuple[list[tuple[DraftInstruction, Instruction]], list[str]]:
         """The drafts that pass, each with its instruction, and what is wrong with the rest."""
@@ -147,11 +147,12 @@ class DraftChecker:
             for position, element in enumerate(whole):
                 if element.control or not element.text:
                     continue
-                word = next((word for word in words_beside(element.text) if word in kinds), None)
-                if word:
-                    whole[position] = element.model_copy(update={"control": word})
-                    kinds.remove(word)
-                    left.remove(word)
+                for word in words_beside(element.text):
+                    if word in kinds:
+                        whole[position] = element.model_copy(update={"control": word})
+                        kinds.remove(word)
+                        left.remove(word)
+                        break
         return whole, left
 
     @staticmethod

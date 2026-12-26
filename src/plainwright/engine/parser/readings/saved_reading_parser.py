@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Literal
 
+from plainwright.engine.parser.instruction import ParseResult
 from plainwright.engine.parser.llm_parser import LlmInstructionParser
-from plainwright.engine.parser.models import ParseResult
-from plainwright.engine.parser.readings.store import ReadingStore, SavedReading
+from plainwright.engine.parser.readings.reading_store import ReadingStore, SavedReading
 from plainwright.errors import ReadingError
 
 # "record" reads and saves new sentences. "locked" refuses them.

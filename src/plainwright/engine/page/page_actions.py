@@ -8,7 +8,7 @@ from urllib.parse import urljoin
 
 from playwright.async_api import Page, Response
 
-from plainwright.engine.page.keys import KeyNames
+from plainwright.engine.page.key_names import KeyNames
 from plainwright.errors import ActionError
 
 
@@ -56,10 +56,11 @@ way => {
     async def scroll(self, value: str) -> None:
         """Scroll up or down by most of a screen, or to the top or bottom."""
         words = re.findall(r"\w+", value.casefold())
-        way = next((way for word, way in self._WAYS.items() if word in words), None)
-        if way is None:
-            raise ActionError("scroll", "say up, down, top or bottom.")
-        await self._page.evaluate(self._SCROLL_SCRIPT, way)
+        for word, way in self._WAYS.items():
+            if word in words:
+                await self._page.evaluate(self._SCROLL_SCRIPT, way)
+                return
+        raise ActionError("scroll", "say up, down, top or bottom.")
 
     async def navigate(self, value: str) -> None:
         """Open a web address. One that starts with "/" is on the current site."""

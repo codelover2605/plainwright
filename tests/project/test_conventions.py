@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import get_args
 
@@ -12,6 +13,19 @@ from plainwright.engine.parser.verbs import ACTS, CONDITIONS, READS, ActVerb, Ch
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "plainwright"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+# Files that hold a table or a family of small classes, and are named after what they hold.
+NAMED_AFTER_CONTENTS = {
+    "assertion.py",  # Assert: "assert" is a Python keyword
+    "config.py",
+    "draft.py",
+    "errors.py",
+    "examples.py",
+    "kinds.py",
+    "llm.py",
+    "parsing_prompt.py",
+    "usage.py",
+    "verbs.py",
+}
 
 
 def modules() -> list[tuple[str, ast.Module]]:
@@ -44,6 +58,33 @@ def test_there_are_no_module_level_functions() -> None:
         for name, tree in modules()
         for node in tree.body
         if isinstance(node, FUNCTIONS)
+    ]
+    assert found == []
+
+
+def test_a_file_is_named_after_its_class() -> None:
+    """Knowing the class is enough to open the file."""
+    misnamed = []
+    for name, tree in modules():
+        path = Path(name)
+        public = [
+            node.name
+            for node in tree.body
+            if isinstance(node, ast.ClassDef) and not is_private(node.name)
+        ]
+        names = [re.sub(r"(?<!^)(?=[A-Z])", "_", cls).lower() for cls in public]
+        if public and path.stem not in names and path.name not in NAMED_AFTER_CONTENTS:
+            misnamed.append(f"{name}: {public}")
+    assert misnamed == []
+
+
+def test_there_are_no_generators() -> None:
+    """Plain loops that return lists are easier to follow and to step through."""
+    found = [
+        f"{name}:{node.lineno}"
+        for name, tree in modules()
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Yield, ast.YieldFrom))
     ]
     assert found == []
 

@@ -1,12 +1,18 @@
 """Turn the author's sentence into an Instruction.
 
-models.py     the result: Instruction, Element and ParseResult
-verbs.py      the actions and conditions there are, and what each one means
-kinds.py      the words for kinds of thing that the page can be checked for
-llm_parser/   a model reads the sentence and code checks the facts
-readings/     saves each reading and replays it
+instruction.py  the result: Instruction, Element and ParseResult
+verbs.py        the actions and conditions there are, and what each one means
+kinds.py        the words for kinds of thing that the page can be checked for
+llm_parser/     a model reads the sentence and code checks the facts
+readings/       saves each reading and replays it
 """
 
+from plainwright.engine.parser.instruction import (
+    Element,
+    Instruction,
+    InstructionParser,
+    ParseResult,
+)
 from plainwright.engine.parser.kinds import KINDS, Kind
 from plainwright.engine.parser.llm_parser import (
     ACT_PARSING,
@@ -19,7 +25,6 @@ from plainwright.engine.parser.llm_parser import (
     LlmInstructionParser,
     ParsingTask,
 )
-from plainwright.engine.parser.models import Element, Instruction, InstructionParser, ParseResult
 from plainwright.engine.parser.verbs import ACT_VERBS, PRESENCE_VERBS, VERBS
 
 __all__ = [

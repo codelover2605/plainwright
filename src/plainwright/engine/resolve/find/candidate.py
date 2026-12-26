@@ -1,10 +1,10 @@
-"""What the narrower returns."""
+"""What ``CandidateFinder`` returns."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from plainwright.engine.resolve.find.text import Tier
+from plainwright.engine.resolve.find.text_matcher import Tier
 from plainwright.engine.resolve.snapshot import Node
 
 
@@ -49,8 +49,8 @@ class CandidateGroup:
 
 
 @dataclass
-class NarrowResult:
-    """The outcome of narrowing one instruction."""
+class FoundCandidates:
+    """Everything one instruction could mean, or why there is nothing."""
 
     # Candidates grouped by the scope regions they sit in, in page order.
     groups: list[CandidateGroup] = field(default_factory=list)

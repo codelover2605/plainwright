@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from plainwright.engine.parser import Element, Kind
-from plainwright.engine.resolve.find.markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
-from plainwright.engine.resolve.find.models import ScopeEntry
-from plainwright.engine.resolve.find.text import TextMatcher
+from plainwright.engine.resolve.find.candidate import ScopeEntry
+from plainwright.engine.resolve.find.scope_markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
+from plainwright.engine.resolve.find.text_matcher import TextMatcher
 from plainwright.engine.resolve.snapshot import Node, SnapshotTree
 
 
@@ -35,8 +35,10 @@ class ScopeFinder:
     @property
     def missing(self) -> Element | None:
         """The first scope that labels nothing on the page, if there is one."""
-        pairs = zip(self._scopes, self._markers, strict=True)
-        return next((scope for scope, markers in pairs if not markers), None)
+        for scope, markers in zip(self._scopes, self._markers, strict=True):
+            if not markers:
+                return scope
+        return None
 
     def chain_around(self, target: Node) -> tuple[ScopeEntry, ...] | None:
         """Find a region around the target for every scope, then arrange them inner first.
@@ -55,36 +57,50 @@ class ScopeFinder:
         used: set[int] = set()
         chosen: list[tuple[Element, ScopeMarker]] = []
         for scope, markers in zip(self._scopes, self._markers, strict=True):
-            around_target = [
-                marker for marker in markers if marker.covers(target) and marker.node is not target
-            ]
-            # Regions around one node are all its ancestors, so a later index is deeper. Within
-            # one region, the heading nearer the target comes later.
-            around_target.sort(key=lambda marker: (-marker.region.index, -marker.node.index))
-
-            free = (marker for marker in around_target if id(marker.section) not in used)
-            picked = next(free, None)
-            if picked is None:
+            closest = self._closest_free(markers, target, used)
+            if closest is None:
                 return None
-            used.add(id(picked.section))
-            chosen.append((scope, picked))
+            used.add(id(closest.section))
+            chosen.append((scope, closest))
 
-        chosen.sort(key=lambda pair: (-pair[1].region.index, -pair[1].node.index))
-        return tuple(
-            ScopeEntry(
-                position=rank,
+        chosen.sort(key=lambda pair: self._depth(pair[1]), reverse=True)
+        chain = []
+        for position, (scope, marker) in enumerate(chosen, start=1):
+            entry = ScopeEntry(
+                position=position,
                 wording=scope.text,
                 label_node=marker.node,
                 region_node=marker.region,
                 label_kind=marker.kind,
             )
-            for rank, (scope, marker) in enumerate(chosen, start=1)
-        )
+            chain.append(entry)
+        return tuple(chain)
 
     def similar_to(self, scope: Element) -> list[str]:
         """The region labels nearest to a scope that is not on the page."""
         labels = [node.label for node in self._tree.nodes if ScopeMarkers.of(node)]
         return self._matcher(scope).suggest_similar(label for label in labels if label)
+
+    def _closest_free(
+        self, markers: list[ScopeMarker], target: Node, used: set[int]
+    ) -> ScopeMarker | None:
+        """The marker of the deepest region around the target that no other scope has taken."""
+        closest = None
+        for marker in markers:
+            if marker.node is target or id(marker.section) in used or not marker.covers(target):
+                continue
+            if closest is None or self._depth(marker) > self._depth(closest):
+                closest = marker
+        return closest
+
+    @staticmethod
+    def _depth(marker: ScopeMarker) -> tuple[int, int]:
+        """A larger value is closer to the target.
+
+        Regions around one node are all its ancestors, so a later index is deeper. Within one
+        region, the heading nearer the target comes later.
+        """
+        return marker.region.index, marker.node.index
 
     def _markers_of(self, position: int, scope: Element) -> list[ScopeMarker]:
         """The nodes that label a region with the words of one scope."""

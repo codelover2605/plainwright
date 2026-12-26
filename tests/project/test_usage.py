@@ -4,7 +4,7 @@ from playwright.async_api import Page
 from executor_helpers import Scripted, reading
 from llm_helpers import scripted_model
 from plainwright.engine.parser import LlmInstructionParser
-from plainwright.engine.parser.llm_parser.prompt import ACT_PROMPT_VERSION
+from plainwright.engine.parser.llm_parser.parsing_prompt import ACT_PROMPT_VERSION
 from plainwright.errors import InstructionError
 from plainwright.usage import ModelCall, UsageLedger
 

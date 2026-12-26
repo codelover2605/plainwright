@@ -21,6 +21,8 @@ async with PlaywrightManager() as browser:
 
 A step that cannot be sure fails: nothing is chosen by position unless you pass `index=`.
 
+To change plainwright itself, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Writing steps
 
 Write freely: "navigate to Settings" and "click Settings" mean the same. These are the things a

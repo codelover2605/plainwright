@@ -6,8 +6,8 @@ from dataclasses import replace
 
 from playwright.async_api import Error as PlaywrightError
 
-from plainwright.engine.executors.conditions.judge import ConditionJudge
-from plainwright.engine.executors.conditions.presence import PresenceMatcher
+from plainwright.engine.executors.conditions.condition_judge import ConditionJudge
+from plainwright.engine.executors.conditions.presence_matcher import PresenceMatcher
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
 from plainwright.engine.resolve.choose import PickMemory
@@ -58,9 +58,9 @@ class ConditionSearch:
         if best.action in PRESENCE_VERBS:
             return await self._look_for_presence(view)
         try:
-            found = view.match(best, readable=True)
+            found = view.find_candidates(best, include_text=True)
         except AmbiguousError as error:
-            return Outcome(False, best, actual=error.reason, miss=error)
+            return Outcome(False, best, actual=error.reason, error=error)
         if not found.candidates:
             actual = f"nothing matches {found.missing}"
             if found.suggestions:
@@ -69,17 +69,17 @@ class ConditionSearch:
             return Outcome(False, best, actual=actual)
         neutral = replace(best, action="read", value=None, source="")
         try:
-            selection = await view.select(neutral, found, self._memory, index=self._index)
+            selection = await view.choose(neutral, found, self._memory, index=self._index)
         except AmbiguousError as error:
             # A duplicate may be about to disappear, so look again while there is time.
-            return Outcome(False, best, actual=error.reason, miss=error)
+            return Outcome(False, best, actual=error.reason, error=error)
         except NotFoundError as error:
             # Fewer matches than index asks for. The rest may still be on their way.
             return Outcome(False, best, actual=str(error))
         passed, actual = await self._judge.judge(best, selection)
         return Outcome(passed, best, 1, selection, actual)
 
-    def widen(self) -> bool:
+    def allow_fallbacks(self) -> bool:
         """A condition never falls back to another reading."""
         return False
 

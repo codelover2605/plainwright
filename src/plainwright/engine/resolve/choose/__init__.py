@@ -1,22 +1,24 @@
 """Choose the one candidate an instruction means, asking a model only when code cannot.
 
-chooser.py         CandidateChooser: the decision, with the code shortcuts
-candidate_view.py  gives every group and candidate a short id
-renderer.py        writes the view as YAML for the model
-offer.py           what was shown, and the one check of an answer against it
-pick.py            Pick (an answer) and CandidatePicker (what answers)
-selection.py       Selection: the outcome
-llm_picker/        the picker that asks a model
+candidate_chooser.py     CandidateChooser: the decision, with the code shortcuts. Start here
+selection.py             Selection: the outcome
+candidate_view.py        CandidateView: gives every group and candidate a short id
+yaml_view_renderer.py    YamlViewRenderer: writes the view as YAML for the model
+pick.py                  Pick (an answer) and CandidatePicker (what answers)
+llm_candidate_picker.py  LlmCandidatePicker: the picker that asks a model
+picking_prompt.py        what that model is told
+offer.py                 Offer: what was shown, and the one check of an answer against it
+pick_memory.py           PickMemory: a step's earlier answers, so none is asked for twice
 """
 
+from plainwright.engine.resolve.choose.candidate_chooser import CandidateChooser
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
-from plainwright.engine.resolve.choose.chooser import CandidateChooser
-from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
-from plainwright.engine.resolve.choose.memory import PickMemory
+from plainwright.engine.resolve.choose.llm_candidate_picker import LlmCandidatePicker
 from plainwright.engine.resolve.choose.offer import Offer
 from plainwright.engine.resolve.choose.pick import CandidatePicker, Pick
-from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
+from plainwright.engine.resolve.choose.pick_memory import PickMemory
 from plainwright.engine.resolve.choose.selection import Selection
+from plainwright.engine.resolve.choose.yaml_view_renderer import YamlViewRenderer
 
 __all__ = [
     "CandidateChooser",

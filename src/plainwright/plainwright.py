@@ -124,7 +124,7 @@ class Plainwright:
         values: Mapping[str, str] | None = None,
         index: int | None = None,
     ) -> ActResult:
-        """Do what the sentence says: click, type into, select from, check or clear an element.
+        """Do what the sentence says. ``ACTS`` in ``verbs.py`` lists what can be done.
 
         ``values`` fills placeholders, keeping secrets from the model and the log. Every step
         takes it::

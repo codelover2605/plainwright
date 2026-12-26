@@ -8,10 +8,10 @@ from pydantic import ValidationError
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.models import Model
 
-from plainwright.engine.parser.llm_parser.checker import DraftChecker
+from plainwright.engine.parser.instruction import ParseResult
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
-from plainwright.engine.parser.llm_parser.tasks import ACT_PARSING, ParsingTask
-from plainwright.engine.parser.models import ParseResult
+from plainwright.engine.parser.llm_parser.draft_checker import DraftChecker
+from plainwright.engine.parser.llm_parser.parsing_task import ACT_PARSING, ParsingTask
 from plainwright.errors import InstructionError, ModelAnswerError, ReadingError
 from plainwright.llm import LlmRunner, LlmSettings
 from plainwright.usage import UsageLedger

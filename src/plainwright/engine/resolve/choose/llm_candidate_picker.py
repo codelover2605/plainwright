@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.models import Model
 
-from plainwright.engine.resolve.choose.llm_picker.prompt import PICK_INSTRUCTIONS, PROMPT_VERSION
 from plainwright.engine.resolve.choose.offer import Offer
 from plainwright.engine.resolve.choose.pick import Pick
+from plainwright.engine.resolve.choose.picking_prompt import PICK_INSTRUCTIONS, PROMPT_VERSION
 from plainwright.errors import ChoiceError, ModelAnswerError
 from plainwright.llm import LlmRunner, LlmSettings
 from plainwright.usage import UsageLedger

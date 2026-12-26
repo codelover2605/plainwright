@@ -21,7 +21,7 @@ class Selection:
     # The picker's answer. None when code chose without asking.
     pick: Pick | None = None
     # True when the model was called just now. The page may have changed during the call.
-    fresh: bool = False
+    just_picked: bool = False
     # True when the author said which one, with ``index``.
     by_index: bool = False
 

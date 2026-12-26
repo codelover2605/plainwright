@@ -6,19 +6,19 @@ import re
 
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose.candidate_view import CandidateView
-from plainwright.engine.resolve.choose.llm_picker import LlmCandidatePicker
-from plainwright.engine.resolve.choose.memory import Choice, ChoiceKey, PickMemory
+from plainwright.engine.resolve.choose.llm_candidate_picker import LlmCandidatePicker
 from plainwright.engine.resolve.choose.pick import CandidatePicker
-from plainwright.engine.resolve.choose.renderer import YamlViewRenderer
+from plainwright.engine.resolve.choose.pick_memory import Choice, ChoiceKey, PickMemory
 from plainwright.engine.resolve.choose.selection import Selection
-from plainwright.engine.resolve.find import Candidate, NarrowResult
+from plainwright.engine.resolve.choose.yaml_view_renderer import YamlViewRenderer
+from plainwright.engine.resolve.find import Candidate, FoundCandidates
 from plainwright.errors import AmbiguousError, ChoiceError, NotFoundError
 from plainwright.llm import LlmSettings
 from plainwright.usage import UsageLedger
 
 
 class CandidateChooser:
-    """Turns the narrower's candidates into exactly one Selection, or fails loudly.
+    """Turns the candidates found into exactly one Selection, or fails loudly.
 
     Code decides whenever it can:
       - no candidates: NotFoundError, with the nearest labels
@@ -62,7 +62,7 @@ class CandidateChooser:
     async def choose(
         self,
         instruction: Instruction,
-        result: NarrowResult,
+        result: FoundCandidates,
         memory: PickMemory | None = None,
         *,
         index: int | None = None,
@@ -79,7 +79,7 @@ class CandidateChooser:
             missing = result.missing + self._position_hint(instruction.target.text)
             raise NotFoundError(missing, result.suggestions, result.trace_text())
         if index is not None:
-            return self._at(index, instruction, view, result)
+            return self._by_index(index, instruction, view, result)
         if len(entries) == 1:
             return Selection(entries[0], view.group_of(entries[0]))
 
@@ -112,8 +112,8 @@ class CandidateChooser:
         return " (if that word says which one, leave it out and pass index=)"
 
     @staticmethod
-    def _at(
-        index: int, instruction: Instruction, view: CandidateView, result: NarrowResult
+    def _by_index(
+        index: int, instruction: Instruction, view: CandidateView, result: FoundCandidates
     ) -> Selection:
         """The candidate at this place in page order, counting from 1 or from the end."""
         entries = sorted(view.candidates, key=lambda entry: entry.node.index)
@@ -161,7 +161,7 @@ class CandidateChooser:
                 "The chosen element cannot be told apart from another match.", options
             )
         memory.remember(key, self._choice_of(view, chosen), pick)
-        return Selection(chosen, view.group_of(chosen), pick, fresh=True)
+        return Selection(chosen, view.group_of(chosen), pick, just_picked=True)
 
     def _key_of(self, view: CandidateView) -> ChoiceKey:
         """What identifies this exact set of choices."""

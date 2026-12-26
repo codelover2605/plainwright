@@ -72,7 +72,7 @@ class ScopeMarker:
 class ScopeMarkers:
     """Reads how the page labels its regions.
 
-    The narrower uses it to find the region a scope names. The candidate view uses it to say
+    The candidate finder uses it to find the region a scope names. The candidate view uses it to say
     which labelled regions surround an element, so two same-named regions can be told apart.
     """
 

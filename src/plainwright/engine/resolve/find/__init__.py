@@ -1,29 +1,29 @@
-"""Narrow a snapshot to the elements an instruction could mean. Code only, no model.
+"""Find the elements an instruction could mean. Code only, no model.
 
-narrower.py  Narrower: match the target, then check the scopes around it
-targets.py   TargetFinder: what the target could mean
-scopes.py    ScopeFinder: the regions the scopes name
-text.py      TextMatcher: how a label matches the author's words
-markers.py   ScopeMarkers: what labels a region of the page
-models.py    the results: Candidate, CandidateGroup, NarrowResult
+candidate_finder.py  CandidateFinder: match the target, then check the scopes around it. Start here
+target_finder.py     TargetFinder: what the target could mean
+scope_finder.py      ScopeFinder: the regions the scopes name
+scope_markers.py     ScopeMarkers: what labels a region of the page
+text_matcher.py      TextMatcher: how a label matches the author's words
+candidate.py         the results: Candidate, CandidateGroup, FoundCandidates
 """
 
-from plainwright.engine.resolve.find.markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
-from plainwright.engine.resolve.find.models import (
+from plainwright.engine.resolve.find.candidate import (
     Candidate,
     CandidateGroup,
-    NarrowResult,
+    FoundCandidates,
     ScopeEntry,
 )
-from plainwright.engine.resolve.find.narrower import Narrower
-from plainwright.engine.resolve.find.text import TextMatcher, Tier
+from plainwright.engine.resolve.find.candidate_finder import CandidateFinder
+from plainwright.engine.resolve.find.scope_markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
+from plainwright.engine.resolve.find.text_matcher import TextMatcher, Tier
 
 __all__ = [
     "ARIA_ROLES",
     "Candidate",
+    "CandidateFinder",
     "CandidateGroup",
-    "NarrowResult",
-    "Narrower",
+    "FoundCandidates",
     "ScopeEntry",
     "ScopeMarker",
     "ScopeMarkers",

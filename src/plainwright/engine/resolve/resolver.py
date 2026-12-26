@@ -8,10 +8,10 @@ from dataclasses import replace
 
 from plainwright.engine.parser import ParseResult
 from plainwright.engine.resolve.choose import CandidateChooser
-from plainwright.engine.resolve.resolver.element_search import ElementSearch
-from plainwright.engine.resolve.resolver.outcome import Outcome
-from plainwright.engine.resolve.resolver.page_view import PageView
-from plainwright.engine.resolve.resolver.search import Search
+from plainwright.engine.resolve.element_search import ElementSearch
+from plainwright.engine.resolve.outcome import Outcome
+from plainwright.engine.resolve.page_view import PageView
+from plainwright.engine.resolve.search import Search
 from plainwright.engine.resolve.snapshot import SnapshotCapturer
 
 
@@ -24,7 +24,7 @@ class Resolver:
 
     # Takes a settled snapshot of the live page.
     _capturer: SnapshotCapturer
-    # Chooses one candidate when the narrower finds several.
+    # Chooses one candidate when several are found.
     _chooser: CandidateChooser
     # The pause between two looks, in seconds.
     _poll_seconds: float
@@ -41,13 +41,13 @@ class Resolver:
         self._chooser = chooser
         self._poll_seconds = poll_seconds
 
-    async def until(self, search: Search, seconds: float) -> Outcome:
+    async def look_until_done(self, search: Search, seconds: float) -> Outcome:
         """Run ``search`` on fresh captures until it is done or ``seconds`` have passed.
 
         A choice the model has just made is confirmed by one more look, because the page may
         have changed while it was thinking. An unchanged page costs no second call.
 
-        When time is up the search may widen to its fallback readings for one last look, so a
+        When time is up the search may allow_fallbacks to its fallback readings for one last look, so a
         fallback never beats an element that is merely late. The last outcome is returned either
         way. ``seconds`` bounds the looking at the page, not the model calls, which have their
         own time limit.
@@ -60,19 +60,19 @@ class Resolver:
             outcome = await search.look(PageView(snapshot.tree, self._chooser))
             outcome = replace(outcome, rounds=rounds, settled=snapshot.settled)
             if outcome.done:
-                if outcome.selection is None or not outcome.selection.fresh:
+                if outcome.selection is None or not outcome.selection.just_picked:
                     return outcome
                 continue
-            if time.monotonic() >= deadline and not search.widen():
+            if time.monotonic() >= deadline and not search.allow_fallbacks():
                 return outcome
             await asyncio.sleep(self._poll_seconds)
 
-    async def find(
+    async def find_element(
         self,
         parsed: ParseResult,
         seconds: float,
         *,
-        readable: bool = False,
+        include_text: bool = False,
         index: int | None = None,
     ) -> Outcome:
         """Find the one element the sentence means, waiting up to ``seconds`` for it.
@@ -81,7 +81,9 @@ class Resolver:
         time, and ``AmbiguousError`` or ``ChoiceError`` when several elements match and one
         cannot be chosen.
         """
-        outcome = await self.until(ElementSearch(parsed, readable=readable, index=index), seconds)
-        if outcome.miss is not None:
-            raise outcome.miss
+        outcome = await self.look_until_done(
+            ElementSearch(parsed, include_text=include_text, index=index), seconds
+        )
+        if outcome.error is not None:
+            raise outcome.error
         return outcome

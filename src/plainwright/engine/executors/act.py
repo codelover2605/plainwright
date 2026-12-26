@@ -5,8 +5,8 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, replace
 
-from plainwright.engine.executors.base import Executor, StepResult
-from plainwright.engine.executors.options import StepOptions
+from plainwright.engine.executors.executor import Executor, StepResult
+from plainwright.engine.executors.step_options import StepOptions
 from plainwright.engine.page import ActionPerformer
 from plainwright.engine.parser import Instruction, InstructionParser, ParseResult
 from plainwright.engine.resolve import Outcome, Resolver
@@ -61,15 +61,15 @@ class Act(Executor[ActResult]):
         best, seconds = parsed.best, options.seconds
         if best.destination is None:
             named = tuple(item for item in parsed.instructions if item.target)
-            return await self._resolver.find(
+            return await self._resolver.find_element(
                 replace(parsed, instructions=named), seconds, index=options.index
             ), None
         # The target is found last, from the newest look at the page. A ref keeps its element
         # from one look to the next, and one that has gone is an error.
         started = time.monotonic()
-        end = await self._resolver.find(self._only(self._ending(best)), seconds)
+        end = await self._resolver.find_element(self._only(self._ending(best)), seconds)
         left = max(0.0, seconds - (time.monotonic() - started))
-        outcome = await self._resolver.find(self._only(best), left, index=options.index)
+        outcome = await self._resolver.find_element(self._only(best), left, index=options.index)
         return outcome, end.selection.node
 
     @staticmethod

@@ -24,7 +24,7 @@ class Outcome:
     # What was on the page, in words. Used by conditions.
     actual: str = ""
     # Why no element was chosen, when none was.
-    miss: PlainwrightError | None = None
+    error: PlainwrightError | None = None
     # How many times the page was captured.
     rounds: int = 1
     # False when the page never stopped changing during the last capture.

@@ -10,7 +10,7 @@ from plainwright.engine.parser.llm_parser.draft import (
     DraftParseResult,
     DraftReadResult,
 )
-from plainwright.engine.parser.llm_parser.prompt import (
+from plainwright.engine.parser.llm_parser.parsing_prompt import (
     ACT_INSTRUCTIONS,
     ACT_PROMPT_VERSION,
     CONDITION_INSTRUCTIONS,

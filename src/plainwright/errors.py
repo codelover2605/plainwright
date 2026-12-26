@@ -59,7 +59,7 @@ class NotFoundError(PlainwrightError):
     wanted: str
     # The nearest labels on the page, to help fix a typo. May be empty.
     suggestions: list[str]
-    # The narrower's trace, which says where the search came up empty.
+    # The candidate finder's trace, which says where the search came up empty.
     trace: str
 
     def __init__(self, wanted: str, suggestions: list[str], trace: str) -> None:

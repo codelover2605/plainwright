@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.async_api import Error as PlaywrightError
 
-from plainwright.engine.page.elements import PageElements
+from plainwright.engine.page.page_elements import PageElements
 from plainwright.engine.parser import Element
 from plainwright.engine.resolve.snapshot import Node
 

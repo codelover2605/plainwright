@@ -2,19 +2,19 @@ import yaml
 
 from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.choose import CandidateView, YamlViewRenderer
-from plainwright.engine.resolve.find import Narrower
+from plainwright.engine.resolve.find import CandidateFinder
 from snapshot_helpers import load_tree
 
 
 def build(page: str, target: str, *scopes: str, source: str = ""):
-    """Narrow a fixture page and build the view, returning the instruction too."""
+    """Search a fixture page and build the view, returning the instruction too."""
     instruction = Instruction(
         action="click",
         target=Element(target),
         scopes=tuple(Element(s) for s in scopes),
         source=source,
     )
-    result = Narrower(load_tree(page)).find_candidates(instruction)
+    result = CandidateFinder(load_tree(page)).find_candidates(instruction)
     return instruction, result, CandidateView(result.groups)
 
 
@@ -38,8 +38,8 @@ def test_ids_run_across_groups_in_page_order() -> None:
     assert len(view.groups) == 2
 
 
-def test_the_view_reuses_the_narrowers_objects() -> None:
-    """Groups and candidates are the narrower's own, not copies."""
+def test_the_view_reuses_the_found_objects() -> None:
+    """Groups and candidates are CandidateFinder's own, not copies."""
     _, result, view = build("applicants", "First Name", "Individual 1")
     assert view.groups[0] is result.groups[0]
     assert view.find("c1") is result.candidates[0]
@@ -133,7 +133,7 @@ def test_the_target_and_scopes_share_the_element_shape() -> None:
         scopes=(Element("Individual 1", control="section", partial=True),),
         value="Ada",
     )
-    result = Narrower(load_tree("applicants")).find_candidates(instruction)
+    result = CandidateFinder(load_tree("applicants")).find_candidates(instruction)
     parsed = yaml.safe_load(YamlViewRenderer().render(instruction, CandidateView(result.groups)))
     assert parsed["task"]["target"] == {"text": "First Name", "control": "field"}
     assert parsed["task"]["scopes"] == [

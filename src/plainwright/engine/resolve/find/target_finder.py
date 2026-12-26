@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from plainwright.engine.parser import Element, Kind
-from plainwright.engine.resolve.find.models import Candidate
-from plainwright.engine.resolve.find.text import TextMatcher
+from plainwright.engine.resolve.find.candidate import Candidate
+from plainwright.engine.resolve.find.text_matcher import TextMatcher
 from plainwright.engine.resolve.snapshot import Node, SnapshotTree
 
 
@@ -32,7 +32,7 @@ class TargetFinder:
     # What the author wrote.
     _target: Element
     # Look at anything with words on it, such as a paragraph, and not only at controls.
-    _readable: bool
+    _include_text: bool
     # Where each decision is written down.
     _trace: list[str]
     # Compares labels with the target's name.
@@ -45,21 +45,25 @@ class TargetFinder:
     _held_by: str
 
     def __init__(
-        self, tree: SnapshotTree, target: Element, trace: list[str], *, readable: bool
+        self, tree: SnapshotTree, target: Element, trace: list[str], *, include_text: bool
     ) -> None:
         """Look for ``target``, adding each decision to ``trace``."""
         self._tree = tree
         self._target = target
-        self._readable = readable
+        self._include_text = include_text
         self._trace = trace
         self._matcher = TextMatcher(target.text, partial=target.partial)
-        self._kind = Kind.named(target.control, acting=not readable)
+        self._kind = Kind.named(target.control, acting=not include_text)
         self._is_another_kind = False
         self._held_by = ""
 
     def find(self) -> list[Candidate]:
         """Every node the target could mean, in page order."""
-        matches = [match for node in self._tree.nodes if (match := self._candidate(node))]
+        matches = []
+        for node in self._tree.nodes:
+            candidate = self._candidate(node)
+            if candidate is not None:
+                matches.append(candidate)
         innermost = self._innermost(matches)
         self._trace.append(
             f"[target] {self._target.text!r}: {len(innermost)} node(s) match "
@@ -77,7 +81,7 @@ class TargetFinder:
                 f"a control {name!r} (the words are on a {self._held_by}, which is not clicked "
                 "unless the sentence names it)"
             )
-        if not self._readable and any(
+        if not self._include_text and any(
             self._matcher.match(node.label) is not None for node in self._tree.nodes
         ):
             return (
@@ -90,22 +94,24 @@ class TargetFinder:
         """The labels nearest to the target's name."""
         nodes = self._tree.nodes
         return self._matcher.suggest_similar(
-            node.label for node in nodes if node.label and (self._readable or node.can_be_target)
+            node.label
+            for node in nodes
+            if node.label and (self._include_text or node.can_be_target)
         )
 
     def _candidate(self, node: Node) -> Candidate | None:
         """The node as a candidate, or None when it cannot be what is meant."""
-        if not (self._can_be_read(node) if self._readable else node.can_be_target):
+        if not (self._can_be_read(node) if self._include_text else node.can_be_target):
             return None
         tier = self._matcher.match(node.label)
         if tier is None:
             return None
         kind = self._kind
-        if kind and not kind.fits(node.role, node.is_clickable, acting=not self._readable):
+        if kind and not kind.fits(node.role, node.is_clickable, acting=not self._include_text):
             self._trace.append(f"[dropped] {node!r} is not a {self._target.control}")
             self._is_another_kind = True
             return None
-        if not self._readable and not self._is_clickable_thing(node):
+        if not self._include_text and not self._is_clickable_thing(node):
             self._trace.append(f"[dropped] {node!r} heads or holds things, and is no control")
             self._held_by = node.role
             return None

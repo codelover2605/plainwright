@@ -7,7 +7,7 @@ import json
 import yaml
 
 from plainwright.engine.resolve.snapshot.node import Node
-from plainwright.engine.resolve.snapshot.tree import SnapshotTree
+from plainwright.engine.resolve.snapshot.snapshot_tree import SnapshotTree
 from plainwright.errors import SnapshotParseError
 
 # PyYAML's C parser when libyaml is available (much faster), else the pure-Python one.

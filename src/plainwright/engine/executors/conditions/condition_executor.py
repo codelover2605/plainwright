@@ -6,10 +6,10 @@ from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import TypeVar
 
-from plainwright.engine.executors.base import Executor, StepResult
-from plainwright.engine.executors.conditions.judge import ConditionJudge
-from plainwright.engine.executors.conditions.search import ConditionSearch
-from plainwright.engine.executors.options import StepOptions
+from plainwright.engine.executors.conditions.condition_judge import ConditionJudge
+from plainwright.engine.executors.conditions.condition_search import ConditionSearch
+from plainwright.engine.executors.executor import Executor, StepResult
+from plainwright.engine.executors.step_options import StepOptions
 from plainwright.engine.parser import PRESENCE_VERBS, InstructionParser, ParseResult
 from plainwright.engine.resolve import Resolver
 from plainwright.errors import InstructionError, PlainwrightError
@@ -58,11 +58,11 @@ class ConditionExecutor(Executor[Result]):
         # The picker is never told the expected value, so it is safe to fill it here.
         readings = tuple(options.placeholders.fill_value(item) for item in parsed.instructions)
         parsed = replace(parsed, instructions=readings)
-        outcome = await self._resolver.until(
+        outcome = await self._resolver.look_until_done(
             ConditionSearch(parsed, self._judge, index=options.index), options.seconds
         )
-        if outcome.miss is not None:
-            raise outcome.miss
+        if outcome.error is not None:
+            raise outcome.error
         if not outcome.done:
             raise self._failure(sentence, options.seconds, outcome.actual)
         return self.result_type(

@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
-from plainwright.engine.resolve.snapshot.parser import SnapshotParser
-from plainwright.engine.resolve.snapshot.tree import SnapshotTree
+from plainwright.engine.resolve.snapshot.snapshot_parser import SnapshotParser
+from plainwright.engine.resolve.snapshot.snapshot_tree import SnapshotTree
 from plainwright.errors import BrowserError
 
 # A function that returns the page's snapshot text.

@@ -1,7 +1,7 @@
 import pytest
 from playwright.async_api import Page
 
-from plainwright.engine.resolve.snapshot.capture import SnapshotCapturer
+from plainwright.engine.resolve.snapshot.snapshot_capturer import SnapshotCapturer
 from plainwright.errors import BrowserError
 from snapshot_helpers import find
 
