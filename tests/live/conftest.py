@@ -2,6 +2,11 @@
 
 Run them with `PLAINWRIGHT_LIVE=1`, after setting the model and its key in `.env`. Without it,
 every test in this folder is skipped.
+
+    $env:PLAINWRIGHT_LIVE = "1"; uv run pytest tests/live
+
+reading/    does the model understand a sentence? No page. Run it after changing a prompt or model
+swag_labs/  does each kind of step work on a real page?
 """
 
 import os

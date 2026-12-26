@@ -255,5 +255,6 @@ There is no default model, so nothing is billed until one is chosen.
   key. A request to a real model raises unless the test is a live one.
   They cannot show whether a real model understands a sentence: only `tests/live/` can.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
-- `tests/live/` uses the real model and a real site (Swag Labs). It is skipped unless
-  `PLAINWRIGHT_LIVE=1`, and its login test reads the demo account from the environment.
+- `tests/live/` uses the real model, and is skipped unless `PLAINWRIGHT_LIVE=1`. `reading/` asks
+  whether it understands a sentence, with no page. `swag_labs/` runs each kind of step on a real
+  site, and its login test reads the demo account from the environment.
