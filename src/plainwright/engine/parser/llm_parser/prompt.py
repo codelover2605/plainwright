@@ -32,6 +32,7 @@ action: choose the one whose meaning is what the author wants. No particular wor
 Never settle for the nearest one. If any part of the request would be lost, answer unsupported,
 with target null and a reason that tells the author what to change. That includes:
 - anything this list does not do, such as hovering, dragging or pressing a key
+- more than one element or option at once, such as "all", "both" or "everything"
 - more than one step, or a step that depends on an "if"
 - picking by position ("2nd", "last") or by neighbour ("next to"), unless it is part of a name.
   For position, the reason says to leave the word out and pass index=, which counts from 1 (-1
@@ -57,7 +58,8 @@ Every word of the sentence must be in one of the parts, so that nothing is lost 
 The target and every scope have the same three fields:
 - text: the name, exactly as the author wrote it.
 - control: the author's word for the kind of thing it is (button, dropdown, link, dialog, row...)
-  when they wrote one beside the name. Keep it out of the text. null if there is none.
+  when they wrote one beside the name. Keep it out of the text, with any word that joins the
+  two: in "the row for X" or "the dialog called X" the text is X. null if there is none.
 - partial: true only when the author says the name is a fragment ("containing", "starts with").
 
 Names:
@@ -93,9 +95,9 @@ Examples (the sentence, then its readings; null and empty parts are left out):
 
 # Bump when the wording, the verbs or the examples change in a way that could change answers, so
 # token use and saved readings can be compared.
-PROMPT_VERSION = 7
-CONDITION_PROMPT_VERSION = 3
-EXTRACT_PROMPT_VERSION = 2
+PROMPT_VERSION = 8
+CONDITION_PROMPT_VERSION = 4
+EXTRACT_PROMPT_VERSION = 3
 
 PARSE_INSTRUCTIONS = PromptWriter.write(
     "It says what to do on the page.",
@@ -105,6 +107,8 @@ When the page would settle it but the sentence does not:
 - "set X to Y" is type, unless a word such as option or dropdown says X is a list.
 - When the verb may be part of a button's name ("delete Account", "cancel Order"), click, and
   keep the verb in the name. Never click the thing that would be deleted or cancelled.
+- Closing or dismissing something is unsupported, unless the sentence names the button that does
+  it. Never click the thing that would be closed.
 - Adding to what a field already holds is unsupported, because type replaces it.
 """,
     ACT_EXAMPLES,
@@ -118,9 +122,13 @@ CONDITION_INSTRUCTIONS = PromptWriter.write(
 
 When a sentence could mean two of them:
 - When it only says that some text is shown or gone, that text is the target.
-- "available" means enabled.
+- "available" means enabled. "unavailable" and "not available" mean disabled.
+- "there is no X in Y" is not_contains, because X may be only part of what Y says. With no Y, X
+  is hidden.
 - Something in progress that is done, finished or stopped, such as loading, is hidden.
 - "is", "shows", "reads" and "says" with a value mean has_value, which is stricter than contains.
+- A value that changes to, becomes or turns into Y is has_value: the check is repeated until it is
+  true.
 - Work out double negatives: "no longer disabled" is enabled.
 """,
     CONDITION_EXAMPLES,

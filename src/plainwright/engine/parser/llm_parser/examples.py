@@ -61,6 +61,18 @@ ACT_EXAMPLES = (
         ),
     ),
     Example(
+        "open Edit in the section for Billing",
+        (
+            DraftInstruction(
+                asked_by=["open"],
+                action="click",
+                target=DraftElement(text="Edit"),
+                scopes=[DraftElement(text="Billing", control="section")],
+                ignored=["in", "the", "for"],
+            ),
+        ),
+    ),
+    Example(
         'populate "Full name" with "Ada Lovelace" straight away',
         (
             DraftInstruction(

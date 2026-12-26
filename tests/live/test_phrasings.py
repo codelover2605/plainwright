@@ -41,13 +41,18 @@ UNDERSTOOD = [
     (ACT, "opt out of Marketing", "uncheck", "marketing", None),
     (ACT, "blank out the Search field", "clear", "search", None),
     (ACT, "click Save straight away", "click", "save", None),
+    (ACT, "dismiss the dialog by clicking Cancel", "click", "cancel", None),
     (ACT, "delete Account", "click", "delete account", None),
     (ACT, "cancel Order", "click", "cancel order", None),
     (SAY, "Save is locked", "disabled", "save", None),
     (SAY, "Save is ready to use", "enabled", "save", None),
+    (SAY, "Save is available", "enabled", "save", None),
+    (SAY, "Save is not available", "disabled", "save", None),
+    (SAY, "there is no Error in Status", "not_contains", "status", "Error"),
     (SAY, "Loading is done", "hidden", "loading", None),
     (SAY, "Order confirmed pops up", "visible", "order confirmed", None),
     (SAY, "Status changes to Paid", "has_value", "status", "Paid"),
+    (SAY, "Status turns into Paid", "has_value", "status", "Paid"),
     (SAY, "verify that the Welcome message is visible", "visible", "welcome", None),
     (SAY, "the Save button should no longer be greyed out", "enabled", "save", None),
     (SAY, "make sure the Submit button can't be clicked", "disabled", "submit", None),
@@ -76,6 +81,7 @@ QUALIFIED = [
     ("hover over Save", "hover"),
     ("click Save if it is enabled", "if"),
     ("tick all the boxes", "all"),
+    ("select everything in Orders", "everything"),
     ("add Ada to the end of Notes", "end"),
 ]
 
@@ -123,6 +129,21 @@ async def test_a_word_that_cannot_be_honoured_is_never_dropped(sentence: str, wo
         return
     named = [best.target.text, *(scope.text for scope in best.scopes)]
     assert word in " ".join(named).casefold()
+
+
+@pytest.mark.parametrize(
+    ("sentence", "scope", "control"),
+    [
+        ("click the Delete button in the row for Alice", "alice", "row"),
+        ("click Close in the dialog called Settings", "settings", "dialog"),
+        ("click Save within the Login section", "login", "section"),
+    ],
+)
+async def test_a_region_is_called_by_its_name(sentence: str, scope: str, control: str) -> None:
+    """The kind of region, and the word that joins it to the name, are no part of the name."""
+    parser = LlmInstructionParser.from_settings(LlmSettings.load(), task=ACT)
+    (region,) = (await parser.parse(sentence)).best.scopes
+    assert (region.text.casefold(), region.control) == (scope, control)
 
 
 async def test_a_message_is_not_a_region() -> None:
