@@ -104,8 +104,9 @@ class LlmInstructionParser:
 
     def restore(self, text: str, readings: list[dict[str, Any]]) -> ParseResult:
         """Saved readings of the sentence, with their names and values checked again."""
-        # Files written before these two parts existed do not have them.
-        whole = [{"asked_by": [], "ignored": [], **reading} for reading in readings]
+        # Empty parts are not saved, and the model may not leave these out.
+        empty = {"asked_by": [], "ignored": [], "target": None}
+        whole = [{**empty, **reading} for reading in readings]
         try:
             drafts = self._output_type.model_validate({"readings": whole})
         except ValidationError as error:

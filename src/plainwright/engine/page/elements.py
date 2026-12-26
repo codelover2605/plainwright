@@ -22,6 +22,11 @@ class PageElements:
         """Locate elements of ``page``."""
         self._page = page
 
+    @property
+    def page(self) -> Page:
+        """The page itself."""
+        return self._page
+
     def locate(self, node: Node) -> Locator:
         """The live element for a node.
 

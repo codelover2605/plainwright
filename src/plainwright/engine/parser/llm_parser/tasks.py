@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from plainwright.engine.parser.llm_parser.draft import (
+    DraftActResult,
     DraftConditionResult,
     DraftParseResult,
     DraftReadResult,
@@ -38,7 +39,7 @@ class ParsingTask:
 ACT_PARSING = ParsingTask(
     kind="act",
     stage="parse",
-    output_type=DraftParseResult,
+    output_type=DraftActResult,
     instructions=ACT_INSTRUCTIONS,
     prompt_version=ACT_PROMPT_VERSION,
 )

@@ -20,7 +20,7 @@ from plainwright.engine.parser.llm_parser import (
     ParsingTask,
 )
 from plainwright.engine.parser.models import Element, Instruction, InstructionParser, ParseResult
-from plainwright.engine.parser.verbs import ACT_VERBS, PRESENCE_VERBS
+from plainwright.engine.parser.verbs import ACT_VERBS, PRESENCE_VERBS, VERBS
 
 __all__ = [
     "ACT_PARSING",
@@ -29,6 +29,7 @@ __all__ = [
     "EXTRACT_PARSING",
     "KINDS",
     "PRESENCE_VERBS",
+    "VERBS",
     "DraftChecker",
     "DraftElement",
     "DraftInstruction",

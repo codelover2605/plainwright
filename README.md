@@ -26,7 +26,16 @@ A step that cannot be sure fails: nothing is chosen by position unless you pass 
 Write freely: "navigate to Settings" and "click Settings" mean the same. These are the things a
 step can do, not the words it must use. A sentence that asks for anything else fails and says why.
 
-- **Actions:** click, type, select, check, uncheck, clear.
+- **Actions on an element:** click, double click, right click, hover, type, add to a field, clear,
+  select, check, uncheck, press a key in it, upload a file, scroll to it, drag it onto another.
+- **Actions on the page:** press a key, scroll, open a web address, reload, go back, go forward.
+- **Typing is checked.** A step fails when the field did not keep what was typed. Digits may be
+  regrouped and case may change. A date box takes `2027-01-31`, whatever format it shows.
+- **Dropdowns:** the option's whole name is needed. A dropdown that the page builds itself works
+  when its options have a role such as `option`.
+- **Files:** a path is looked for from the folder the tests run in.
+- **Not supported:** browser alerts, other browser tabs, and doing two things in one step. Use
+  Playwright for these: `page.on("dialog", ...)`, or a second `Plainwright(new_page)`.
 - **Conditions:** displayed, gone, enabled, disabled, ticked, unticked, "is X", "is not X",
   "contains X", "does not contain X", empty, not empty.
 - **Scopes:** `within Billing` names a heading, a named region, a titled card, a table row (by

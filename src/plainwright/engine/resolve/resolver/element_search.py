@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from plainwright.engine.parser import ParseResult
+from plainwright.engine.parser import VERBS, Instruction, ParseResult
 from plainwright.engine.resolve.choose import PickMemory
+from plainwright.engine.resolve.find import NarrowResult
 from plainwright.engine.resolve.resolver.outcome import Outcome
 from plainwright.engine.resolve.resolver.page_view import PageView
 from plainwright.errors import AmbiguousError, NotFoundError
@@ -49,7 +50,7 @@ class ElementSearch:
         readings = self._parsed.instructions if self._widened else (self._parsed.best,)
         for number, instruction in enumerate(readings, start=1):
             try:
-                found = view.match(instruction, readable=self._readable)
+                found = self._match(view, instruction)
                 selection = await view.select(instruction, found, self._memory, index=self._index)
             except AmbiguousError as error:
                 self._was_ambiguous = True
@@ -66,3 +67,10 @@ class ElementSearch:
             return False
         self._widened = True
         return True
+
+    def _match(self, view: PageView, instruction: Instruction) -> NarrowResult:
+        """What the instruction could mean. Text is looked at only when no control matches."""
+        found = view.match(instruction, readable=self._readable)
+        if found.candidates or not VERBS[instruction.action].works_on_text:
+            return found
+        return view.match(instruction, readable=True)

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from plainwright.engine.parser.kinds import Kind
 from plainwright.engine.parser.llm_parser.draft import (
+    DraftAct,
     DraftElement,
     DraftInstruction,
     DraftParseResult,
 )
 from plainwright.engine.parser.llm_parser.sentence import Sentence
 from plainwright.engine.parser.models import Element, Instruction, ParseResult
-from plainwright.engine.parser.verbs import ACTS, VERBS_WITH_VALUE
+from plainwright.engine.parser.verbs import ACTS, VERBS
 from plainwright.errors import InstructionError
 
 
@@ -24,6 +25,7 @@ class DraftChecker:
       - every name and control word is in the sentence, as whole words
       - the value is in the sentence exactly, including case, and is there only when the verb
         takes one. It is not the same words as the target
+      - there is a target, a destination or neither, as the verb needs
       - every word of the sentence is in some part of the reading (new readings only)
       - an action says which words asked for it
 
@@ -79,31 +81,54 @@ class DraftChecker:
 
     def _instruction(self, raw: str, draft: DraftInstruction, *, is_new: bool) -> Instruction:
         """One reading as an instruction. Raises ``InstructionError`` listing every problem."""
-        if draft.action == "unsupported" or draft.target is None:
-            raise InstructionError(raw, ["it names no action and target."])
-        sentence = Sentence(raw)
-        target = self._clean(draft.target)
-        scopes = [self._clean(scope) for scope in draft.scopes]
-
-        [target, *scopes], ignored = self._with_kinds([target, *scopes], draft.ignored, sentence)
-
-        problems = self._element_problems("target", target, sentence)
-        for scope in scopes:
-            problems += self._element_problems("scope", scope, sentence)
-        problems += self._value_problems(draft, target, sentence)
-        if is_new:
-            problems += self._word_problems(draft, [target, *scopes], sentence)
+        problems = self._shape_problems(draft)
         if problems:
             raise InstructionError(raw, problems)
+        sentence = Sentence(raw)
+        destination = draft.destination if isinstance(draft, DraftAct) else None
+        named = [("target", draft.target), ("destination", destination)]
+        named += [("scope", scope) for scope in draft.scopes]
+        labels = [label for label, element in named if element]
+        elements = [self._clean(element) for _, element in named if element]
+        elements, ignored = self._with_kinds(elements, draft.ignored, sentence)
+
+        for label, element in zip(labels, elements, strict=True):
+            problems += self._element_problems(label, element, sentence)
+        target = elements[0] if draft.target else None
+        problems += self._value_problems(draft, target, sentence)
+        if is_new:
+            problems += self._word_problems(draft, elements, sentence)
+        if problems:
+            raise InstructionError(raw, problems)
+        parts = [self._element(element) for element in elements]
         return Instruction(
             action=draft.action,
-            target=self._element(target),
-            scopes=tuple(self._element(scope) for scope in scopes),
+            target=parts[0] if target else None,
+            destination=parts[1] if destination else None,
+            scopes=tuple(parts[len(parts) - len(draft.scopes) :]),
             value=draft.value,
             source=raw,
             asked_by=tuple(draft.asked_by),
             ignored=tuple(ignored),
         )
+
+    @staticmethod
+    def _shape_problems(draft: DraftInstruction) -> list[str]:
+        """The verb must have the elements it needs, and no others."""
+        name, verb = draft.action, VERBS.get(draft.action)
+        if verb is None or (draft.target is None and verb.target == "needed"):
+            return ["it names no action and target."]
+        problems = []
+        if draft.target and verb.target == "none":
+            problems.append(f"{name} is done to the whole page, so target must be null.")
+        if draft.scopes and draft.target is None:
+            problems.append("a scope needs a target inside it.")
+        has_destination = isinstance(draft, DraftAct) and draft.destination is not None
+        if verb.takes_destination and not has_destination:
+            problems.append(f"{name} needs a destination, and none was given.")
+        if has_destination and not verb.takes_destination:
+            problems.append(f"{name} takes no destination.")
+        return problems
 
     @staticmethod
     def _with_kinds(
@@ -149,18 +174,18 @@ class DraftChecker:
 
     @staticmethod
     def _value_problems(
-        draft: DraftInstruction, target: DraftElement, sentence: Sentence
+        draft: DraftInstruction, target: DraftElement | None, sentence: Sentence
     ) -> list[str]:
         """The value must be there when the verb takes one, absent otherwise, and exact."""
         verb, value = draft.action, draft.value
-        if verb not in VERBS_WITH_VALUE:
+        if not VERBS[verb].takes_value:
             return [] if value is None else [f"{verb} takes no value, but {value!r} was given."]
         if not value:
             return [f"{verb} needs a value, and none was given."]
         if not sentence.has_value(value):
             problem = f"the value {value!r} does not appear exactly in the instruction."
             return [f"{problem} Copy it exactly, including case."]
-        if not target.partial and not sentence.has_both(target.text, value):
+        if target and not target.partial and not sentence.has_both(target.text, value):
             return [f"the value {value!r} and the target {target.text!r} are the same words."]
         return []
 

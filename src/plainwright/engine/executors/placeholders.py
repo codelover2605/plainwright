@@ -55,6 +55,7 @@ class Placeholders:
             replace(
                 instruction,
                 target=self._element(instruction.target),
+                destination=self._element(instruction.destination),
                 scopes=tuple(self._element(scope) for scope in instruction.scopes),
             )
             for instruction in parsed.instructions
@@ -74,9 +75,9 @@ class Placeholders:
                 text = text.replace(value, f"{{{name}}}")
         return text
 
-    def _element(self, element: Element) -> Element:
-        """The element with its name filled."""
-        return replace(element, text=self._fill(element.text))
+    def _element(self, element: Element | None) -> Element | None:
+        """The element, if there is one, with its name filled."""
+        return element and replace(element, text=self._fill(element.text))
 
     def _fill(self, text: str) -> str:
         """The text with every placeholder replaced by its value."""
@@ -85,5 +86,5 @@ class Placeholders:
     @staticmethod
     def _texts(instruction: Instruction) -> list[str]:
         """Every part of a reading that may hold a placeholder."""
-        names = [instruction.target.text, *(scope.text for scope in instruction.scopes)]
-        return [*names, instruction.value or ""]
+        elements = [instruction.target, instruction.destination, *instruction.scopes]
+        return [*(element.text for element in elements if element), instruction.value or ""]

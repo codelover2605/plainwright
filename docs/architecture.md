@@ -51,7 +51,8 @@ Read these in order to follow `pw.act("click Save within Login")`:
 
 1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
 2. `engine/executors/base.py`: `Executor.run` parses the sentence, then calls `_execute`.
-3. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts.
+3. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts. An action
+   on the whole page skips the search, and a drag searches twice, for the destination first.
 4. `engine/resolve/resolver/resolver.py`: `until` captures the page and runs a `Search` on it.
 5. `engine/resolve/resolver/element_search.py`: tries each reading: match, then select.
 6. `engine/resolve/find/narrower.py` (with `targets.py` and `scopes.py`) and
@@ -78,7 +79,7 @@ What differs between them:
 
 | Executor | Parser task | Elements it can target | Done when | Finishes with |
 | --- | --- | --- | --- | --- |
-| Act | `ACT_PARSING` | controls | one element is chosen | `ActionPerformer` |
+| Act | `ACT_PARSING` | controls, and text for some verbs | each element it needs is chosen | `ActionPerformer` |
 | Wait, Assert | `CONDITION_PARSING` | anything with words | the condition is true | `ConditionJudge` |
 | Extract | `EXTRACT_PARSING` | anything with words | one element is chosen | `ElementReader` |
 
@@ -125,9 +126,11 @@ The model answers with one to three readings, best first. Each one holds:
 | `asked_by` | the author's words that ask for the verb, such as "navigate to" |
 | `action` | a verb from `verbs.py`, or `unsupported` with a `reason` |
 | `target`, `scopes`, `value` | copied from the sentence |
+| `destination` | where a drag ends. Only an act reading has it |
 | `ignored` | every other word |
 
-`DraftChecker` then checks that names and control words are whole words of the sentence, that the
+`verbs.py` also says what each verb needs: a value, a target (or none, for the whole page), a
+destination. `DraftChecker` checks that a reading has exactly those, that names and control words are whole words of the sentence, that the
 value is exact and not the same words as the target, and that every word is in some part. If no reading passes, the reasons go back to the model once.
 
 `unsupported` ends the step with the model's reason. It is never retried, and no other reading is
@@ -157,6 +160,13 @@ The picker is not saved, because its answer depends on the page.
 - **Only controls have a state or take a click.** A heading or a loose label is neither enabled
   nor disabled. A heading or container is clicked only when the page shows it as clickable or
   the sentence names its kind.
+- **Some actions work on text.** Hover, scroll to, drag, double click and right click look at plain
+  text when no control matches (`works_on_text` in `verbs.py`).
+- **Typing is read back.** `FieldWriter` fails the step when the field did not keep the text.
+  Layout may change ("1000" to "£1,000.00"), but nothing may be lost, added or altered. A page that
+  rewrites a date in another order, or completes the text, therefore fails.
+- **An option is matched by its whole name.** In a dropdown the page builds, `OptionPicker` opens it
+  and clicks the one option with that name. Two, or one already on show in another list, fail.
 - **Selection, not generation.** The model reads a sentence or chooses between ids it was
   shown. It never writes a selector, a name or a value that the author did not write.
 - **Code decides when it can.** No candidates is `NotFoundError`. One candidate needs no model.
@@ -203,7 +213,7 @@ The picker is not saved, because its answer depends on the page.
 | `engine/resolve/find/` | `Narrower`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, the YAML view, `Offer`, and `llm_picker/` |
 | `engine/resolve/resolver/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
-| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, `ActionPerformer` |
+| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, and `ActionPerformer` with its helpers `FieldWriter`, `OptionPicker`, `PageActions` and `KeyNames` |
 | `engine/executors/base.py` | `Executor` and `StepResult`: the shape of every executor |
 | `engine/executors/act.py` | `Act` and `ActResult` |
 | `engine/executors/wait.py` | `Wait` and `WaitResult` |

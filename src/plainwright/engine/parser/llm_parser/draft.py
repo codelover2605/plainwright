@@ -43,9 +43,10 @@ class DraftInstruction(BaseModel):
     action: ActVerb | Unsupported = Field(
         description="What is asked, by its meaning. unsupported if no action does all of it."
     )
-    # The element the verb is about. None only when unsupported.
+    # The element the verb is about. None when unsupported, and for an action on the whole page.
     target: DraftElement | None = Field(
-        description="The element the sentence is about. null only when unsupported."
+        description="The element the sentence is about. null when unsupported, or when the "
+        "action is on the whole page."
     )
     # The regions the target sits in, in the order written.
     scopes: list[DraftElement] = Field(
@@ -67,6 +68,15 @@ class DraftInstruction(BaseModel):
         default=None,
         description="Only when unsupported: what cannot be done, and how to reword the "
         "sentence if that would help.",
+    )
+
+
+class DraftAct(DraftInstruction):
+    """The model's reading of an act sentence."""
+
+    # Where a drag ends.
+    destination: DraftElement | None = Field(
+        default=None, description="Only for drag: the element it is dropped on. Otherwise null."
     )
 
 
@@ -98,6 +108,13 @@ class DraftParseResult(BaseModel):
         description="One to three readings, most likely first. More than one only when it is "
         "genuinely open where a name ends or what a word belongs to.",
     )
+
+
+class DraftActResult(DraftParseResult):
+    """One to three readings of an act sentence, best first."""
+
+    # The readings, most likely first.
+    readings: list[DraftAct] = Field(min_length=1, max_length=3)
 
 
 class DraftConditionResult(DraftParseResult):

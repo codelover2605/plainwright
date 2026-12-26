@@ -258,3 +258,35 @@ async def test_a_dropped_negation_is_refused(browser_page: Page) -> None:
     scripted = Scripted(browser_page, step)
     with pytest.raises(InstructionError):
         await scripted.expect().run("News is not ticked")
+
+
+# --- the elements a verb needs ------------------------------------------------------------------
+
+DONE = {"text": "Done", "control": None, "partial": False}
+
+
+@pytest.mark.parametrize(
+    ("sentence", "step", "problem"),
+    [
+        ("drag Card to Done", reading("drag", "Card"), "needs a destination"),
+        ("click Card to Done", reading("click", "Card") | {"destination": DONE}, "takes no dest"),
+        ("scroll down Orders", reading("scroll", "Orders", value="down"), "whole page"),
+        ("click", reading("click", "") | {"target": None}, "no action and target"),
+        ("press Esc in Login", reading("press", "", "Login", value="Esc") | {"target": None}, "scope"),
+        ("drag Card to Finished", reading("drag", "Card") | {"destination": DONE}, "not wording"),
+    ],
+)  # fmt: skip
+def test_a_verb_has_the_elements_it_needs(sentence: str, step: dict, problem: str) -> None:
+    """No more and no fewer."""
+    with pytest.raises(InstructionError, match=problem):
+        check(ACT, sentence, accounted(sentence, step))
+
+
+def test_the_destination_is_part_of_the_reading() -> None:
+    """Its words are accounted for, and its kind is put back like any other."""
+    step = reading("drag", "Card") | {
+        "destination": DONE, "asked_by": ["drag", "to"], "ignored": ["the", "table"]
+    }  # fmt: skip
+    best = check(ACT, "drag Card to the Done table", step).best
+    assert (best.target.text, best.destination.text) == ("Card", "Done")
+    assert best.destination.control == "table"
