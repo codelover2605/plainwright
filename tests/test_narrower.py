@@ -1,5 +1,8 @@
+import pytest
+
 from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.find import Narrower, NarrowResult
+from plainwright.engine.resolve.snapshot import SnapshotParser
 from snapshot_helpers import load_tree
 
 
@@ -92,8 +95,6 @@ def test_scope_that_matches_nothing_yields_no_candidates() -> None:
 
 def test_any_named_aria_role_can_scope_its_contents() -> None:
     """No container list: a group, a list or any other named role scopes its own subtree."""
-    from plainwright.engine.resolve.snapshot import SnapshotParser
-
     tree = SnapshotParser().parse(
         '- group "Billing" [ref=e1]:\n  - button "Save" [ref=e2]\n'
         '- list "Actions" [ref=e3]:\n  - button "Save" [ref=e4]'
@@ -108,8 +109,6 @@ def test_any_named_aria_role_can_scope_its_contents() -> None:
 
 def test_text_without_an_accessible_name_is_not_a_scope() -> None:
     """A node with no accessible name labels no region, even if its text matches."""
-    from plainwright.engine.resolve.snapshot import SnapshotParser
-
     tree = SnapshotParser().parse('- paragraph [ref=e1]: Billing\n- button "Save" [ref=e2]')
     result = Narrower(tree).find_candidates(
         Instruction(action="click", target=Element("Save"), scopes=(Element("Billing"),))
@@ -190,23 +189,27 @@ def test_partial_scope_matches_a_changing_heading() -> None:
 # --- control words and ordering -------------------------------------------------------------
 
 
-def test_control_word_does_not_affect_narrowing() -> None:
-    """Authors and pages use different words, so the narrower ignores the control word.
+@pytest.mark.parametrize(
+    ("control", "refs"),
+    [
+        (None, ["e1", "e2", "e3"]),
+        ("dropdown", ["e1", "e2", "e3"]),
+        ("button", ["e2"]),
+        ("link", ["e1"]),
+        ("tab", ["e1", "e2", "e3"]),
+    ],
+)
+def test_a_kind_word_prefers_the_real_thing(control: str | None, refs: list[str]) -> None:
+    """A link, a button and a clickable div are all named "Go".
 
-    A link, a button and a div are all named 'Go'. Whatever the author calls the control
-    ("button", "dropdown" or nothing), all three stay candidates, in page order.
+    With no real tab among them, all that could be drawn as one are kept. "dropdown" cannot be
+    checked, so it is left to the stage that chooses.
     """
-    from plainwright.engine.resolve.snapshot import SnapshotParser
-
-    tree = SnapshotParser().parse(
-        '- link "Go" [ref=e1] [cursor=pointer]\n- button "Go" [ref=e2]\n'
-        "- generic [ref=e3] [cursor=pointer]: Go"
+    text = '- link "Go" [ref=e1]\n- button "Go" [ref=e2]\n- generic [ref=e3] [cursor=pointer]: Go'
+    result = Narrower(SnapshotParser().parse(text)).find_candidates(
+        Instruction(action="click", target=Element("Go", control=control))
     )
-    for control in (None, "button", "dropdown"):
-        result = Narrower(tree).find_candidates(
-            Instruction(action="click", target=Element("Go", control=control))
-        )
-        assert [c.node.ref for c in result.candidates] == ["e1", "e2", "e3"]
+    assert [candidate.node.ref for candidate in result.candidates] == refs
 
 
 def test_aria_roles_come_from_playwright() -> None:
@@ -232,8 +235,6 @@ def test_options_without_a_ref_are_not_targets() -> None:
 
 def test_a_wrapper_around_a_matching_node_is_not_a_second_candidate() -> None:
     """An outer node that only wraps a match is dropped for the inner one."""
-    from plainwright.engine.resolve.snapshot import SnapshotParser
-
     tree = SnapshotParser().parse(
         '- generic [ref=e1] [cursor=pointer]:\n  - link "Go" [ref=e2] [cursor=pointer]'
     )

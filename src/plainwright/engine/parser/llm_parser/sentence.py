@@ -45,6 +45,16 @@ class Sentence:
         pattern = rf"(?<![\w\-+\u00a3$\u20ac.,]){re.escape(value)}(?![\w%]|[.,]\d)"
         return re.search(pattern, self.raw) is not None
 
+    def words_after(self, name: str) -> list[str]:
+        """The word straight after the name, for each place it is written."""
+        pattern = rf"(?<![\w-]){re.escape(self.fold(name))}(?![\w-])[\"'\u2019\u201d]?\s+([\w-]+)"
+        return re.findall(pattern, self.folded)
+
+    def words_before(self, name: str) -> list[str]:
+        """The word straight before the name, for each place it is written."""
+        pattern = rf"([\w-]+)\s+[\"'\u2018\u201c]?{re.escape(self.fold(name))}(?![\w-])"
+        return re.findall(pattern, self.folded)
+
     def unwritten(self, texts: Iterable[str]) -> list[str]:
         """The words of ``texts`` that are not in the sentence."""
         written = set(self.words(self.raw))

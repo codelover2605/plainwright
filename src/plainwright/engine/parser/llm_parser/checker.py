@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from plainwright.engine.parser.kinds import Kind
 from plainwright.engine.parser.llm_parser.draft import (
     DraftElement,
     DraftInstruction,
@@ -27,6 +28,8 @@ class DraftChecker:
       - every word of the sentence is in some part of the reading (new readings only)
       - an action says which words asked for it
       - a condition's value and target are not the wrong way round (``WordOrder``)
+
+    A word for a kind of thing that the model ignored is put back, with no second call.
 
     With several readings, one that breaks a rule is rejected and the rest are kept. Only when
     every reading is invalid does the checker raise. A best reading of "unsupported" ends the
@@ -84,6 +87,8 @@ class DraftChecker:
         target = self._clean(draft.target)
         scopes = [self._clean(scope) for scope in draft.scopes]
 
+        [target, *scopes], ignored = self._with_kinds([target, *scopes], draft.ignored, sentence)
+
         problems = self._element_problems("target", target, sentence)
         for scope in scopes:
             problems += self._element_problems("scope", scope, sentence)
@@ -99,8 +104,32 @@ class DraftChecker:
             value=draft.value,
             source=raw,
             asked_by=tuple(draft.asked_by),
-            ignored=tuple(draft.ignored),
+            ignored=tuple(ignored),
         )
+
+    @staticmethod
+    def _with_kinds(
+        elements: list[DraftElement], ignored: list[str], sentence: Sentence
+    ) -> tuple[list[DraftElement], list[str]]:
+        """The elements with any kind word the model ignored put back, and what is still ignored.
+
+        "the Save button" read without "button" could click a link called Save. Only a word the
+        page can be checked for, written right beside the name, is put back.
+        """
+        left = [word for text in ignored for word in text.casefold().split()]
+        kinds = [word for word in left if Kind.named(word, acting=True)]
+        whole = list(elements)
+        # After every name first: in "the Login dialog Save button", "dialog" belongs to Login.
+        for words_beside in (sentence.words_after, sentence.words_before):
+            for position, element in enumerate(whole):
+                if element.control or not element.text:
+                    continue
+                word = next((word for word in words_beside(element.text) if word in kinds), None)
+                if word:
+                    whole[position] = element.model_copy(update={"control": word})
+                    kinds.remove(word)
+                    left.remove(word)
+        return whole, left
 
     @staticmethod
     def _element_problems(label: str, element: DraftElement, sentence: Sentence) -> list[str]:

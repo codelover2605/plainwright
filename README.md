@@ -31,6 +31,8 @@ step can do, not the words it must use. A sentence that asks for anything else f
   "contains X", "does not contain X", empty, not empty.
 - **Scopes:** `within Billing` names a heading, a named region, a titled card, a table row (by
   any of its cells) or the only dialog.
+- **Kinds:** "the Save button" prefers a real button, then anything clickable called Save. A
+  `div` or `span` that the page shows as plain text cannot be clicked: give it `role="button"`.
 - **Secrets:** put them in `values=`. A sentence is sent to the model provider as written.
 - **Changing values:** put an order number or a date in `values=` too, as `{id}`, so the
   sentence stays the same from run to run. Every step takes it.

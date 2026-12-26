@@ -5,11 +5,14 @@ labelled by every scope, in any order. A candidate that cannot satisfy all scope
 Scopes are never relaxed or skipped, because a dropped scope turns "Save within Login" into
 "every Save on the page".
 
-The author's control word ("button", "dropdown") plays no part here. Authors and the page do not
-always use the same words, so the stage that chooses among candidates reads it instead.
+The author's word for the kind of thing ("button") rules out what is clearly something else. When
+acting it is also a preference: a real button wins over a link or a clickable block of the same
+name. Words the page cannot be checked for ("dropdown") are left to the stage that chooses.
 """
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 from plainwright.engine.parser import Element, Instruction, Kind
 from plainwright.engine.resolve.find.markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
@@ -63,10 +66,19 @@ class Narrower:
         groups: dict[
             tuple[tuple[int, int], ...], tuple[tuple[ScopeEntry, ...], list[Candidate]]
         ] = {}
+        placed: list[tuple[Candidate, tuple[ScopeEntry, ...]]] = []
         for candidate in targets:
             chain = self._resolve_scope_chain(candidate.node, instruction.scopes, markers)
             if chain is None:
                 result.trace.append(f"[dropped] {candidate.node!r} is not inside every scope")
+                continue
+            placed.append((candidate, chain))
+        # Judged only among those inside the scopes: a real button elsewhere is no better.
+        real = {candidate.tier for candidate, _ in placed if candidate.is_named_kind}
+        for candidate, chain in placed:
+            if not readable and not candidate.is_named_kind and candidate.tier in real:
+                kind = instruction.target.control
+                result.trace.append(f"[passed over] {candidate.node!r}: there is a real {kind}")
                 continue
             key = tuple((id(entry.region_node), id(entry.label_node)) for entry in chain)
             if key not in groups:
@@ -125,7 +137,7 @@ class Narrower:
         """Find every node the target could mean, whatever its role."""
         matcher = TextMatcher(target.text, partial=target.partial)
         matches: list[Candidate] = []
-        kind = Kind.named(target.control)
+        kind = Kind.named(target.control, acting=not readable)
         of_another_kind = False
         only_holds = ""
         for node in self._tree.nodes:
@@ -142,18 +154,17 @@ class Narrower:
                 only_holds = node.role
                 result.trace.append(f"[dropped] {node!r} heads or holds things, and is no control")
                 continue
-            matches.append(Candidate(node, tier))
+            matches.append(Candidate(node, tier, kind is None or node.role in kind.roles))
 
         # A node that only wraps a matching inner node is the same click target: keep the inner one.
+        # What is inside a real button counts as that button.
         innermost: list[Candidate] = []
         for candidate in matches:
-            wraps_another = False
-            for other in matches:
-                if candidate.node.is_ancestor_of(other.node):
-                    wraps_another = True
-                    break
-            if not wraps_another:
-                innermost.append(candidate)
+            if any(candidate.node.is_ancestor_of(other.node) for other in matches):
+                continue
+            wrappers = [other for other in matches if other.node.is_ancestor_of(candidate.node)]
+            is_named_kind = any(match.is_named_kind for match in (candidate, *wrappers))
+            innermost.append(replace(candidate, is_named_kind=is_named_kind))
 
         result.trace.append(
             f"[target] {target.text!r}: {len(innermost)} node(s) match ({len(matches)} before dedupe)"
@@ -174,6 +185,13 @@ class Narrower:
                 result.missing = (
                     f"a control {target.text!r} (the words are on a {only_holds}, which is not "
                     "clicked unless the sentence names it)"
+                )
+            elif not readable and any(
+                matcher.match(node.label) is not None for node in self._tree.nodes
+            ):
+                result.missing = (
+                    f"a control {target.text!r} (the words are there, but only as plain text: a "
+                    "control needs a role, such as button, or a pointer cursor to be recognised)"
                 )
             result.trace.append(f"[miss] nothing on the page matches {target.text!r}")
         return innermost

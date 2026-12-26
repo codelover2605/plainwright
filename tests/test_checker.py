@@ -184,3 +184,39 @@ def test_the_prompt_describes_every_verb(task: ParsingTask, verbs: dict) -> None
     for name, verb in verbs.items():
         assert f"  {name}: {verb.meaning}\n" in task.instructions
     assert "  unsupported: " in task.instructions
+
+
+# --- kind words ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("sentence", "ignored", "target", "scope"),
+    [
+        ("click the Save button", ["the", "button"], "button", None),
+        ("click the 'Save' button", ["the", "button"], "button", None),
+        ("click the button Save", ["the", "button"], "button", None),
+        ("click the Save check-box", ["the", "check-box"], "check-box", None),
+        ("click Save in the Login dialog", ["in", "the", "dialog"], None, "dialog"),
+        ("on the Login dialog Save button click", ["on", "the", "dialog", "button"], "button", "dialog"),
+        ("on the Login dialog Save click", ["on", "the", "dialog"], None, "dialog"),
+        ("click the Save page", ["the", "page"], None, None),
+        ("click the Save tile", ["the", "tile"], None, None),
+        ("click Save by the button", ["by", "the", "button"], None, None),
+    ],
+)  # fmt: skip
+def test_an_ignored_kind_word_is_put_back(
+    sentence: str, ignored: list[str], target: str | None, scope: str | None
+) -> None:
+    """Only one the page can be checked for, and only right beside the name."""
+    scopes = ["Login"] if "Login" in sentence else []
+    step = reading("click", "Save", *scopes) | {"asked_by": ["click"], "ignored": ignored}
+    best = check(ACT, sentence, step).best
+    assert best.target.control == target
+    assert [item.control for item in best.scopes] == [scope for _ in scopes]
+    assert not {target, scope} & set(best.ignored)
+
+
+def test_a_verb_that_is_also_a_kind_is_left_alone() -> None:
+    """In "switch Title to Dr", "switch" is what asks."""
+    step = reading("select", "Title", value="Dr") | {"asked_by": ["switch"], "ignored": ["to"]}
+    assert check(ACT, "switch Title to Dr", step).best.target.control is None

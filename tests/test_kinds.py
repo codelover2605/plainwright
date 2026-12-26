@@ -4,7 +4,7 @@ import pytest
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
-from plainwright.errors import AssertionFailedError, NotFoundError
+from plainwright.errors import AmbiguousError, AssertionFailedError, NotFoundError
 
 
 def named(verb: str, target: str, control: str | None, *scope: str) -> dict:
@@ -50,3 +50,96 @@ async def test_what_can_pass_for_a_button_is_clicked(browser_page: Page, markup:
         .run("click the Export button")
     )
     assert await browser_page.evaluate("window.done") == 1
+
+
+POINTER = "style='cursor:pointer'"
+HIT = "onclick='window.hit=this.id'"
+
+
+async def click_save(page: Page, markup: str, kind: str = "button") -> str | None:
+    """Click "the Save <kind>" on this page, and say which element was clicked."""
+    await page.set_content(f"<main>{markup}</main>")
+    await (
+        Scripted(page, named("click", "Save", kind)).act(seconds=0.3).run(f"click the Save {kind}")
+    )
+    return await page.evaluate("window.hit")
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        f"<ul><li id=ok {POINTER} {HIT}>Save</li></ul>",
+        f"<table><tr><td id=ok {POINTER} {HIT}>Save</td><td>x</td></tr></table>",
+        f"<p id=ok {POINTER} {HIT}>Save</p>",
+        f"<h3 id=ok {POINTER} {HIT}>Save</h3>",
+        f"<div id=ok role=button {HIT}>Save</div>",
+        f"<div id=ok {POINTER} {HIT}><svg width=9 height=9></svg><span>Save</span></div>",
+        f"<div id=ok aria-label=Save {POINTER} {HIT}><svg width=9 height=9></svg></div>",
+        f"<x-save id=ok style='cursor:pointer;display:inline-block' {HIT}>Save</x-save>",
+    ],
+)
+async def test_anything_clickable_may_be_drawn_as_a_button(browser_page: Page, markup: str) -> None:
+    """The author sees a button, whatever the page calls it."""
+    assert await click_save(browser_page, markup) == "ok"
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        f"<a href='#' id=other {HIT}>Save</a>",
+        f"<div id=other {POINTER} {HIT}>Save</div>",
+        f"<ul><li id=other {POINTER} {HIT}>Save</li></ul>",
+    ],
+)
+async def test_a_real_button_wins(browser_page: Page, other: str) -> None:
+    """With no model asked: none is configured here."""
+    assert await click_save(browser_page, f"{other}<button id=ok {HIT}>Save</button>") == "ok"
+
+
+async def test_what_is_inside_a_real_button_counts_as_it(browser_page: Page) -> None:
+    """Two real buttons stay two, even when one is matched by the text inside it."""
+    inner = f"<button><div {POINTER}>Save</div><i></i></button>"
+    with pytest.raises(AmbiguousError):
+        await click_save(browser_page, f"{inner}<button>Save</button>")
+
+
+async def test_a_real_button_outside_the_scope_is_no_better(browser_page: Page) -> None:
+    """The scope comes first."""
+    await browser_page.set_content(
+        f"<button id=other {HIT}>Save</button>"
+        f"<section aria-label=Login><div id=ok {POINTER} {HIT}>Save</div></section>"
+    )
+    step = reading("click", "Save", "Login")
+    step["target"]["control"] = "button"
+    await Scripted(browser_page, step).act().run("click the Save button within Login")
+    assert await browser_page.evaluate("window.hit") == "ok"
+
+
+async def test_a_link_is_not_a_checkbox(browser_page: Page) -> None:
+    """It is clickable, but its role says what it is."""
+    with pytest.raises(NotFoundError, match="something else"):
+        await click_save(browser_page, f"<a href='#' {HIT}>Save</a>", "checkbox")
+
+
+@pytest.mark.parametrize(
+    "markup", [f"<div {HIT}>Save</div>", f"<x-save {POINTER} {HIT}>Save</x-save>"]
+)
+async def test_plain_text_is_not_clicked(browser_page: Page, markup: str) -> None:
+    """The snapshot shows nothing to click, so the author is told what is missing."""
+    with pytest.raises(NotFoundError, match="only as plain text"):
+        await click_save(browser_page, markup)
+    assert await browser_page.evaluate("window.hit || null") is None
+
+
+async def test_a_condition_stays_strict(browser_page: Page) -> None:
+    """A list item drawn as a button does not make "the Save button is enabled" true."""
+    await browser_page.set_content(f"<ul><li {POINTER}>Save</li></ul>")
+    step = Scripted(browser_page, named("enabled", "Save", "button")).expect(seconds=0.2)
+    with pytest.raises(AssertionFailedError, match="something else"):
+        await step.run("the Save button is enabled")
+
+
+async def test_going_to_a_page_follows_what_leads_there(browser_page: Page) -> None:
+    """Not the heading of the same name, which does nothing."""
+    markup = f"<h1>Save</h1><a id=ok href='#' {HIT}>Save</a>"
+    assert await click_save(browser_page, markup, "page") == "ok"

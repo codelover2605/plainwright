@@ -167,11 +167,18 @@ The picker is not saved, because its answer depends on the page.
   and the page are not at fault.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
 - **A kind word rules things out.** "button" never means a heading, and "dialog" never means a
-  named section. Clickable blocks and plain `div` regions are allowed, and so is a link for a
-  button when acting. The table is `kinds.py`. Any other word, such as "tile", rules nothing out.
+  named section. The table is `kinds.py`. Any other word, such as "tile", rules nothing out.
+- **When acting, a kind word is a preference.** Among equally good names inside the scopes, a
+  real button wins. With none, a stand-in (a link) or anything with a pointer cursor will do,
+  whatever its role, unless the role is itself a control: a link is never a checkbox.
+  Conditions stay strict. "page" is no kind to act on: "open the Settings page" is about the link.
+- **Plain text is never clicked.** Playwright's snapshot shows a `div` with a click handler but no
+  role or pointer cursor as text. So is an inline element, such as a `span`, that holds only
+  text, even with a pointer cursor. The error says what the page lacks.
 - **Words are the author's.** A name is whole words from the sentence, and a value is exact.
 - **Nothing is lost silently.** Every word is in a name, the value, `asked_by` or `ignored`. The
-  checker does not know what "not" means, only that nothing was said about it.
+  checker does not know what "not" means, only that nothing was said about it. A word from
+  `kinds.py` that the model ignored right beside a name is put back as its kind.
 - **A name is not cut short.** "delete draft" may not click "draft" while there is also a
   "Delete draft" of the same role (`Narrower.longer_labels`).
 - **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a

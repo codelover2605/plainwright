@@ -16,6 +16,9 @@ class Candidate:
     node: Node
     # How tightly its label matched the target.
     tier: Tier
+    # True when it really is the kind of thing the author named, and not just something that will
+    # do. Also true when they named no kind.
+    is_named_kind: bool = True
 
 
 @dataclass(frozen=True)
