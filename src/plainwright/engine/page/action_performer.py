@@ -54,7 +54,9 @@ class ActionPerformer:
         try:
             await self._actions[instruction.action](locator, instruction.value)
         except PlaywrightError as error:
-            raise ActionError(instruction.action, self._elements.reason_of(error)) from error
+            # Playwright's own error quotes what was typed, and a traceback would print it.
+            cause = error if instruction.value is None else None
+            raise ActionError(instruction.action, self._elements.reason_of(error)) from cause
 
     async def _click(self, locator: Locator, value: str | None) -> None:
         """Click the element."""

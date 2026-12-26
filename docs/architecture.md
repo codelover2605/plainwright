@@ -37,8 +37,10 @@ was chosen, the number of looks, the rejected readings, the words that were igno
 the page had stopped changing. With `log_path` or `PLAINWRIGHT_LOG`, `StepLog` writes each
 step, passed or failed, as one line of JSON with its time and tokens.
 
-Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The model and the log see
-only the placeholder. Password fields are never repeated in a message or returned by extract.
+Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The log, the saved reading
+and the model that reads the sentence see only the placeholder. A placeholder in a name, such as
+"Order {id}", is filled before the page is searched, so the model that chooses between several matches
+sees it: use one for changing names, and keep secrets to what is typed or compared. Password fields are never repeated in a message or returned by extract.
 
 Every step also raises `InstructionError` for a sentence that cannot be read, `AmbiguousError`
 or `ChoiceError` when one element cannot be chosen, and act and extract raise `NotFoundError`.

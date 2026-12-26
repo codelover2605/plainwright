@@ -1,11 +1,14 @@
 """``values=`` fills names and values in every step, and stays out of the log."""
 
+import traceback
 from pathlib import Path
 
+import pytest
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
 from plainwright.engine.executors.step_log import StepLog
+from plainwright.errors import ActionError
 from plainwright.usage import UsageLedger
 
 PAGE = "<main><h2>Order ORD-991</h2><label>Note <input value='s3cret-note'></label></main>"
@@ -38,3 +41,32 @@ async def test_extract_takes_values_too(browser_page: Page) -> None:
     step = Scripted(browser_page, reading("read", "Total", "Order {id}")).extract()
     result = await step.run("get Total within Order {id}", values={"id": "ORD-991"})
     assert result.value == "40"
+
+
+async def test_a_failed_step_does_not_print_the_value(browser_page: Page) -> None:
+    """Playwright's own error quotes what it tried to type, and would show in the traceback."""
+    await browser_page.set_content("<label>Password <input type=password disabled></label>")
+    step = Scripted(browser_page, reading("type", "Password", value="{password}"))
+    with pytest.raises(ActionError) as caught:
+        await step.act(action_timeout_ms=200).run(
+            "type {password} into Password", values={"password": "made-up-9"}
+        )
+    assert "made-up-9" not in "".join(traceback.format_exception(caught.value))
+
+
+async def test_only_a_name_is_shown_to_the_model_that_chooses(browser_page: Page) -> None:
+    """It has to compare a name with the page. What is typed stays a placeholder."""
+    await browser_page.set_content(
+        "<section aria-label=Home><label>Order 991 <input></label></section>"
+        "<section aria-label=Work><label>Order 991 <input></label></section>"
+    )
+    step = Scripted(
+        browser_page,
+        reading("type", "Order {id}", value="{note}"),
+        pick={"group": "g1", "candidate_id": "c1", "reason": ""},
+    )
+    values = {"id": "991", "note": "made-up-9"}
+    await step.act().run("type {note} into Order {id}", values=values)
+    assert await browser_page.get_by_label("Order 991").first.input_value() == "made-up-9"
+    sent = "".join(step.pick_prompts)
+    assert "Order 991" in sent and "{note}" in sent and "made-up-9" not in sent
