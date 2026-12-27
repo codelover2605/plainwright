@@ -26,6 +26,8 @@ from plainwright.engine.page.actions.key_names import KeyNames
         ("ctrl + shift + p", "Control+Shift+p"),
         ("Cmd+Enter", "Meta+Enter"),
         ("Ctrl++", "Control++"),
+        ("Ctrl + +", "Control++"),
+        ("Ctrl + -", "Control+-"),
     ],
 )
 def test_a_key_is_called_what_playwright_calls_it(written: str, name: str) -> None:

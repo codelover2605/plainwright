@@ -16,50 +16,45 @@ class ElementReader:
     snapshot. A Playwright failure is raised as it is, for the caller to report.
     """
 
-    # Runs in the page. The value a person would see on the element: the chosen option of a
-    # dropdown, whether a box is ticked, the contents of a field, or else the visible text.
+    # Runs in the page. What a person would read as the element's value: the chosen option of a
+    # dropdown, whether a box is ticked, what a field or an editor holds, or else the visible
+    # text. An element whose text is just the name that was asked for is a label: the value
+    # beside it is returned, or null when there is none. A null name means that cannot be so.
     _VALUE_SCRIPT = """
-element => {
-  if (element instanceof HTMLSelectElement) {
-    return Array.from(element.selectedOptions, option => option.label).join(', ');
-  }
-  if (element instanceof HTMLInputElement && ['checkbox', 'radio'].includes(element.type)) {
-    return element.checked ? 'checked' : 'unchecked';
-  }
-  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-    return element.value;
-  }
-  return element.innerText ?? element.textContent ?? '';
-}
-"""
-
-    # Runs in the page. False for an element that is in the tree but cannot be seen.
-    _SHOWN_SCRIPT = """
-element => !element.checkVisibility
-  || element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-"""
-
-    # Runs in the page, given the name the author asked for. An element whose text is just that
-    # name is a label: the value beside it is returned, or null when there is none.
-    _BESIDE_SCRIPT = """
 (element, [name, ownWordsAreValue]) => {
   const tidy = text => text.replace(/\\s+/g, ' ').replace(/[\\s:.*]+$/, '').trim().toLowerCase();
-  const shown = element.innerText ?? element.textContent ?? '';
   const standsAlone = 'a, button, h1, h2, h3, h4, h5, h6, li, option, p, ' +
     '[role=alert], [role=button], [role=heading], [role=link], [role=status], [role=tab]';
-  if (tidy(shown) !== tidy(name)) return shown;
+  if (element.matches('select')) {
+    return Array.from(element.selectedOptions, option => option.label).join(', ');
+  }
+  if (element.matches('input[type=checkbox], input[type=radio]')) {
+    return element.checked ? 'checked' : 'unchecked';
+  }
+  if (element.matches('input, textarea')) return element.value;
+  if (element.matches('[role=checkbox], [role=radio], [role=switch]')) {
+    return element.getAttribute('aria-checked') === 'true' ? 'checked' : 'unchecked';
+  }
+  const shown = element.innerText ?? element.textContent ?? '';
+  if (element.isContentEditable || name === null || tidy(shown) !== tidy(name)) return shown;
   if (ownWordsAreValue && element.matches(standsAlone)) return shown;
   const next = element.nextElementSibling;
-  if (next && element.matches('dt') && next.matches('dd')) return next.innerText;
-  const pair = element.matches('th, td') && element.parentElement.children.length === 2;
-  if (next && pair) return next.innerText;
-  return null;
+  const isTerm = element.matches('dt') && next?.matches('dd');
+  const isRowLabel = element.matches('th, td') && element.parentElement.children.length === 2;
+  return next && (isTerm || isRowLabel) ? next.innerText : null;
 }
+"""
+
+    # Runs in the page. False for an element that is in the tree but cannot be seen. Playwright's
+    # own is_visible() counts a fully transparent element as visible.
+    _SHOWN_SCRIPT = """
+element => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
 """
 
     # Runs in the page. True for an element that can be switched off: a form control, a link,
     # a label that belongs to a control, something given a control's role, or anything marked
-    # or sitting inside something marked with aria-disabled.
+    # or sitting inside something marked with aria-disabled. Playwright's own is_enabled() says
+    # yes for any element, even a heading.
     _CONTROL_SCRIPT = """
 element => Boolean(element.control) || element.matches(
   'button, input, select, textarea, option, optgroup, fieldset, a[href], summary, ' +
@@ -79,18 +74,6 @@ element => Boolean(element.control) || element.matches(
         self._elements = elements
         self._timeout_ms = timeout_ms
 
-    async def value(self, node: Node) -> str:
-        """The element's value or text, with the space around it removed.
-
-        A piece of text that has no ref cannot be located, so its snapshot text is returned.
-        """
-        if node.ref is None:
-            return (node.label or "").strip()
-        value = await self._elements.locate(node).evaluate(
-            self._VALUE_SCRIPT, timeout=self._timeout_ms
-        )
-        return str(value).strip()
-
     async def value_of(
         self, node: Node, target: Element, *, own_words_are_value: bool = True
     ) -> str | None:
@@ -103,23 +86,18 @@ element => Boolean(element.control) || element.matches(
         A button, heading or paragraph that says just what was asked for may be the thing
         wanted, which suits extract. A condition passes ``own_words_are_value=False``, since
         checking "Status" against the word Status proves nothing.
+
+        A piece of text that has no ref cannot be located, so its snapshot text is used.
         """
-        if target.partial:
-            return await self.value(node)
-        name = target.text
+        name = None if target.partial else target.text
         if node.ref is None:
             shown = (node.label or "").strip()
-            return None if shown.casefold().rstrip(" :.") == name.casefold() else shown
-        locator = self._elements.locate(node)
-        is_field = await locator.evaluate(
-            "element => element.matches('input, select, textarea')", timeout=self._timeout_ms
+            is_label = name and shown.casefold().rstrip(" :.") == name.casefold()
+            return None if is_label else shown
+        value = await self._elements.locate(node).evaluate(
+            self._VALUE_SCRIPT, [name, own_words_are_value], timeout=self._timeout_ms
         )
-        if is_field:
-            return await self.value(node)
-        shown = await locator.evaluate(
-            self._BESIDE_SCRIPT, [name, own_words_are_value], timeout=self._timeout_ms
-        )
-        return None if shown is None else str(shown).strip()
+        return None if value is None else value.strip()
 
     async def is_secret(self, node: Node) -> bool:
         """True for a password field, whose contents must not be shown."""

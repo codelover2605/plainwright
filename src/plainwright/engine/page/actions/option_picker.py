@@ -18,19 +18,17 @@ class OptionPicker:
     what that brings up. Several with the same name are never guessed between.
     """
 
-    # Runs in the page. What kind of dropdown this is.
+    # Runs in the page. What kind of dropdown this is. A label stands for its field.
     _ABOUT_SCRIPT = """
 element => {
   const field = element.matches('label') ? element.control ?? element : element;
+  const isTextBox = field.matches('input') && !field.readOnly;
   return {
-    native: field instanceof HTMLSelectElement,
+    options: field.matches('select') ? Array.from(field.options, option => option.label) : null,
     suggestions: field.list ? Array.from(field.list.options, option => option.value) : null,
-    writable: field instanceof HTMLInputElement && !field.readOnly &&
-      ['combobox', 'searchbox'].includes(field.getAttribute('role')) ||
-      field instanceof HTMLInputElement && !field.readOnly &&
-      field.hasAttribute('aria-autocomplete'),
+    filters: isTextBox && field.matches('[role=combobox], [role=searchbox], [aria-autocomplete]'),
     isList: field.matches('[role=listbox], [role=menu], [role=radiogroup], [role=tree]'),
-    expanded: field.getAttribute('aria-expanded') === 'true',
+    isOpen: field.getAttribute('aria-expanded') === 'true',
     popup: field.getAttribute('aria-controls') ?? field.getAttribute('aria-owns'),
   };
 }
@@ -50,7 +48,10 @@ element => {
     async def pick(self, locator: Locator, value: str) -> None:
         """Choose the option whose visible text is the value."""
         about = await self._about(locator)
-        if about["native"]:
+        if about["options"] is not None:
+            same = [label.split() for label in about["options"]].count(value.split())
+            if same > 1:
+                raise ActionError("select", f"{same} options have that name.")
             await locator.select_option(label=value, timeout=self._timeout_ms)
         elif about["suggestions"] is not None:
             if value not in about["suggestions"]:
@@ -62,27 +63,32 @@ element => {
     async def _pick_custom(self, locator: Locator, value: str, about: dict[str, Any]) -> None:
         """Open the dropdown, unless it is open, and click the option."""
         if about["isList"]:
-            await (await self._wait_for(locator, locator, value)).click(timeout=self._timeout_ms)
+            option = await self._wait_for(locator, value)
+            await option.click(timeout=self._timeout_ms)
             return
         handle = await locator.element_handle(timeout=self._timeout_ms)
         frame = await handle.owner_frame()
-        if not about["expanded"]:
+        if not about["isOpen"]:
             if await self._matches(frame, value):
                 raise ActionError("select", "another list on the page already shows that option.")
             await locator.click(timeout=self._timeout_ms)
-        if about["writable"]:
+        if about["filters"]:
             await locator.fill(value, timeout=self._timeout_ms)
-        option = await self._wait_for(locator, frame, value)
+        option = await self._wait_for(frame, value, dropdown=locator)
         await option.click(timeout=self._timeout_ms)
 
-    async def _wait_for(self, locator: Locator, place: Frame | Locator, value: str) -> Locator:
-        """The one option with this name, once it is on screen."""
+    async def _wait_for(
+        self, place: Frame | Locator, value: str, *, dropdown: Locator | None = None
+    ) -> Locator:
+        """The one option with this name in ``place``, once it is on screen.
+
+        What ``dropdown`` says is its own list is looked in first. It may say so only once open.
+        """
         deadline = time.monotonic() + self._timeout_ms / 1000
         while True:
             found: list[Locator] = []
-            popup = None if place is locator else (await self._about(locator))["popup"]
+            popup = (await self._about(dropdown))["popup"] if dropdown else None
             if popup:
-                # What the dropdown says is its own list is looked in first.
                 found = await self._matches(place.locator(f'[id="{popup}"]'), value)
             found = found or await self._matches(place, value)
             if len(found) == 1:

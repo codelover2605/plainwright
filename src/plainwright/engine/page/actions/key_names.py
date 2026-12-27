@@ -37,8 +37,9 @@ class KeyNames:
     @classmethod
     def playwright_name(cls, written: str) -> str:
         """Such as ``Control+s`` for "Ctrl + S", or ``ArrowDown`` for "down arrow"."""
-        # A "+" on its own is a key, and so is the last one in "Ctrl++".
         name = re.sub(r"\s+key$", "", written.strip(), flags=re.IGNORECASE)
+        name = re.sub(r"\s", "", name)
+        # A "+" on its own is a key, and so is the last one in "Ctrl++".
         parts = re.findall(r"[^+]+|\+(?=$)", name)
         keys = [cls._one(part) for part in parts]
         if len(keys) > 1 and len(keys[-1]) == 1:
@@ -48,8 +49,8 @@ class KeyNames:
     @classmethod
     def _one(cls, part: str) -> str:
         """One key."""
-        if len(part.strip()) == 1:
-            return part.strip()
-        joined = re.sub(r"[\s_-]", "", part)
-        known = cls._NAMES.get(joined.casefold())
-        return known or joined[0].upper() + (joined[1:].lower() if joined.isupper() else joined[1:])
+        if len(part) == 1:
+            return part
+        joined = re.sub(r"[_-]", "", part)
+        rest = joined[1:].lower() if joined.isupper() else joined[1:]
+        return cls._NAMES.get(joined.casefold(), joined[:1].upper() + rest)

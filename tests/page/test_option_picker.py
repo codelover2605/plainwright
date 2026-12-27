@@ -89,3 +89,14 @@ async def test_two_options_of_one_name_are_not_guessed_between(browser_page: Pag
     """Position never decides."""
     with pytest.raises(ActionError, match="2 options"):
         await select(browser_page, CUSTOM.replace("French Guiana", "France"))
+
+
+async def test_two_options_of_one_name_in_a_native_dropdown_fail(browser_page: Page) -> None:
+    """The browser would quietly take the first."""
+    html = (
+        "<label>Country <select><option>Pick<option value=1>France"
+        "<option value=2>France</select></label>"
+    )
+    with pytest.raises(ActionError, match="2 options"):
+        await select(browser_page, html)
+    assert await browser_page.input_value("select") == "Pick"
