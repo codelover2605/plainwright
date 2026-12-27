@@ -134,4 +134,4 @@ await ui.page.set_viewport_size({"width": 390, "height": 844})
 ## More
 
 [Step reference](step-reference.md) lists everything a sentence can do. The
-[examples](https://github.com/codelover2605/plainwright/tree/develop/examples) are whole tests of a demo shop.
+[examples](https://github.com/codelover2605/plainwright/tree/main/examples) are whole tests of a demo shop.

@@ -6,7 +6,7 @@ site_description: Web tests written as plain sentences, on top of Playwright.
 site_url: https://codelover2605.github.io/plainwright/
 repo_url: https://github.com/codelover2605/plainwright
 repo_name: codelover2605/plainwright
-edit_uri: edit/develop/docs/
+edit_uri: edit/main/docs/
 
 theme:
   name: material
