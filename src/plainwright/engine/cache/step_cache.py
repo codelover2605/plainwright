@@ -11,7 +11,7 @@ from plainwright.engine.cache.cache_file import CacheFile
 from plainwright.engine.cache.cache_folder import CacheFolder
 from plainwright.engine.cache.cache_settings import CacheMode
 from plainwright.engine.cache.caller import Caller
-from plainwright.engine.parser import LlmInstructionParser, ParseResult
+from plainwright.engine.parser import Element, LlmInstructionParser, ParseResult
 from plainwright.errors import CacheError, CacheWarning
 
 
@@ -42,6 +42,8 @@ class StepCache:
     _is_saved: bool
     # The choices this step made that its file does not have, by fingerprint.
     _new_choices: dict[str, SavedChoice]
+    # What the page called the target, if this step had to ask.
+    _new_name: Element | None
 
     def __init__(
         self,
@@ -63,6 +65,7 @@ class StepCache:
         self._entry = None
         self._is_saved = False
         self._new_choices = {}
+        self._new_name = None
 
     async def parse(self) -> ParseResult:
         """The saved reading of the sentence, or a new one when the mode allows it.
@@ -74,12 +77,18 @@ class StepCache:
         self._is_saved = self._entry is not None
         if self._entry is None:
             self._entry = await self._read()
-        return self._parser.restore(self._sentence, self._entry.readings)
+        entry = self._entry
+        return self._parser.restore(self._sentence, entry.means, entry.found_as)
 
     @property
     def saved_in(self) -> str | None:
         """The file that the meaning came from, or None when it is new."""
         return self._file.path.as_posix() if self._is_saved else None
+
+    @property
+    def new_name(self) -> Element | None:
+        """What the model has just said the page calls the target, or None."""
+        return self._new_name
 
     def recall(self, shown: str) -> str | None:
         """The id chosen before, when the model was shown exactly this."""
@@ -100,6 +109,14 @@ class StepCache:
         """Note a choice of the model's that a second look confirmed."""
         self._new_choices[SavedChoice.fingerprint(shown)] = SavedChoice(candidate, element)
 
+    def may_ask_for_name(self) -> bool:
+        """True only where a person will see the answer, in the diff of the cache."""
+        return self._mode == "record"
+
+    def keep_name(self, name: Element) -> None:
+        """Note what the page calls the target, as the model recognised it."""
+        self._new_name = name
+
     def save(self, hide: Callable[[str], str]) -> None:
         """Save what is new. Call this only when the step has passed.
 
@@ -109,7 +126,10 @@ class StepCache:
             fingerprint: replace(choice, element=hide(choice.element))
             for fingerprint, choice in self._new_choices.items()
         }
-        if self._entry is None or (self._is_saved and not choices):
+        # Hidden before it is put in quotation marks, which would change a value that has some.
+        name = self._new_name
+        name = replace(name, text=hide(name.text)).described if name else None
+        if self._entry is None or (self._is_saved and not choices and not name):
             return
         if self._mode != "record":
             elements = ", ".join(choice.element for choice in choices.values())
@@ -119,11 +139,18 @@ class StepCache:
                 "Run the test locally and commit the cache to save this."
             )
             return
-        if not self._file.add(replace(self._entry, choices=choices)):
+        found_as = self._entry.found_as + ((name,) if name else ())
+        if not self._file.add(replace(self._entry, choices=choices, found_as=found_as)):
             self._warn(
-                f"{self._sentence!r} has matched {CacheFile.MAX_CHOICES} different sets of "
-                "elements, so no more choices are saved and the model is asked each time. Say "
-                "which one is meant with a scope, such as 'within Billing'."
+                f"{self._sentence!r} has matched too many different things to save them all, so "
+                "the model is asked each time. Use the page's own words, or say which one is "
+                "meant with a scope, such as 'within Billing'."
+            )
+        elif name:
+            self._warn(
+                f"Nothing on the page has the name in {self._sentence!r}, so the model was asked "
+                f"what is meant. It found {name}, which is now saved in "
+                f"{self._file.path.as_posix()}. Check that it is right."
             )
 
     async def _read(self) -> CacheEntry:
@@ -139,9 +166,7 @@ class StepCache:
         return CacheEntry(
             kind=self._kind,
             sentence=self._sentence,
-            readings=await self._parser.read(self._sentence),
-            model=self._parser.model_name,
-            prompt=self._parser.prompt_version,
+            means=await self._parser.read(self._sentence),
         )
 
     def _warn(self, message: str) -> None:

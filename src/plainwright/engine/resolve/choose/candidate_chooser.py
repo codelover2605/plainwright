@@ -9,6 +9,7 @@ from plainwright.engine.resolve.choose.candidate_view import CandidateView
 from plainwright.engine.resolve.choose.llm_candidate_picker import LlmCandidatePicker
 from plainwright.engine.resolve.choose.pick import CandidatePicker
 from plainwright.engine.resolve.choose.pick_memory import Choice, ChoiceKey, PickMemory
+from plainwright.engine.resolve.choose.picking_task import NAMING
 from plainwright.engine.resolve.choose.selection import Selection
 from plainwright.engine.resolve.choose.yaml_view_renderer import YamlViewRenderer
 from plainwright.engine.resolve.find import Candidate, FoundCandidates
@@ -36,6 +37,11 @@ class CandidateChooser:
     # Asked when two or more candidates remain. None means "never ask", so several candidates
     # always raise AmbiguousError.
     _picker: CandidatePicker | None
+    # Asked what the page calls a target that nothing matches. None means "never ask".
+    _namer: CandidatePicker | None
+    # The most controls that may be sent to the namer. More than for the picker: this is asked
+    # once, and the answer is saved.
+    _MAX_NAMED = 100
     # The most candidates that may be sent to the picker. It bounds the prompt, and with it the cost.
     _max_candidates: int
     # Writes the view as prompt text.
@@ -45,10 +51,12 @@ class CandidateChooser:
         self,
         picker: CandidatePicker | None = None,
         *,
+        namer: CandidatePicker | None = None,
         max_candidates: int = 25,
     ) -> None:
-        """Set the picker (optional) and the candidate cap."""
+        """Set the picker and the namer (both optional) and the candidate cap."""
         self._picker = picker
+        self._namer = namer
         self._max_candidates = max_candidates
         self._renderer = YamlViewRenderer()
 
@@ -58,7 +66,26 @@ class CandidateChooser:
     ) -> CandidateChooser:
         """A chooser that asks the configured model, within the configured candidate cap."""
         picker = LlmCandidatePicker.from_settings(settings, ledger=ledger)
-        return cls(picker, max_candidates=settings.max_candidates)
+        namer = LlmCandidatePicker.from_settings(settings, task=NAMING, ledger=ledger)
+        return cls(picker, namer=namer, max_candidates=settings.max_candidates)
+
+    async def ask_for_name(self, instruction: Instruction, found: FoundCandidates) -> str | None:
+        """What the page calls the target, chosen from the controls ``found``, or None.
+
+        None when the model does not recognise it, and when there is nothing to choose from or
+        too much.
+        """
+        view = CandidateView(found.groups)
+        if self._namer is None or not 0 < len(view.candidates) <= self._MAX_NAMED:
+            return None
+        offer = view.offer()
+        try:
+            pick = await self._namer.pick(self._renderer.render(instruction, view), offer)
+        except ChoiceError:
+            return None
+        if pick.candidate_id is None or offer.problem_with(pick.group_id, pick.candidate_id):
+            return None
+        return " ".join(view.find(pick.candidate_id).node.label.split())
 
     async def choose(
         self,

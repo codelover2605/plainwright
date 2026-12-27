@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import ClassVar
 
 
 @dataclass(frozen=True)
@@ -27,15 +27,17 @@ class SavedChoice:
 class CacheEntry:
     """How one sentence was understood. Never whether it passed, nor what the page said."""
 
-    # "act", "condition" or "extract".
+    # The kinds of sentence there are.
+    KINDS: ClassVar[tuple[str, ...]] = ("act", "condition", "extract")
+
+    # One of ``KINDS``.
     kind: str
     # The sentence, as the author wrote it.
     sentence: str
-    # The model's readings that passed the checks, best first, as plain data.
-    readings: list[dict[str, Any]]
-    # Which model read it.
-    model: str
-    # The version of the prompt it was read with.
-    prompt: int
+    # What it means, as ``Instruction.described`` puts it. Best first, when there is more than one.
+    means: tuple[str, ...]
+    # What pages have called the target, as ``Element.described`` puts it, when they did not use
+    # the author's words.
+    found_as: tuple[str, ...] = ()
     # The element chosen, for the fingerprint of each set of matches.
     choices: Mapping[str, SavedChoice] = field(default_factory=dict)

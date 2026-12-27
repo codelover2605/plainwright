@@ -6,7 +6,8 @@ candidate_view.py        CandidateView: gives every group and candidate a short 
 yaml_view_renderer.py    YamlViewRenderer: writes the view as YAML for the model
 pick.py                  Pick (an answer) and CandidatePicker (what answers)
 llm_candidate_picker.py  LlmCandidatePicker: the picker that asks a model
-picking_prompt.py        what that model is told
+picking_task.py          PickingTask: which of two questions that model is asked
+picking_prompt.py        what it is told for each
 offer.py                 Offer: what was shown, and the one check of an answer against it
 pick_memory.py           PickMemory: a step's earlier answers, so none is asked for twice
 saved_choices.py         SavedChoices: answers kept from earlier runs

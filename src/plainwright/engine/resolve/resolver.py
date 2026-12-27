@@ -75,15 +75,23 @@ class Resolver:
         include_text: bool = False,
         index: int | None = None,
         choices: SavedChoices | None = None,
+        may_ask_for_name: bool = False,
     ) -> Outcome:
         """Find the one element the sentence means, waiting up to ``seconds`` for it.
 
         The outcome always has a selection. Raises ``NotFoundError`` when nothing matches in
         time, and ``AmbiguousError`` or ``ChoiceError`` when several elements match and one
-        cannot be chosen.
+        cannot be chosen. ``may_ask_for_name`` lets the model say what the page calls an element
+        that nothing matches, when ``choices`` allows it too.
         """
         outcome = await self.look_until_done(
-            ElementSearch(parsed, include_text=include_text, index=index, choices=choices),
+            ElementSearch(
+                parsed,
+                include_text=include_text,
+                index=index,
+                choices=choices,
+                may_ask_for_name=may_ask_for_name,
+            ),
             seconds,
         )
         if outcome.error is not None:

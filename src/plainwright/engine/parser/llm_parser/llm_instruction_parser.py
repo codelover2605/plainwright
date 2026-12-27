@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import replace
 
-from pydantic import ValidationError
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.models import Model
 
-from plainwright.engine.parser.instruction import ParseResult
+from plainwright.engine.parser.instruction import Element, ParseResult
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
 from plainwright.engine.parser.llm_parser.draft_checker import DraftChecker
+from plainwright.engine.parser.llm_parser.meaning_reader import MeaningReader
 from plainwright.engine.parser.llm_parser.parsing_task import ACT_PARSING, ParsingTask
 from plainwright.errors import CacheError, InstructionError, ModelAnswerError
 from plainwright.llm import LlmRunner, LlmSettings
@@ -81,37 +81,34 @@ class LlmInstructionParser:
             ledger=ledger,
         )
 
-    @property
-    def model_name(self) -> str:
-        """The model that reads."""
-        return self._runner.model_name
-
-    @property
-    def prompt_version(self) -> int:
-        """The version of the prompt it reads with."""
-        return self._runner.prompt_version
-
     async def parse(self, text: str) -> ParseResult:
         """Read the sentence. Raises ``InstructionError`` when it cannot be read reliably."""
         # Checked a second time, because the model's check can only hand back the draft, not
         # the ParseResult built from it. The check is plain code, so this costs nothing.
         return self._checker.check(text, await self._ask(text))
 
-    async def read(self, text: str) -> list[dict[str, Any]]:
-        """Read the sentence as ``parse`` does, and give the valid readings as data, to be saved."""
-        drafts = self._checker.valid_drafts(text, await self._ask(text))
-        return [draft.model_dump(exclude_defaults=True, exclude_none=True) for draft in drafts]
+    async def read(self, text: str) -> tuple[str, ...]:
+        """Read the sentence as ``parse`` does, and give each reading as a line, to be saved."""
+        parsed = await self.parse(text)
+        return tuple(instruction.described for instruction in parsed.instructions)
 
-    def restore(self, text: str, readings: list[dict[str, Any]]) -> ParseResult:
-        """Saved readings of the sentence, with their names and values checked again."""
-        # Empty parts are not saved, and the model may not leave these out.
-        empty = {"asked_by": [], "ignored": [], "target": None}
-        whole = [{**empty, **reading} for reading in readings]
+    def restore(
+        self, text: str, means: tuple[str, ...], found_as: tuple[str, ...] = ()
+    ) -> ParseResult:
+        """Saved readings of the sentence, with their names and values checked again.
+
+        ``found_as`` holds the page's names for the target. They are not the author's words, so
+        there is nothing to check them against but the page.
+        """
+        unsaved = {"asked_by": [], "ignored": []}
         try:
+            whole = [{**MeaningReader(line).instruction(), **unsaved} for line in means]
             drafts = self._output_type.model_validate({"readings": whole})
-        except ValidationError as error:
-            raise CacheError(f"the saved reading of {text!r} is not valid: {error}") from error
-        return self._checker.check_saved(text, drafts)
+            names = tuple(Element(**MeaningReader(line).element()) for line in found_as)
+        except ValueError as error:
+            # Pydantic's ValidationError is one too.
+            raise CacheError(f"the saved meaning of {text!r} is not valid: {error}") from error
+        return replace(self._checker.check_saved(text, drafts), found_as=names)
 
     async def _ask(self, text: str) -> DraftParseResult:
         """One call to the model."""

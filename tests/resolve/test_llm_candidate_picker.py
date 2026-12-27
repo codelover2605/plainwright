@@ -4,7 +4,7 @@ from pydantic_ai.models.test import TestModel
 from llm_helpers import scripted_model
 from plainwright.engine.parser import Element, Instruction
 from plainwright.engine.resolve.choose import CandidateChooser, LlmCandidatePicker
-from plainwright.engine.resolve.choose.picking_prompt import PROMPT_VERSION
+from plainwright.engine.resolve.choose.picking_prompt import PICKING_PROMPT_VERSION
 from plainwright.engine.resolve.find import CandidateFinder
 from plainwright.errors import AmbiguousError, ChoiceError
 from plainwright.usage import UsageLedger
@@ -110,7 +110,7 @@ async def test_tokens_are_recorded_per_model_and_stage() -> None:
     await CandidateChooser(LlmCandidatePicker(model, ledger=ledger)).choose(instruction, result)
     (call,) = ledger.calls
     assert call.stage == "pick"
-    assert call.prompt_version == PROMPT_VERSION
+    assert call.prompt_version == PICKING_PROMPT_VERSION
     assert call.model == "test:test"
     assert call.requests == 1
     assert call.input_tokens > 0

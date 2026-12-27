@@ -10,14 +10,10 @@ pytest_plugins = ["pytester"]
 HOME = str(Path.home())
 
 READINGS = """\
-- kind: act
-  sentence: click Save
-  readings: [{asked_by: [click], action: click, target: {text: Save}}]
-  recorded: {model: m, prompt: 11}
-- kind: condition
-  sentence: Saved is displayed
-  readings: [{asked_by: [is displayed], action: visible, target: {text: Saved}}]
-  recorded: {model: m, prompt: 7}
+- act: click Save
+  means: click "Save"
+- condition: Saved is displayed
+  means: visible "Saved"
 """
 PAGE = """<button onclick="this.after('Saved')">Save</button>"""
 
@@ -53,11 +49,11 @@ def test_a_test_needs_only_the_fixture(project: pytest.Pytester) -> None:
 def test_a_flow_has_its_own_cache_file(project: pytest.Pytester) -> None:
     """Its sentences are not looked for in the files of the tests that call it."""
     cache = project.path / "plainwright-cache"
-    act, condition = READINGS.split("- kind: condition")
+    act, condition = READINGS.split("- condition:")
     (cache / "flows").mkdir()
     (cache / "flows" / "saving.yaml").write_text(act)
     for name in ("test_one", "test_two"):
-        (cache / f"{name}.yaml").write_text("- kind: condition" + condition)
+        (cache / f"{name}.yaml").write_text("- condition:" + condition)
     project.mkpydir("flows").joinpath("saving.py").write_text(
         "async def save(ui):\n    await ui.act('click Save')\n"
     )

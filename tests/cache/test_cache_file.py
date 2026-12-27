@@ -13,8 +13,7 @@ from plainwright.errors import CacheError
 
 def entry(sentence: str) -> CacheEntry:
     """One saved act sentence."""
-    readings = [{"action": "click", "target": {"text": "Save"}}]
-    return CacheEntry("act", sentence, readings, "test", 1)
+    return CacheEntry("act", sentence, ('click "Save"',))
 
 
 def test_an_entry_comes_back_as_it_was_saved(tmp_path: Path) -> None:
@@ -24,6 +23,39 @@ def test_an_entry_comes_back_as_it_was_saved(tmp_path: Path) -> None:
     store.add(saved)
     assert store.get("act", saved.sentence) == saved
     assert store.get("condition", saved.sentence) is None
+
+
+def test_an_entry_is_easy_to_review(tmp_path: Path) -> None:
+    """A sentence and its meaning are one above the other, each on one line."""
+    file = CacheFile(tmp_path / "cache.yaml")
+    long = "click the Save button" + " within Billing" * 20
+    file.add(CacheEntry("act", "click the Save button", ('click button "Save"',)))
+    file.add(CacheEntry("act", long, ('click "Save"', 'click "Save within"', 'click "it\'s"')))
+    file.add(
+        CacheEntry(
+            "condition",
+            "'Checkout: Overview' is displayed",
+            ('visible "Checkout: Overview"',),
+            choices={"3f2a": SavedChoice("c2", 'button "Save"')},
+        )
+    )
+    header, *entries = file.path.read_text().split("\n\n")
+    assert all(line.startswith("#") for line in header.splitlines())
+    assert entries[0].splitlines() == [
+        "- act: click the Save button",
+        '  means: click button "Save"',
+    ]
+    assert entries[1].splitlines()[0] == f"- act: {long}"
+    assert entries[1].splitlines()[2] == "  or:"
+    assert entries[2].splitlines() == [
+        "- condition: \"'Checkout: Overview' is displayed\"",
+        "  means: 'visible \"Checkout: Overview\"'",
+        "  choices:",
+        "  - page: 3f2a",
+        '    element: button "Save"',
+        "    candidate: c2",
+    ]
+    assert file.get("act", long).means[2] == 'click "it\'s"'
 
 
 def test_entries_are_kept_in_a_fixed_order(tmp_path: Path) -> None:
@@ -36,7 +68,19 @@ def test_entries_are_kept_in_a_fixed_order(tmp_path: Path) -> None:
     assert first.path.read_text() == second.path.read_text()
 
 
-@pytest.mark.parametrize("text", ["- kind: act\n", "{not yaml", "just words", "- 1\n"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- kind: act\n",
+        "{not yaml",
+        "just words",
+        "- 1\n",
+        "- act: click Save\n",
+        "- act: click Save\n  means: 5\n",
+        '- act: click Save\n  means: click "Save"\n  found as: 5\n',
+        '- act: a\n  extract: b\n  means: click "Save"\n',
+    ],
+)
 def test_a_damaged_file_is_never_taken_for_empty(tmp_path: Path, text: str) -> None:
     """An empty reading would make locked mode lie and record mode overwrite."""
     path = tmp_path / "cache.yaml"
@@ -84,10 +128,12 @@ def test_a_second_writer_adds_choices_and_keeps_the_meaning(tmp_path: Path) -> N
     """Two processes may meet the same new sentence on two pages."""
     file = CacheFile(tmp_path / "cache.yaml")
     file.add(replace(entry("click Save"), choices={"b": SavedChoice("c2", "button")}))
-    other = replace(entry("click Save"), readings=[], choices={"a": SavedChoice("c1", "link")})
+    other = replace(
+        entry("click Save"), means=('click "Other"',), choices={"a": SavedChoice("c1", "link")}
+    )
     file.add(other)
     kept = file.get("act", "click Save")
-    assert kept.readings == entry("click Save").readings
+    assert kept.means == entry("click Save").means
     assert list(kept.choices) == ["a", "b"]
 
 

@@ -68,7 +68,7 @@ async def test_a_step_that_fails_saves_nothing(browser_page: Page, test_file: Ca
     act = Scripted(browser_page, reading("click", "Save", "Login")).act(seconds=0.1)
     with pytest.raises(NotFoundError) as caught:
         await with_cache(act, "act", "record").run("click Save within Login", caller=test_file)
-    assert caught.value.__notes__ == ['Understood as: click, for "Save", within "Login"']
+    assert caught.value.__notes__ == ['Understood as: click "Save" within "Login"']
     assert not CACHE.exists()
 
 
@@ -86,7 +86,7 @@ async def test_a_saved_check_still_fails_and_stays_saved(
     with pytest.raises(AssertionFailedError, match="Pending") as caught:
         await check.run("Status is Paid", caller=test_file)
     assert caught.value.__notes__ == [
-        'Understood as: has value "Paid", for "Status"',
+        'Understood as: has value "Paid" in "Status"',
         "That is saved in cache/test_it.yaml. Delete the entry if it is wrong.",
     ]
     assert CACHE.read_text() == saved
@@ -109,9 +109,35 @@ async def test_a_hand_edit_is_checked(browser_page: Page, test_file: Caller) -> 
     await browser_page.set_content(SAVE)
     act = with_cache(Scripted(browser_page, reading("click", "Save")).act(), "act", "record")
     await act.run("click Save", caller=test_file)
-    CACHE.write_text(CACHE.read_text().replace("text: Save", "text: Delete"))
+    saved = CACHE.read_text()
+    CACHE.write_text(saved.replace('means: click "Save"', 'means: click "Delete"'))
     with pytest.raises(InstructionError):
         await act.run("click Save", caller=test_file)
+    for unusable in ("click Save", 'visible "Save"', 'press "Save" in'):
+        CACHE.write_text(saved.replace('means: click "Save"', f"means: {unusable}"))
+        with pytest.raises(CacheError, match="not valid"):
+            await act.run("click Save", caller=test_file)
+
+
+async def test_a_name_is_not_cut_short_by_the_cache(browser_page: Page, test_file: Caller) -> None:
+    """The words that a reading leaves out are not saved, and still count against it."""
+    await browser_page.set_content("<button>draft</button><button>Delete draft</button>")
+    step = reading("click", "draft") | {"asked_by": ["delete"], "ignored": []}
+    act = with_cache(Scripted(browser_page, step).act(seconds=0.2), "act", "strict")
+    CACHE.parent.mkdir()
+    CACHE.write_text('- act: delete draft\n  means: click "draft"\n')
+    with pytest.raises(AmbiguousError, match="longer label"):
+        await act.run("delete draft", caller=test_file)
+
+
+async def test_a_kind_word_the_model_ignored_is_saved(
+    browser_page: Page, test_file: Caller
+) -> None:
+    """The checker puts it back, so the file must have it."""
+    await browser_page.set_content(SAVE)
+    act = with_cache(Scripted(browser_page, reading("click", "Save")).act(), "act", "record")
+    await act.run("click the Save button", caller=test_file)
+    assert 'means: click button "Save"' in CACHE.read_text()
 
 
 async def test_a_moved_sentence_is_not_read_again(

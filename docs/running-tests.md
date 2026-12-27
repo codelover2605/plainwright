@@ -43,11 +43,23 @@ tests/test_joint.py    ->  plainwright-cache/tests/test_joint.yaml
 
 A sentence is saved with the file it is written in, so a flow is saved once, however many tests call it.
 
+An entry is the sentence, and below it what the sentence means:
+
+```yaml
+- act: type {postcode} into the Postcode field
+  means: type "{postcode}" in field "Postcode"
+  found as: field "Zip/Postal Code"
+```
+
+`found as` is there only when the page does not use your words. See
+[Names](writing-steps.md#names). `or` holds a second way to read the sentence, and `choices` the element
+chosen when several matched.
+
 | Saved | Never saved |
 | --- | --- |
 | What the sentence means | Whether a step passed |
 | Which element the model chose, when several matched | What was read from the page by `extract` |
-| | Anything given through `values=` |
+| What the page calls an element, when it does not use your words | Anything given through `values=` |
 
 - **Only a step that passes is saved.** A sentence the model misread, and so failed, is asked about again.
 - **A check is still made every time.** The saved part is the question, not the answer.
@@ -57,12 +69,12 @@ A sentence is saved with the file it is written in, so a flow is saved once, how
 
 `PLAINWRIGHT_CACHE` says what to do about anything that is not saved:
 
-| Mode | A new sentence | Matches that differ | Model key |
-| --- | --- | --- | --- |
-| `record`, the default | asks, and saves | asks, and saves | needed |
-| `locked`, the default where `CI` is set | fails | asks, and warns | needed |
-| `strict` | fails | fails | not needed |
-| `off` | asks | asks | needed |
+| Mode | A new sentence | Matches that differ | A name not on the page | Model key |
+| --- | --- | --- | --- | --- |
+| `record`, the default | asks, and saves | asks, and saves | asks, and saves | needed |
+| `locked`, the default where `CI` is set | fails | asks, and warns | fails | needed |
+| `strict` | fails | fails | fails | not needed |
+| `off` | asks | asks | fails | needed |
 
 So a new sentence has to pass once on your machine before it can run in CI. That includes a step that is
 meant to fail, which is never saved: write the opposite check, such as "is not" or "is gone".

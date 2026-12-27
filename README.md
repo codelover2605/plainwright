@@ -53,6 +53,7 @@ something a step cannot do fails and says why.
 
 - Say where with a scope: `click Save within Billing`.
 - Put secrets, and values that change, in `values=`. A sentence is sent to the model provider as written.
+- Use the page's words. If an `act` step does not, the model may recognise the control the first time.
 - When nothing else tells several matches apart, pass `index=2`.
 
 [Writing steps](docs/writing-steps.md) lists every action and condition, and covers

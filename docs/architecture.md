@@ -142,7 +142,7 @@ The model answers with one to three readings, best first. Each one holds:
 | `action` | a verb from `verbs.py`, or `unsupported` with a `reason` |
 | `target`, `scopes`, `value` | copied from the sentence |
 | `destination` | where a drag ends. Only an act reading has it |
-| `ignored` | every other word |
+| `ignored` | every other word. A saved reading does not say, so there it is every word in no other part |
 
 `verbs.py` also says what each verb needs: a value, a target (or none, for the whole page), a
 destination. `DraftChecker` checks that a reading has exactly those, that names and control words are whole words of the sentence, that the
@@ -152,7 +152,7 @@ value is exact and not the same words as the target, and that every word is in s
 tried in its place.
 
 **What this does not catch:** a model that misunderstands a verb, swaps the value and the target, or
-lists a word that matters as ignored. Both show in the step log and the cache, after the step has run.
+lists a word that matters as ignored. Compare the sentence with its meaning in the cache or the step log.
 
 To fix a misreading, first describe the verb better in `verbs.py` or add an example to
 `examples.py`, then bump the prompt version. Every example is run through the checker by a test. A model does not
@@ -163,8 +163,8 @@ Not handled yet: picking one of several matches by neighbour ("next to"; for pos
 
 ## The cache
 
-`engine/cache/`. It keeps two answers of the model's: what a sentence means, and which element was meant
-when several matched. `CacheSettings` picks the mode: `record`, `locked`, `strict` or `off`.
+`engine/cache/`. It keeps three answers of the model's: what a sentence means, which element was meant when
+several matched, and what the page calls an element when it does not use the author's words. `CacheSettings` picks the mode: `record`, `locked`, `strict` or `off`.
 
 - **Where:** `Caller` finds the file that the sentence is written in, while the author's own call is being
   made. That is why `Plainwright.act` is a plain method that returns a coroutine. `CacheFolder` gives
@@ -175,6 +175,13 @@ when several matched. `CacheSettings` picks the mode: `record`, `locked`, `stric
 - **A meaning** is kept after the model or prompt changes. Its names and values are checked against the
   sentence on every run, so a slip in a hand edit is caught. In `record` mode a sentence that is new to a
   file is first looked for in the others, so moving one costs nothing.
+- **It is written** as one line, by `Instruction.described`, and read back by `MeaningReader`. Errors use the
+  same line. The words in no part of it are not saved. They are worked out again from the sentence, because
+  `longer_labels` needs them.
+- **A name** (`found as`) comes from `ElementSearch`, once time is up and nothing matched. Only an act step in
+  `record` mode asks, and only when the author's words label nothing on the page. The answer is one of the
+  controls offered, and only its label is used: it is looked for on a fresh capture like any other. The
+  author's words are always tried first. At most 3 are kept for a sentence.
 - **A choice** is found by a fingerprint of everything the model was shown: the sentence, the task and every
   match with its surroundings. If anything differs, it is another choice. Only one that a second look at the
   page confirmed is saved. A sentence keeps at most 20, so a page that always differs does not change the
@@ -197,7 +204,8 @@ when several matched. `CacheSettings` picks the mode: `record`, `locked`, `stric
 - **An option is matched by its whole name.** In a dropdown the page builds, `OptionPicker` opens it
   and clicks the one option with that name. Two, or one already on show in another list, fail.
 - **Selection, not generation.** The model reads a sentence or chooses between ids it was
-  shown. It never writes a selector, a name or a value that the author did not write.
+  shown. It never writes a selector, a name or a value. The one name that is not the author's, `found as`, is
+  copied by code from the control the model chose, for a person to review.
 - **Code decides when it can.** No candidates is `NotFoundError`. One candidate needs no model.
   Too many candidates is `AmbiguousError`. Only the middle case asks a model.
 - **Fail loudly, never guess.** Several matches are resolved by position only through `index=`. A model answer

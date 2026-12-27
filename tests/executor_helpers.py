@@ -21,6 +21,7 @@ from plainwright.engine.parser import (
 )
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.choose import CandidateChooser, LlmCandidatePicker
+from plainwright.engine.resolve.choose.picking_task import NAMING
 from plainwright.engine.resolve.snapshot import SnapshotCapturer
 from plainwright.usage import UsageLedger
 
@@ -58,6 +59,8 @@ class Scripted:
     _resolver: Resolver
     # What the picker was sent, one entry per call.
     pick_prompts: list[str]
+    # What the namer was sent, one entry per call.
+    name_prompts: list[str]
     # Where the parser records its tokens.
     _ledger: UsageLedger | None
 
@@ -66,9 +69,11 @@ class Scripted:
         page: Page,
         *readings: dict,
         pick: dict | None = None,
+        name: dict | None = None,
         ledger: UsageLedger | None = None,
     ) -> None:
-        """The parser answers with ``readings`` and the picker, if any, with ``pick``."""
+        """The parser answers with ``readings``, the picker, if any, with ``pick``, and the
+        namer, if any, with ``name``."""
         self._page = page
         self._ledger = ledger
         self._parse_model, _ = scripted_model({"readings": list(readings)})
@@ -76,9 +81,13 @@ class Scripted:
         if pick is not None:
             pick_model, self.pick_prompts = scripted_model(pick)
             picker = LlmCandidatePicker(pick_model)
+        namer, self.name_prompts = None, []
+        if name is not None:
+            name_model, self.name_prompts = scripted_model(name)
+            namer = LlmCandidatePicker(name_model, task=NAMING)
         self._resolver = Resolver(
             SnapshotCapturer.for_page(page, interval=0.05),
-            CandidateChooser(picker),
+            CandidateChooser(picker, namer=namer),
             poll_seconds=0.1,
         )
 

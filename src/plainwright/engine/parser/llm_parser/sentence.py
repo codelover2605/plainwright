@@ -92,6 +92,23 @@ class Sentence:
         ]
         return list(dict.fromkeys(left))
 
+    def left_out(self, parts: Iterable[str]) -> list[str]:
+        """Every run of neighbouring words that is in none of these parts, single words included.
+
+        "go to the Team" without "Team" gives go, go to, go to the, to, to the and the.
+        """
+        words = self.words(self.raw)
+        taken = [False] * len(words)
+        for part in sorted(parts, key=len, reverse=True):
+            self._take(words, taken, self.words(part))
+        runs = []
+        for start in range(len(words)):
+            for end in range(start, len(words)):
+                if taken[end]:
+                    break
+                runs.append(" ".join(words[start : end + 1]))
+        return list(dict.fromkeys(runs))
+
     @classmethod
     def words(cls, text: str) -> list[str]:
         """The words of a text, in one case."""

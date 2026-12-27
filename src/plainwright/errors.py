@@ -180,4 +180,4 @@ class CacheError(PlainwrightError):
 
 
 class CacheWarning(UserWarning):
-    """The model is asked on every run, because its choice is not saved."""
+    """The model was asked something about the page that a person should look at."""
