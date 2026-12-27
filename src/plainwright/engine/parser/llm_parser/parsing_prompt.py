@@ -110,9 +110,9 @@ Examples (the sentence, then its readings; null and empty parts are left out):
 
 # Bump when the wording, the verbs or the examples change in a way that could change answers, so
 # token use and saved readings can be compared.
-ACT_PROMPT_VERSION = 11
-CONDITION_PROMPT_VERSION = 7
-EXTRACT_PROMPT_VERSION = 6
+ACT_PROMPT_VERSION = 12
+CONDITION_PROMPT_VERSION = 8
+EXTRACT_PROMPT_VERSION = 7
 
 ACT_INSTRUCTIONS = PromptWriter.write(
     "It says what to do on the page.",

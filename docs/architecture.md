@@ -208,6 +208,8 @@ when several matched. `CacheSettings` picks the mode: `record`, `locked`, `stric
   raised as it is when the provider refuses a call (no credit, a bad key), because the sentence
   and the page are not at fault.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
+- **The page settles where a scope's name ends.** "the Login form" is read as a form called "Login". With no
+  such region, one labelled "Login form" is looked for, and nothing looser.
 - **A kind word rules things out.** "button" never means a heading, and "dialog" never means a
   named section. The table is `kinds.py`. Any other word, such as "tile", rules nothing out.
 - **When acting, a kind word is a preference.** Among equally good names inside the scopes, a

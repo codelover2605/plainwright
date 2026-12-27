@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from plainwright.engine.parser import Element, Kind
 from plainwright.engine.resolve.find.candidate import ScopeEntry
 from plainwright.engine.resolve.find.scope_markers import ARIA_ROLES, ScopeMarker, ScopeMarkers
@@ -103,8 +105,31 @@ class ScopeFinder:
         return marker.region.index, marker.node.index
 
     def _markers_of(self, position: int, scope: Element) -> list[ScopeMarker]:
-        """The nodes that label a region with the words of one scope."""
+        """The nodes that label a region with the words of one scope.
+
+        The sentence cannot tell whether "form" belongs to the name in "the Login form". The page
+        can: with no region called "Login", one called "Login form" is meant.
+        """
         name = f"scope {position} {scope.text!r}"
+        markers = self._labelled(name, scope) or self._only_region_of_kind(scope)
+        if not markers and (other := self._divided_otherwise(scope)):
+            name = f"scope {position} {other.text!r}"
+            markers = self._labelled(name, other)
+        self._trace.append(f"[scope] {name}: {len(markers)} region marker(s)")
+        return markers
+
+    @staticmethod
+    def _divided_otherwise(scope: Element) -> Element | None:
+        """The scope with its kind word moved into its name, or out of it if it is in both."""
+        if not scope.control or scope.partial:
+            return None
+        ending = f" {scope.control}"
+        if scope.text.casefold().endswith(ending.casefold()):
+            return replace(scope, text=scope.text[: -len(ending)])
+        return Element(scope.text + ending)
+
+    def _labelled(self, name: str, scope: Element) -> list[ScopeMarker]:
+        """The nodes that label a region with exactly these words, and of this kind."""
         markers: list[ScopeMarker] = []
         matcher = self._matcher(scope)
         kind = Kind.named(scope.control)
@@ -120,8 +145,6 @@ class ScopeFinder:
                 )
             else:
                 markers.append(marker)
-        markers = markers or self._only_region_of_kind(scope)
-        self._trace.append(f"[scope] {name}: {len(markers)} region marker(s)")
         return markers
 
     def _only_region_of_kind(self, scope: Element) -> list[ScopeMarker]:
