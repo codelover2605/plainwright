@@ -1,0 +1,61 @@
+# How each sentence was understood. Review changes like code.
+# Delete an entry to have the model asked again.
+- kind: act
+  sentence: click the Remove button
+  readings:
+  - asked_by:
+    - click
+    action: click
+    target:
+      text: Remove
+      control: button
+    ignored:
+    - the
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 12
+- kind: condition
+  sentence: the 'Cart, 1 items' button is displayed
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: Cart, 1 items
+      control: button
+    ignored:
+    - the
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: the 'Cart, 2 items' button is displayed
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: Cart, 2 items
+      control: button
+    ignored:
+    - the
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: the 'Cart, empty' button is displayed
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: Cart, empty
+      control: button
+    ignored:
+    - the
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8

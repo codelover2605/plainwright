@@ -123,7 +123,8 @@ async def test_two_applicants(ui):
     await ui.expect("Applicants added is 2")
 ```
 
-Keep the checks in the test, so that a reader sees what it proves.
+Keep the checks in the test, so that a reader sees what it proves. [The examples](../examples/README.md) are
+written this way.
 
 ## Not supported
 

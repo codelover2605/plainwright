@@ -7,9 +7,8 @@ every test in this folder is skipped.
 
 reading/    does the model understand a sentence? No page. Run it after changing a prompt or model
 swag_labs/  does each kind of step work on a real page?
-order_flow/ does a whole journey work, with the ui fixture that other projects use?
 
-Tests that log in use the public account in demo_account.py.
+The login test uses the public account in demo_account.py. Whole journeys are in examples/.
 """
 
 import os
