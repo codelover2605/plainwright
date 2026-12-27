@@ -1,30 +1,15 @@
-"""A whole order on a real shop, written with the ``ui`` fixture as another project would use it.
+"""A whole order on a real shop, written with the ``ui`` fixture as another project would use it."""
 
-The site prints its demo account under the login form. Put it in the environment, not in this
-repository:
-
-    $env:SWAGLABS_USERNAME = "<the username shown on the page>"
-    $env:SWAGLABS_PASSWORD = "<the password shown on the page>"
-"""
-
-import os
-
-import pytest
+from demo_account import PASSWORD, USERNAME
 
 from plainwright import Plainwright
-
-pytestmark = pytest.mark.skipif(
-    not (os.environ.get("SWAGLABS_USERNAME") and os.environ.get("SWAGLABS_PASSWORD")),
-    reason="set SWAGLABS_USERNAME and SWAGLABS_PASSWORD (shown on the login page) to run it",
-)
 
 
 async def log_in(ui: Plainwright) -> None:
     """Open the shop and log in with the demo account."""
-    username, password = os.environ["SWAGLABS_USERNAME"], os.environ["SWAGLABS_PASSWORD"]
     await ui.act("open https://www.saucedemo.com")
-    await ui.act("type {username} into the Username field", values={"username": username})
-    await ui.act("type {password} into the Password field", values={"password": password})
+    await ui.act("type {username} into the Username field", values={"username": USERNAME})
+    await ui.act("type {password} into the Password field", values={"password": PASSWORD})
     await ui.act("click the Login button")
 
 
