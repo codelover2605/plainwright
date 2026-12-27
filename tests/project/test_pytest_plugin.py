@@ -6,6 +6,9 @@ import pytest
 
 pytest_plugins = ["pytester"]
 
+# Read before pytester replaces it. On Linux and macOS, Playwright keeps its browsers there.
+HOME = str(Path.home())
+
 READINGS = """\
 - kind: act
   sentence: click Save
@@ -25,6 +28,7 @@ def project(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> pytes
     monkeypatch.setenv("LLM_MODEL", "openai:none")
     monkeypatch.setenv("OPENAI_API_KEY", "none")
     monkeypatch.setenv("PLAINWRIGHT_READINGS", "locked")
+    monkeypatch.setenv("HOME", HOME)
     pytester.makeini("[pytest]\nasyncio_mode = auto\n")
     (pytester.path / "plainwright-readings.yaml").write_text(READINGS)
     return pytester
