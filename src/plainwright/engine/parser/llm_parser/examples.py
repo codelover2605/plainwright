@@ -37,13 +37,13 @@ class Example:
 
 ACT_EXAMPLES = (
     Example(
-        "type Ada into the first name field within individual 2 within applicant details",
+        "type Ada into the first name field within guest 2 within booking details",
         (
             DraftInstruction(
                 asked_by=["type"],
                 action="type",
                 target=DraftElement(text="first name", control="field"),
-                scopes=[DraftElement(text="individual 2"), DraftElement(text="applicant details")],
+                scopes=[DraftElement(text="guest 2"), DraftElement(text="booking details")],
                 value="Ada",
                 ignored=["into", "the", "within"],
             ),
@@ -292,6 +292,17 @@ CONDITION_EXAMPLES = (
         ),
     ),
     Example(
+        "the page says 'Thanks for your order'",
+        (
+            DraftCondition(
+                asked_by=["says"],
+                action="visible",
+                target=DraftElement(text="Thanks for your order"),
+                ignored=["the", "page"],
+            ),
+        ),
+    ),
+    Example(
         "the loading message is done",
         (
             DraftCondition(
@@ -314,13 +325,13 @@ CONDITION_EXAMPLES = (
         ),
     ),
     Example(
-        "First Name within Individual 2 is Ada",
+        "First Name within Guest 2 is Ada",
         (
             DraftCondition(
                 asked_by=["is"],
                 action="has_value",
                 target=DraftElement(text="First Name"),
-                scopes=[DraftElement(text="Individual 2")],
+                scopes=[DraftElement(text="Guest 2")],
                 value="Ada",
                 ignored=["within"],
             ),
@@ -380,13 +391,13 @@ CONDITION_EXAMPLES = (
 
 EXTRACT_EXAMPLES = (
     Example(
-        "get me the First Name within the Individual 1 form",
+        "get me the First Name within the Guest 1 form",
         (
             DraftRead(
                 asked_by=["get"],
                 action="read",
                 target=DraftElement(text="First Name"),
-                scopes=[DraftElement(text="Individual 1", control="form")],
+                scopes=[DraftElement(text="Guest 1", control="form")],
                 ignored=["me", "the", "within"],
             ),
         ),

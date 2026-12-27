@@ -242,7 +242,10 @@ several matched, and what the page calls an element when it does not use the aut
   checker does not know what "not" means, only that nothing was said about it. A word from
   `kinds.py` that the model ignored right beside a name is put back as its kind.
 - **A name is not cut short.** "delete draft" may not click "draft" while there is also a
-  "Delete draft" of the same role (`CandidateFinder.longer_labels`).
+  "Delete draft" of the same role (`CandidateFinder.longer_labels`). When nothing is called by the short
+  name, a word the model left out right beside it is put back if the page then has the name: "basket"
+  becomes "Your basket" (`WholeName`). Only the author's own neighbouring words are used, so a check gets
+  stricter and never looser. If the page has the short name and not the long one, the slip is not seen.
 - **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a
   container, a plain or bold title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
@@ -260,7 +263,7 @@ several matched, and what the page calls an element when it does not use the aut
 | `engine/parser/` | `instruction.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py` and `llm_parser/` (a model reads the sentence) |
 | `engine/cache/` | What sentences mean and which elements were chosen, kept for the next run |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
-| `engine/resolve/find/` | `CandidateFinder`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
+| `engine/resolve/find/` | `CandidateFinder`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match), `WholeName` (a name the model cut short) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, `CandidateView`, `YamlViewRenderer`, `Offer` and `LlmCandidatePicker` |
 | `engine/resolve/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
 | `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, and in `actions/` `ActionPerformer` with its helpers `FieldWriter`, `OptionPicker`, `PageActions` and `KeyNames` |
@@ -317,7 +320,8 @@ winning, and each settings class checks its own.
   They cannot show whether a real model understands a sentence: only `tests/live/` can.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model, and is skipped unless `PLAINWRIGHT_LIVE=1`. `reading/` asks
-  whether it understands a sentence, with no page. `swag_labs/` runs each kind of step on a real
+  whether it understands a sentence, with no page, and `reading/benchmark.py` compares models on the same
+  sentences, several times each. Run it before changing the prompt or recommending a model. `swag_labs/` runs each kind of step on a real
   site. Its login test uses the public account in `tests/live/demo_account.py`.
 - `examples/` holds whole journeys there, written with the `ui` fixture as another project would write
   them. `uv run pytest examples` runs them, and their cache is committed.

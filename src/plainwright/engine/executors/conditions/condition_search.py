@@ -62,6 +62,7 @@ class ConditionSearch:
         best = self._parsed.best
         if best.action in PRESENCE_VERBS:
             return await self._look_for_presence(view)
+        best = view.with_whole_names(best)
         try:
             found = view.find_candidates(best, include_text=True)
         except AmbiguousError as error:
@@ -92,7 +93,10 @@ class ConditionSearch:
         """Judge ``visible`` or ``hidden``."""
         best = self._parsed.best
         hidden = best.action == "hidden"
-        readings: tuple[Instruction, ...] = self._parsed.instructions if hidden else (best,)
+        # A name cut short finds more, so it already makes ``hidden`` the stricter question.
+        readings: tuple[Instruction, ...] = (
+            self._parsed.instructions if hidden else (view.with_whole_names(best),)
+        )
         looks = [self._presence.find(view, instruction) for instruction in readings]
         if not looks[0].missing_scope:
             self._saw_scopes = True

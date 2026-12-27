@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from plainwright.engine.parser import Instruction
 from plainwright.engine.resolve.choose import CandidateChooser, PickMemory, Selection
-from plainwright.engine.resolve.find import CandidateFinder, FoundCandidates
+from plainwright.engine.resolve.find import CandidateFinder, FoundCandidates, WholeName
 from plainwright.engine.resolve.snapshot import Node, SnapshotTree
 from plainwright.errors import AmbiguousError
 
@@ -20,6 +20,8 @@ class PageView:
     _tree: SnapshotTree
     # Finds candidates in the snapshot.
     _finder: CandidateFinder
+    # Puts back words that were left out of a name.
+    _whole_name: WholeName
     # Chooses one candidate when there are several.
     _chooser: CandidateChooser
 
@@ -27,12 +29,17 @@ class PageView:
         """View this snapshot."""
         self._tree = tree
         self._finder = CandidateFinder(tree)
+        self._whole_name = WholeName(tree)
         self._chooser = chooser
 
     @property
     def tree(self) -> SnapshotTree:
         """The parsed snapshot."""
         return self._tree
+
+    def with_whole_names(self, instruction: Instruction) -> Instruction:
+        """The instruction with each name as the author wrote it, if the model cut it short."""
+        return self._whole_name.restore(instruction)
 
     def find_candidates(
         self, instruction: Instruction, *, include_text: bool = False
