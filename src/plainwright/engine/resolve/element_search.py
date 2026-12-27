@@ -80,7 +80,8 @@ class ElementSearch:
         """Done when an element was chosen. Otherwise the best reading's error is reported."""
         first_error: NotFoundError | None = None
         self._was_ambiguous = False
-        for number, instruction in self._to_look_for():
+        for number, reading in self._to_look_for():
+            instruction = view.with_whole_names(reading)
             try:
                 found = self._find_candidates(view, instruction)
                 selection = await view.choose(instruction, found, self._memory, index=self._index)

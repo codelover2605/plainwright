@@ -7,6 +7,8 @@ name = "plainwright"
 version = "0.1.0"
 description = "Natural-language web automation on top of Playwright."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "playwright>=1.65,<1.66",

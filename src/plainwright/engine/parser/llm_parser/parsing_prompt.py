@@ -71,6 +71,8 @@ Names:
   everything inside them, without the marks.
 - Otherwise copy the shortest wording that names the thing. Do not drop words that belong to the
   name, and do not add words that do not: words about how or when to act are ignored.
+- A word such as "your", "my" or "all" beside a name is part of it, because the page shows it too:
+  in "Your orders is displayed" the name is "Your orders".
 
 Readings:
 - Give exactly one, unless it is genuinely open where a name ends, or whether a word belongs to
@@ -110,9 +112,9 @@ Examples (the sentence, then its readings; null and empty parts are left out):
 
 # Bump when the wording, the verbs or the examples change in a way that could change answers, so
 # token use and saved readings can be compared.
-ACT_PROMPT_VERSION = 12
-CONDITION_PROMPT_VERSION = 8
-EXTRACT_PROMPT_VERSION = 7
+ACT_PROMPT_VERSION = 13
+CONDITION_PROMPT_VERSION = 9
+EXTRACT_PROMPT_VERSION = 8
 
 ACT_INSTRUCTIONS = PromptWriter.write(
     "It says what to do on the page.",
@@ -156,11 +158,13 @@ CONDITION_INSTRUCTIONS = PromptWriter.write(
 When a sentence could mean two of them:
 - The target is what is looked at, and the value is what it should or should not say, in
   whichever order they are written: in "Paid is the value of Status" the target is Status.
-- When it only says that some text is shown or gone, that text is the target.
+- When it only says that some text is shown or gone, that text is the target. So it is when the page
+  or the screen itself says, shows or reads the text: that is visible, and the page is no target.
 - "available" means enabled. "unavailable" and "not available" mean disabled.
 - "there is no X in Y" is not_contains, because X may be only part of what Y says. With no Y, X
   is hidden.
-- Something in progress that is done, finished or stopped, such as loading, is hidden.
+- Something in progress that is done, finished or stopped, such as loading, is hidden. The word for
+  it is the target, and names it well enough: in "Syncing is over" the target is Syncing.
 - "is", "shows", "reads" and "says" with a value mean has_value, which is stricter than contains.
 - A value that changes to, becomes or turns into Y is has_value: the check is repeated until it is
   true.
