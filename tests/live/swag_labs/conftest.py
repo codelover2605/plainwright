@@ -14,6 +14,6 @@ async def login_page(browser_page: Page) -> Page:
 
 
 @pytest.fixture
-def pw(login_page: Page) -> Plainwright:
+def ui(login_page: Page) -> Plainwright:
     """Runs steps on the login page with the configured model."""
     return Plainwright(login_page)

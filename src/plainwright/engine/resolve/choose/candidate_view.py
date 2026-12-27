@@ -1,4 +1,4 @@
-"""The candidates as the model sees them: the narrower's groups, with a short id on each."""
+"""The candidates as the model sees them: CandidateFinder's groups, with a short id on each."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from plainwright.engine.resolve.snapshot import Node
 class CandidateView:
     """Gives every group an id (g1, g2, ...) and every candidate one (c1, c2, ...).
 
-    It adds no copy of the narrower's data. Groups, scopes and candidates are the same objects
-    the narrower returned, so a chosen id leads straight back to the real node. A candidate is
+    It adds no copy of CandidateFinder's data. Groups, scopes and candidates are the same objects
+    CandidateFinder returned, so a chosen id leads straight back to the real node. A candidate is
     in exactly one group, and the group holds the scope regions around it, so choosing a
     candidate also chooses its scopes.
     """
@@ -23,7 +23,7 @@ class CandidateView:
     # How many labelled regions around a candidate or a scope region to show.
     _MAX_SURROUNDINGS = 2
 
-    # The narrower's groups, in page order.
+    # CandidateFinder's groups, in page order.
     _groups: list[CandidateGroup]
     # Groups by their id, in numbering order.
     _groups_by_id: dict[str, CandidateGroup]

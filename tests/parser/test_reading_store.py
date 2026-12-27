@@ -4,8 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+import yaml
 
-from plainwright.engine.parser.readings import ReadingStore, SavedReading
+from plainwright.engine.parser.saved_readings import ReadingStore, SavedReading
 from plainwright.errors import ReadingError
 
 
@@ -50,3 +51,29 @@ def test_writers_side_by_side_lose_nothing(tmp_path: Path) -> None:
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda n: ReadingStore(path).put(entry(f"click {n}")), range(24)))
     assert all(ReadingStore(path).get("act", f"click {n}") for n in range(24))
+
+
+def test_the_file_is_read_once_until_it_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every step looks here, and a large file takes a good part of a second to read."""
+    path = tmp_path / "readings.yaml"
+    ReadingStore(path).put(entry("click a"))
+    reads, load = [], yaml.safe_load
+
+    def counted(text: str) -> object:
+        """Load as usual, and count it."""
+        reads.append(text)
+        return load(text)
+
+    monkeypatch.setattr(yaml, "safe_load", counted)
+    for _ in range(5):
+        assert ReadingStore(path).get("act", "click a")
+        assert ReadingStore(path).get("act", "click b") is None
+    assert len(reads) == 1
+    path.write_text(path.read_text().replace("click a", "click bb"))
+    assert ReadingStore(path).get("act", "click bb")
+    assert ReadingStore(path).get("act", "click a") is None
+    assert len(reads) == 2
+    path.unlink()
+    assert ReadingStore(path).get("act", "click bb") is None

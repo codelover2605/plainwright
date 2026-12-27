@@ -11,15 +11,16 @@ to it. If so, it belongs in the prompt.
 
 | Step | Call | Returns | Fails with | Default time |
 | --- | --- | --- | --- | --- |
-| Act | `pw.act(sentence)` | `ActResult` | `ActionError` | 5s |
-| Wait | `pw.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
-| Assert | `pw.expect(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
-| Extract | `pw.extract(sentence)` | the value, a `str` | `ExtractError` | 5s |
+| Act | `ui.act(sentence)` | `ActResult` | `ActionError` | 5s |
+| Wait | `ui.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
+| Assert | `ui.expect(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
+| Extract | `ui.extract(sentence)` | the value, a `str` | `ExtractError` | 5s |
 
 All four are built the same way, on `Executor`:
 
 ```
 executor.run(sentence, seconds=None, values=None, index=None)
+  0. check     Placeholders           every {name} has a value, and no other brace is there
   1. parse     SavedReadingParser     the saved reading, or (when recording) a new one from
                LlmInstructionParser   one model call, then DraftChecker in code
                -> ParseResult: one to three readings, best first
@@ -37,6 +38,13 @@ was chosen, the number of looks, the rejected readings, the words that were igno
 the page had stopped changing. With `log_path` or `PLAINWRIGHT_LOG`, `StepLog` writes each
 step, passed or failed, as one line of JSON with its time and tokens.
 
+With `failures_path` or `PLAINWRIGHT_FAILURES`, `FailureRecorder` saves a screenshot and a Playwright
+trace for each step that fails, and adds a note to the error saying where. The trace starts at the
+first step, belongs to the browser context, and is shared by every `Plainwright` on it. A trace holds
+what was typed and sent, so `TraceCleaner` puts each value from `values=` back as its placeholder
+before the trace is written to the folder. A cancelled step is not saved. Nothing here can change a
+step's outcome.
+
 Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The log, the saved reading
 and the model that reads the sentence see only the placeholder. A placeholder in a name, such as
 "Order {id}", is filled before the page is searched, so the model that chooses between several matches
@@ -47,18 +55,24 @@ or `ChoiceError` when one element cannot be chosen, and act and extract raise `N
 
 ### Following one step through the code
 
-Read these in order to follow `pw.act("click Save within Login")`:
+Read these in order to follow `ui.act("click Save within Login")`. Each file is named after its
+class.
 
 1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
-2. `engine/executors/base.py`: `Executor.run` parses the sentence, then calls `_execute`.
-3. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts.
-4. `engine/resolve/resolver/resolver.py`: `until` captures the page and runs a `Search` on it.
-5. `engine/resolve/resolver/element_search.py`: tries each reading: match, then select.
-6. `engine/resolve/find/narrower.py` (with `targets.py` and `scopes.py`) and
-   `engine/resolve/choose/chooser.py`: match and select.
-7. `engine/page/action_performer.py`: performs the click.
+2. `engine/executors/shared/executor.py`: `Executor.run` has the sentence read, then calls `_execute`.
+3. `engine/parser/llm_parser/llm_instruction_parser.py`: `parse` asks the model, and
+   `draft_checker.py` checks the answer. The result is an `Instruction`.
+4. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts. An action
+   on the whole page skips the search, and a drag searches twice, for the destination first.
+5. `engine/resolve/resolver.py`: `look_until_done` captures the page and runs a `Search` on it.
+6. `engine/resolve/element_search.py`: tries each reading: find the candidates, then choose one.
+7. `engine/resolve/find/candidate_finder.py`: `find_candidates` finds every element that could be
+   meant, with `target_finder.py` and `scope_finder.py`.
+8. `engine/resolve/choose/candidate_chooser.py`: `choose` picks one, or fails.
+9. `engine/page/actions/action_performer.py`: `perform` does the click.
 
-Wait and Assert differ at steps 3 and 5: `conditions/base.py` and `conditions/search.py`.
+Wait and Assert differ at steps 4 and 6: `conditions/condition_executor.py` and
+`conditions/condition_search.py`.
 
 A page can render a section a moment after it loads, so a look that is not done is repeated on a
 fresh capture. The same goes for several matches that cannot be told apart, since a duplicate
@@ -78,7 +92,7 @@ What differs between them:
 
 | Executor | Parser task | Elements it can target | Done when | Finishes with |
 | --- | --- | --- | --- | --- |
-| Act | `ACT_PARSING` | controls | one element is chosen | `ActionPerformer` |
+| Act | `ACT_PARSING` | controls, and text for some verbs | each element it needs is chosen | `ActionPerformer` |
 | Wait, Assert | `CONDITION_PARSING` | anything with words | the condition is true | `ConditionJudge` |
 | Extract | `EXTRACT_PARSING` | anything with words | one element is chosen | `ElementReader` |
 
@@ -125,9 +139,11 @@ The model answers with one to three readings, best first. Each one holds:
 | `asked_by` | the author's words that ask for the verb, such as "navigate to" |
 | `action` | a verb from `verbs.py`, or `unsupported` with a `reason` |
 | `target`, `scopes`, `value` | copied from the sentence |
+| `destination` | where a drag ends. Only an act reading has it |
 | `ignored` | every other word |
 
-`DraftChecker` then checks that names and control words are whole words of the sentence, that the
+`verbs.py` also says what each verb needs: a value, a target (or none, for the whole page), a
+destination. `DraftChecker` checks that a reading has exactly those, that names and control words are whole words of the sentence, that the
 value is exact and not the same words as the target, and that every word is in some part. If no reading passes, the reasons go back to the model once.
 
 `unsupported` ends the step with the model's reason. It is never retried, and no other reading is
@@ -145,11 +161,12 @@ Not handled yet: picking one of several matches by neighbour ("next to"; for pos
 
 ## Saved readings
 
-`engine/parser/readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
+`engine/parser/saved_readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
 
 A valid reading is saved and replayed, and is kept after the model or prompt changes. A replay
 checks the names and values again, so a slip in a hand edit is caught. An invalid or unsupported
-reading is not saved. An entry marked `needs_review` by an earlier version counts as not recorded.
+reading is not saved. The file is read once for the whole process, and again only when it has changed
+on disk. An entry marked `needs_review` by an earlier version counts as not recorded.
 The picker is not saved, because its answer depends on the page.
 
 ## Rules the code keeps
@@ -157,6 +174,13 @@ The picker is not saved, because its answer depends on the page.
 - **Only controls have a state or take a click.** A heading or a loose label is neither enabled
   nor disabled. A heading or container is clicked only when the page shows it as clickable or
   the sentence names its kind.
+- **Some actions work on text.** Hover, scroll to, drag, double click and right click look at plain
+  text when no control matches (`works_on_text` in `verbs.py`).
+- **Typing is read back.** `FieldWriter` fails the step when the field did not keep the text.
+  Layout may change ("1000" to "£1,000.00"), but nothing may be lost, added or altered. A page that
+  rewrites a date in another order, or completes the text, therefore fails.
+- **An option is matched by its whole name.** In a dropdown the page builds, `OptionPicker` opens it
+  and clicks the one option with that name. Two, or one already on show in another list, fail.
 - **Selection, not generation.** The model reads a sentence or chooses between ids it was
   shown. It never writes a selector, a name or a value that the author did not write.
 - **Code decides when it can.** No candidates is `NotFoundError`. One candidate needs no model.
@@ -183,14 +207,14 @@ The picker is not saved, because its answer depends on the page.
   checker does not know what "not" means, only that nothing was said about it. A word from
   `kinds.py` that the model ignored right beside a name is put back as its kind.
 - **A name is not cut short.** "delete draft" may not click "draft" while there is also a
-  "Delete draft" of the same role (`Narrower.longer_labels`).
+  "Delete draft" of the same role (`CandidateFinder.longer_labels`).
 - **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a
   container, a title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
 - **Symbols the author wrote are part of the name.** "C#" is not "C". A required-field marker
   and a closing full stop or colon are ignored.
 - **Position:** `index=` is a step option, never part of a reading or the saved file. It counts
-  the narrowed candidates in page order and skips the picker. The prompt tells the model to answer
+  the candidates in page order and skips the picker. The prompt tells the model to answer
   `unsupported` for a position word, and one kept inside a name ("2nd Delete") fails to match with
   a hint to use `index=`. `visible` and `hidden` take no index.
 
@@ -198,23 +222,23 @@ The picker is not saved, because its answer depends on the page.
 
 | Package | What it does |
 | --- | --- |
-| `engine/parser/` | `models.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (draft, prompt, examples, sentence, checker, parser) and `readings/` |
+| `engine/parser/` | `instruction.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (a model reads the sentence) and `saved_readings/` (the reading is kept and replayed) |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
-| `engine/resolve/find/` | `Narrower`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
-| `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, the YAML view, `Offer`, and `llm_picker/` |
-| `engine/resolve/resolver/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
-| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, `ActionPerformer` |
-| `engine/executors/base.py` | `Executor` and `StepResult`: the shape of every executor |
+| `engine/resolve/find/` | `CandidateFinder`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
+| `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, `CandidateView`, `YamlViewRenderer`, `Offer` and `LlmCandidatePicker` |
+| `engine/resolve/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
+| `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, and in `actions/` `ActionPerformer` with its helpers `FieldWriter`, `OptionPicker`, `PageActions` and `KeyNames` |
+| `engine/executors/shared/` | What every step has: `Executor` and `StepResult`, `StepOptions`, `Placeholders`, `StepLog`, `FailureRecorder`, `TraceCleaner` |
 | `engine/executors/act.py` | `Act` and `ActResult` |
 | `engine/executors/wait.py` | `Wait` and `WaitResult` |
 | `engine/executors/assertion.py` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
 | `engine/executors/extract.py` | `Extract` and `ExtractResult` |
 | `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `PresenceMatcher`, `ConditionJudge` |
-| `engine/executors/step_log.py` | `StepLog`: one line of JSON per step |
 | `plainwright.py` | `Plainwright`: the entry point authors use |
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |
+| `testing/` | The `ui` fixture for pytest, and `AwaitChecker`, which finds a step that never ran because `await` is missing |
 | `playwright/` | `PlaywrightManager`: starts the browser, context and page |
 
 ## Configuration
@@ -229,6 +253,7 @@ Set in `.env`, the environment, or `config/llm.json`, with the environment winni
 | `PLAINWRIGHT_READINGS`, `PLAINWRIGHT_READINGS_FILE` | Saved readings: the mode and the file |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (default 30) |
 | `PLAINWRIGHT_LOG` | File for the step log |
+| `PLAINWRIGHT_FAILURES` | Folder for a screenshot and a trace of each step that fails |
 | `LLM_MAX_CANDIDATES` | Most candidates shown to the model for one step (default 25) |
 | `PLAINWRIGHT_BROWSER`, `PLAINWRIGHT_HEADLESS`, `PLAINWRIGHT_VIEWPORT` | Browser, window mode and size |
 
@@ -236,7 +261,12 @@ There is no default model, so nothing is billed until one is chosen.
 
 ## Conventions
 
-- One class per concern. Source code has no module-level functions.
+- One class per concern. Source code has no module-level functions, except `testing/pytest_plugin.py`,
+  because pytest needs fixtures to be functions.
+- A file is named after its class: `CandidateFinder` is in `candidate_finder.py`. A file that holds
+  a table or a family of small classes is named after what it holds, such as `verbs.py`.
+- Each package's `__init__.py` lists its files and says where to start.
+- No generators: use a plain loop and return a list. (A pytest fixture must still use `yield`.)
 - A new executor subclasses `Executor`, returns a `StepResult` subclass, raises a
   `PlainwrightError` and takes `seconds`. It is one file in `engine/executors/`. How long each
   kind of step waits by default is set in `Plainwright` only.
@@ -245,14 +275,14 @@ There is no default model, so nothing is billed until one is chosen.
 - A constant used by one class is a class attribute. One shared by several modules is a
   module-level constant.
 - Behaviour that depends on a verb is a dictionary from verb to method, not an `if` chain.
-- `tests/test_conventions.py` checks the structure rules, so they cannot drift.
+- `tests/project/test_conventions.py` checks the structure rules, so they cannot drift.
 - ARIA roles are read from Playwright's own types. The exceptions are the few roles that define
   a rule, held in `kinds.py` and as class attributes of `ScopeMarkers`.
 - No regular expressions in the snapshot parser.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's version number when its
   wording changes, so token use can be compared before and after.
-- Tests sit in the folder named after the code they test: `parser/`, `resolve/`, `executors/`, and
+- Tests sit in the folder named after the code they test: `parser/`, `resolve/`, `page/`, `executors/`, and
   `project/` for settings, usage and conventions. A regression goes with its subject.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. A request to a real model raises unless the test is a live one.

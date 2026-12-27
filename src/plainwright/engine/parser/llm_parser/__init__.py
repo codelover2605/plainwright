@@ -1,22 +1,22 @@
 """Read a sentence with a model, then check the reading in code.
 
-draft.py      the structured answer the model must give: one to three readings
-prompt.py     what the model is told, written from the verb tables
-examples.py   the worked examples in it
-tasks.py      ParsingTask: what differs between actions, conditions and extracts
-sentence.py   Sentence: what is really written in it
-checker.py    DraftChecker: checks the facts of each reading
-parser.py     LlmInstructionParser: ties them together
+llm_instruction_parser.py  LlmInstructionParser: ties the rest together. Start here
+parsing_task.py            ParsingTask: what differs between actions, conditions and extracts
+parsing_prompt.py          what the model is told, written from the verb tables
+examples.py                the worked examples in it
+draft.py                   the structured answer the model must give: one to three readings
+draft_checker.py           DraftChecker: checks the facts of each reading
+sentence.py                Sentence: what is really written in it
 """
 
-from plainwright.engine.parser.llm_parser.checker import DraftChecker
 from plainwright.engine.parser.llm_parser.draft import (
     DraftElement,
     DraftInstruction,
     DraftParseResult,
 )
-from plainwright.engine.parser.llm_parser.parser import LlmInstructionParser
-from plainwright.engine.parser.llm_parser.tasks import (
+from plainwright.engine.parser.llm_parser.draft_checker import DraftChecker
+from plainwright.engine.parser.llm_parser.llm_instruction_parser import LlmInstructionParser
+from plainwright.engine.parser.llm_parser.parsing_task import (
     ACT_PARSING,
     CONDITION_PARSING,
     EXTRACT_PARSING,

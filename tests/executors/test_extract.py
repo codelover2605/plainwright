@@ -43,11 +43,11 @@ async def test_a_browser_failure_while_reading_is_an_extract_error(
 ) -> None:
     """Like every executor, Extract raises a plainwright error, not Playwright's own."""
 
-    async def detached(self: ElementReader, node: object) -> str:
+    async def detached(self: ElementReader, node: object, target: object) -> str:
         """Fail the way Playwright does when the element has gone."""
         raise PlaywrightError("Element is not attached to the DOM")
 
-    monkeypatch.setattr(ElementReader, "value", detached)
+    monkeypatch.setattr(ElementReader, "value_of", detached)
     await open_page(browser_page, "status")
     with pytest.raises(ExtractError, match="not attached"):
         await Scripted(browser_page, reading("read", "Name")).extract().run("get Name")
@@ -56,9 +56,9 @@ async def test_a_browser_failure_while_reading_is_an_extract_error(
 async def test_the_entry_point_returns_the_value_itself(browser_page: Page) -> None:
     """Authors get the text, not a result object."""
     await browser_page.set_content('<label>Name <input value="Ada"></label>')
-    pw = Plainwright(browser_page, settings=LlmSettings(model="test"))
-    pw._extract = Scripted(browser_page, reading("read", "Name")).extract()
-    assert await pw.extract("get Name") == "Ada"
+    ui = Plainwright(browser_page, settings=LlmSettings(model="test"))
+    ui._extract = Scripted(browser_page, reading("read", "Name")).extract()
+    assert await ui.extract("get Name") == "Ada"
 
 
 @pytest.mark.parametrize(
@@ -81,3 +81,23 @@ async def test_a_label_with_no_value_beside_it_fails(browser_page: Page) -> None
     await browser_page.set_content("<div><span>Total</span></div>")
     with pytest.raises(ExtractError, match="only the label"):
         await Scripted(browser_page, reading("read", "Total")).extract().run("get the Total")
+
+
+@pytest.mark.parametrize("role", ["checkbox", "radio", "switch"])
+@pytest.mark.parametrize(("state", "value"), [("true", "checked"), ("false", "unchecked")])
+async def test_a_box_that_the_page_builds_is_read_like_a_real_one(
+    browser_page: Page, role: str, state: str, value: str
+) -> None:
+    """Its words are its name, and never its value."""
+    await browser_page.set_content(
+        f"<div role={role} aria-checked={state} tabindex=0>Dark mode</div>"
+    )
+    scripted = Scripted(browser_page, reading("read", "Dark mode"))
+    assert (await scripted.extract().run("get Dark mode")).value == value
+
+
+async def test_an_editor_may_hold_its_own_name(browser_page: Page) -> None:
+    """What is written in an editor is its value, whatever it says."""
+    await browser_page.set_content("<div contenteditable role=textbox aria-label=Notes>Notes</div>")
+    result = await Scripted(browser_page, reading("read", "Notes")).extract().run("get Notes")
+    assert result.value == "Notes"

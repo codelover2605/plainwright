@@ -9,7 +9,7 @@ from executor_helpers import reading
 from llm_helpers import scripted_model
 from plainwright import Plainwright
 from plainwright.engine.parser import ACT_PARSING, LlmInstructionParser
-from plainwright.engine.parser.readings import (
+from plainwright.engine.parser.saved_readings import (
     ReadingMode,
     ReadingSettings,
     ReadingStore,
@@ -105,13 +105,13 @@ async def test_the_entry_point_records_and_replays(browser_page: Page, tmp_path:
     """The settings reach the parsers."""
     path = tmp_path / "readings.yaml"
     await browser_page.set_content("<button onclick='window.done=1'>Save</button>")
-    pw = Plainwright(
+    ui = Plainwright(
         browser_page,
         settings=LlmSettings(model="test"),
         readings=ReadingSettings("locked", path),
     )
     with pytest.raises(ReadingError):
-        await pw.act("click Save")
+        await ui.act("click Save")
 
 
 @pytest.mark.parametrize("mode", ["off", "record", "locked"])

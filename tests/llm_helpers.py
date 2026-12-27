@@ -16,7 +16,11 @@ def accounted(sentence: str, reading: dict) -> dict:
     """
     if "asked_by" in reading:
         return {"ignored": [], **reading}
-    elements = [reading["target"] or {}, *reading.get("scopes", [])]
+    elements = [
+        reading["target"] or {},
+        reading.get("destination") or {},
+        *reading.get("scopes", []),
+    ]
     parts = [item.get(key) for item in elements for key in ("text", "control")]
     parts = [part for part in [*parts, reading.get("value")] if part]
     left = Sentence(sentence).unaccounted(parts, [], [])

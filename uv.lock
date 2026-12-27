@@ -752,6 +752,12 @@ dependencies = [
     { name = "rapidfuzz" },
 ]
 
+[package.optional-dependencies]
+pytest = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -764,10 +770,13 @@ requires-dist = [
     { name = "playwright", specifier = ">=1.65,<1.66" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "pydantic-ai-slim", extras = ["google", "openai"], specifier = ">=2.81.0,<3" },
+    { name = "pytest", marker = "extra == 'pytest'", specifier = ">=8" },
+    { name = "pytest-asyncio", marker = "extra == 'pytest'", specifier = ">=0.24" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "rapidfuzz", specifier = ">=3.14.7" },
 ]
+provides-extras = ["pytest"]
 
 [package.metadata.requires-dev]
 dev = [

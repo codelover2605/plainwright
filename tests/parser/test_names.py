@@ -5,8 +5,8 @@ from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
 from llm_helpers import accounted
-from plainwright.engine.parser.llm_parser.checker import DraftChecker
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
+from plainwright.engine.parser.llm_parser.draft_checker import DraftChecker
 from plainwright.errors import AmbiguousError, InstructionError, NotFoundError
 
 

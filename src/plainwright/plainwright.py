@@ -12,7 +12,8 @@ from plainwright.engine.executors.act import Act, ActResult
 from plainwright.engine.executors.assertion import Assert, AssertResult
 from plainwright.engine.executors.conditions import ConditionJudge
 from plainwright.engine.executors.extract import Extract
-from plainwright.engine.executors.step_log import StepLog
+from plainwright.engine.executors.shared.failure_recorder import FailureRecorder
+from plainwright.engine.executors.shared.step_log import StepLog
 from plainwright.engine.executors.wait import Wait, WaitResult
 from plainwright.engine.page import ActionPerformer, ElementReader, PageElements
 from plainwright.engine.parser import (
@@ -23,7 +24,11 @@ from plainwright.engine.parser import (
     LlmInstructionParser,
     ParsingTask,
 )
-from plainwright.engine.parser.readings import ReadingSettings, ReadingStore, SavedReadingParser
+from plainwright.engine.parser.saved_readings import (
+    ReadingSettings,
+    ReadingStore,
+    SavedReadingParser,
+)
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.choose import CandidateChooser
 from plainwright.engine.resolve.snapshot import SnapshotCapturer
@@ -36,13 +41,13 @@ class Plainwright:
 
     ::
 
-        pw = Plainwright(page)
-        await pw.act("type Ada into the First Name field within Individual 1")
-        await pw.act("click the Save button")
-        await pw.wait("Saved is displayed")
-        await pw.expect("First Name within Individual 1 is Ada")
-        name = await pw.extract("get the First Name within Individual 1")
-        print(pw.usage.summary())
+        ui = Plainwright(page)
+        await ui.act("type Ada into the First Name field within Individual 1")
+        await ui.act("click the Save button")
+        await ui.wait("Saved is displayed")
+        await ui.expect("First Name within Individual 1 is Ada")
+        name = await ui.extract("get the First Name within Individual 1")
+        print(ui.usage.summary())
 
     Every step takes a sentence, and optionally ``seconds``, ``values`` and ``index``. When
     several elements match, ``index=2`` means the second in page order and ``index=-1`` the
@@ -53,6 +58,8 @@ class Plainwright:
     environment), and a missing API key fails here, not in the middle of a run.
     """
 
+    # The page the steps run on.
+    _page: Page
     # Runs act steps.
     _act: Act
     # Runs wait steps.
@@ -75,6 +82,7 @@ class Plainwright:
         extract_seconds: float = 5.0,
         action_timeout_ms: int = 5000,
         log_path: Path | str | None = None,
+        failures_path: Path | str | None = None,
         readings: ReadingSettings | None = None,
     ) -> None:
         """Run steps on ``page``.
@@ -83,8 +91,11 @@ class Plainwright:
         of step keeps looking at the page before it fails, and ``action_timeout_ms`` how long
         Playwright may wait for an element to become ready for an action. ``log_path``, or the
         ``PLAINWRIGHT_LOG`` variable, names a file that gets one line of JSON per step.
+        ``failures_path``, or ``PLAINWRIGHT_FAILURES``, names a folder that gets a screenshot and
+        a Playwright trace for each step that fails.
         ``readings`` says whether sentences are read once and saved.
         """
+        self._page = page
         settings = settings or LlmSettings.load()
         self._ledger = UsageLedger()
         chooser = CandidateChooser.from_settings(settings, ledger=self._ledger)
@@ -106,10 +117,17 @@ class Plainwright:
         self._extract = Extract(extract_parser, resolver, reader, seconds=extract_seconds)
 
         path = log_path or os.environ.get("PLAINWRIGHT_LOG")
-        if path:
-            log = StepLog(path, self._ledger)
-            for executor in (self._act, self._wait, self._assert, self._extract):
-                executor.log = log
+        folder = failures_path or os.environ.get("PLAINWRIGHT_FAILURES")
+        log = StepLog(path, self._ledger) if path else None
+        failures = FailureRecorder(page, folder) if folder else None
+        for executor in (self._act, self._wait, self._assert, self._extract):
+            executor.log = log
+            executor.failures = failures
+
+    @property
+    def page(self) -> Page:
+        """The Playwright page, for what a sentence cannot do."""
+        return self._page
 
     @property
     def usage(self) -> UsageLedger:
@@ -124,12 +142,12 @@ class Plainwright:
         values: Mapping[str, str] | None = None,
         index: int | None = None,
     ) -> ActResult:
-        """Do what the sentence says: click, type into, select from, check or clear an element.
+        """Do what the sentence says. ``ACTS`` in ``verbs.py`` lists what can be done.
 
         ``values`` fills placeholders, keeping secrets from the model and the log. Every step
         takes it::
 
-            await pw.act("type {pw} into Password", values={"pw": password})
+            await ui.act("type {pw} into Password", values={"pw": password})
         """
         return await self._act.run(sentence, seconds=seconds, values=values, index=index)
 

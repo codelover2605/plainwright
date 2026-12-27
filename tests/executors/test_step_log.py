@@ -8,7 +8,7 @@ import pytest
 from playwright.async_api import Page
 
 from executor_helpers import Scripted, reading
-from plainwright.engine.executors.step_log import StepLog
+from plainwright.engine.executors.shared.step_log import StepLog
 from plainwright.errors import AssertionFailedError
 from plainwright.usage import UsageLedger
 

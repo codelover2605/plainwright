@@ -285,9 +285,9 @@ async def test_more_than_three_readings_is_not_accepted() -> None:
 
 async def test_a_verb_that_does_not_exist_is_an_instruction_error() -> None:
     """The schema only allows the supported actions."""
-    model, _ = scripted_model({"readings": [{"action": "hover", "target": {"text": "Save"}}]})
+    model, _ = scripted_model({"readings": [{"action": "juggle", "target": {"text": "Save"}}]})
     with pytest.raises(InstructionError):
-        await LlmInstructionParser(model, retries=1).parse('Hover over "Save"')
+        await LlmInstructionParser(model, retries=1).parse('Juggle "Save"')
 
 
 async def test_a_blank_instruction_never_calls_the_model() -> None:

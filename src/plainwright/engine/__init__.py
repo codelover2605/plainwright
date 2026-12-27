@@ -1,7 +1,7 @@
-"""The engine behind the steps.
+"""The engine behind the steps. A step goes through these packages in this order.
 
-parser/      read a sentence into an Instruction
+executors/   Act, Wait, Assert and Extract: one step from sentence to result
+parser/      read the sentence into an Instruction
 resolve/     find what it means on the live page
-page/        read from live elements
-executors/   Act, Wait, Assert and Extract
+page/        act on live elements and read from them
 """

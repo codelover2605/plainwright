@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from plainwright.engine.parser.llm_parser.draft import (
+    DraftAct,
     DraftCondition,
     DraftElement,
     DraftInstruction,
@@ -183,14 +184,50 @@ ACT_EXAMPLES = (
         ),
     ),
     Example(
-        "hover over Save",
+        "drag the Invoices card from Inbox onto the Archive column",
+        (
+            DraftAct(
+                asked_by=["drag", "onto"],
+                action="drag",
+                target=DraftElement(text="Invoices", control="card"),
+                scopes=[DraftElement(text="Inbox")],
+                destination=DraftElement(text="Archive", control="column"),
+                ignored=["the", "from"],
+            ),
+        ),
+    ),
+    Example(
+        "hit the down arrow in the City box",
         (
             DraftInstruction(
-                asked_by=["hover", "over"],
-                action="unsupported",
+                asked_by=["hit"],
+                action="press",
+                target=DraftElement(text="City", control="box"),
+                value="down arrow",
+                ignored=["the", "in"],
+            ),
+        ),
+    ),
+    Example(
+        "scroll down to the Contact section",
+        (
+            DraftInstruction(
+                asked_by=["scroll", "to"],
+                action="scroll_to",
+                target=DraftElement(text="Contact", control="section"),
+                ignored=["down", "the"],
+            ),
+        ),
+    ),
+    Example(
+        "scroll all the way down to the bottom",
+        (
+            DraftInstruction(
+                asked_by=["scroll"],
+                action="scroll",
                 target=None,
-                ignored=["Save"],
-                reason="hovering is not supported.",
+                value="bottom",
+                ignored=["all", "the", "way", "down", "to"],
             ),
         ),
     ),

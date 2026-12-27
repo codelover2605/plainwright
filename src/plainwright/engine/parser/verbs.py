@@ -19,10 +19,36 @@ class Verb:
     meaning: str
     # True when it needs a value: the text to type, the option, or what is expected.
     takes_value: bool = False
+    # Whether it is done to an element. "none" is for what is done to the whole page.
+    target: Literal["needed", "optional", "none"] = "needed"
+    # True when it also needs a second element, to end on.
+    takes_destination: bool = False
+    # True when it can be done to plain text, and not only to a control.
+    works_on_text: bool = False
 
 
-# The verbs that act on an element.
-ActVerb = Literal["click", "type", "select", "check", "uncheck", "clear"]
+# The verbs that act on an element or on the page.
+ActVerb = Literal[
+    "click",
+    "double_click",
+    "right_click",
+    "hover",
+    "drag",
+    "type",
+    "append",
+    "clear",
+    "press",
+    "select",
+    "check",
+    "uncheck",
+    "upload",
+    "scroll_to",
+    "scroll",
+    "navigate",
+    "reload",
+    "go_back",
+    "go_forward",
+]
 
 # What a wait or an assert can ask of an element.
 CheckVerb = Literal[
@@ -48,13 +74,45 @@ Unsupported = Literal["unsupported"]
 
 ACTS: dict[str, Verb] = {
     "click": Verb("press, open or follow something: a button, link, tab, menu item or card"),
+    "double_click": Verb("click something twice, quickly", works_on_text=True),
+    "right_click": Verb(
+        "click something with the right button, to open its context menu", works_on_text=True
+    ),
+    "hover": Verb("leave the mouse pointer over something", works_on_text=True),
+    "drag": Verb(
+        "drag the target and drop it on the destination",
+        takes_destination=True,
+        works_on_text=True,
+    ),
     "type": Verb("replace what is in a field with the given text", takes_value=True),
+    "append": Verb("add the given text to the end of what a field holds", takes_value=True),
+    "clear": Verb("leave a field with nothing in it"),
+    "press": Verb(
+        "press the given key of the keyboard, such as Enter or Ctrl+S. The target is the element "
+        "it is pressed in, or null when none is named",
+        takes_value=True,
+        target="optional",
+    ),
     "select": Verb("choose the given option from a list or dropdown", takes_value=True),
     "check": Verb(
         "leave a checkbox, radio button or switch turned on, as when agreeing to something"
     ),
     "uncheck": Verb("leave a checkbox or switch turned off"),
-    "clear": Verb("leave a field with nothing in it"),
+    "upload": Verb("give the file at the given path to a file field or button", takes_value=True),
+    "scroll_to": Verb("scroll until the target can be seen", works_on_text=True),
+    "scroll": Verb(
+        "scroll the page itself: the value is the word up, down, top or bottom",
+        takes_value=True,
+        target="none",
+    ),
+    "navigate": Verb(
+        "open the given web address, such as https://example.com or /login",
+        takes_value=True,
+        target="none",
+    ),
+    "reload": Verb("load the whole page again", target="none"),
+    "go_back": Verb("return to the previous page of the browser's history", target="none"),
+    "go_forward": Verb("undo going back in the browser's history", target="none"),
 }
 
 CONDITIONS: dict[str, Verb] = {
@@ -80,7 +138,5 @@ ACT_VERBS: tuple[str, ...] = get_args(ActVerb)
 # Conditions about whether something is on the page. They need no single element.
 PRESENCE_VERBS: frozenset[str] = frozenset({"visible", "hidden"})
 
-# Verbs that need a value.
-VERBS_WITH_VALUE: frozenset[str] = frozenset(
-    name for name, verb in {**ACTS, **CONDITIONS}.items() if verb.takes_value
-)
+# Every verb there is.
+VERBS: dict[str, Verb] = {**ACTS, **CONDITIONS, **READS}
