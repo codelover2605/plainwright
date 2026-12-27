@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 from typing import Any, Generic, Literal, TypeVar
 
 from plainwright.engine.cache import Caller, SentenceCache, StepCache
@@ -114,7 +114,7 @@ class Executor(ABC, Generic[Result]):
             # Includes a cancelled step, which must not be logged as a success.
             failure = error
             if parsed and result is None:
-                self._explain(error, parsed, cached)
+                self._explain(error, parsed, cached, placeholders.hide)
             # A cancelled step must stop now, so nothing is saved for it.
             if self.failures and isinstance(error, Exception):
                 await self.failures.save(sentence, error)
@@ -144,9 +144,20 @@ class Executor(ABC, Generic[Result]):
         }
 
     @staticmethod
-    def _explain(error: BaseException, parsed: ParseResult, cached: StepCache | None) -> None:
+    def _explain(
+        error: BaseException,
+        parsed: ParseResult,
+        cached: StepCache | None,
+        hide: Callable[[str], str],
+    ) -> None:
         """Add how the sentence was understood, so the author can tell whether that is at fault."""
         error.add_note(f"Understood as: {parsed.best.described}")
+        if cached and cached.new_name:
+            name = replace(cached.new_name, text=hide(cached.new_name.text))
+            error.add_note(
+                "Nothing on the page has that name, so the model was asked what is meant. It "
+                f"found {name.described}, which is not saved."
+            )
         if cached and cached.saved_in:
             error.add_note(f"That is saved in {cached.saved_in}. Delete the entry if it is wrong.")
 

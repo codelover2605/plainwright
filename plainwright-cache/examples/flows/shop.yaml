@@ -1,163 +1,36 @@
 # How each sentence was understood. Review changes like code.
 # Delete an entry to have the model asked again.
-- kind: act
-  sentence: click the 'View details for {product}' button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: View details for {product}
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the Add to cart button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Add to cart
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the Back to products button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Back to products
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the Continue button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Continue
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the Login button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Login
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: open https://www.saucedemo.com
-  readings:
-  - asked_by:
-    - open
-    action: navigate
-    value: https://www.saucedemo.com
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: type {first} into the First Name field
-  readings:
-  - asked_by:
-    - type
-    action: type
-    target:
-      text: First Name
-      control: field
-    value: '{first}'
-    ignored:
-    - into
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: type {last} into the Last Name field
-  readings:
-  - asked_by:
-    - type
-    action: type
-    target:
-      text: Last Name
-      control: field
-    value: '{last}'
-    ignored:
-    - into
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: type {password} into the Password field
-  readings:
-  - asked_by:
-    - type
-    action: type
-    target:
-      text: Password
-      control: field
-    value: '{password}'
-    ignored:
-    - into
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: type {postcode} into the Zip/Postal Code field
-  readings:
-  - asked_by:
-    - type
-    action: type
-    target:
-      text: Zip/Postal Code
-      control: field
-    value: '{postcode}'
-    ignored:
-    - into
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: type {username} into the Username field
-  readings:
-  - asked_by:
-    - type
-    action: type
-    target:
-      text: Username
-      control: field
-    value: '{username}'
-    ignored:
-    - into
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
+
+- act: click the 'View details for {product}' button
+  means: click button "View details for {product}"
+
+- act: click the Add to cart button
+  means: click button "Add to cart"
+
+- act: click the Back to products button
+  means: click button "Back to products"
+
+- act: click the Continue button
+  means: click button "Continue"
+
+- act: click the Login button
+  means: click button "Login"
+
+- act: open https://www.saucedemo.com
+  means: navigate "https://www.saucedemo.com"
+
+- act: type {first} into the First Name field
+  means: type "{first}" in field "First Name"
+
+- act: type {last} into the Last Name field
+  means: type "{last}" in field "Last Name"
+
+- act: type {password} into the Password field
+  means: type "{password}" in field "Password"
+
+- act: type {postcode} into the Postcode field
+  means: type "{postcode}" in field "Postcode"
+  found as: field "Zip/Postal Code"
+
+- act: type {username} into the Username field
+  means: type "{username}" in field "Username"

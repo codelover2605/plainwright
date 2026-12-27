@@ -65,6 +65,18 @@ class CandidateFinder:
         )
         return result
 
+    def find_other_names(self, instruction: Instruction) -> FoundCandidates:
+        """The controls inside every scope that could be the target under another name.
+
+        Empty when the author's words are on the page after all, or a scope is not.
+        """
+        result = FoundCandidates()
+        targets = TargetFinder(self._tree, instruction.target, result.trace, include_text=False)
+        scopes = ScopeFinder(self._tree, instruction.scopes, result.trace)
+        placed = self._inside_every_scope(targets.others(), scopes, result.trace)
+        result.groups = self._grouped(placed)
+        return result
+
     def within_scopes(self, nodes: list[Node], instruction: Instruction) -> tuple[list[Node], str]:
         """The nodes inside every scope, and the first scope that is not on the page."""
         scopes = ScopeFinder(self._tree, instruction.scopes, [])

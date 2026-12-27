@@ -41,6 +41,18 @@ await ui.expect("'Checkout: Overview' is displayed")
 
 Without the quotes, that can be read as "Overview" within "Checkout".
 
+**When the page uses another name.** "Postcode" may be "Zip code" on the page. The first time you run an
+`act` step whose words are nowhere on the page, the model is asked whether one of the controls is the same
+thing. If so, the step goes on, and a warning says which control it was. Its name is saved in
+[the cache](running-tests.md#the-cache) as `found as`: **check that it is right**, as you would any other
+change.
+
+- This happens only on your machine. In CI, a name that is not saved fails the step.
+- Checks, waits and `extract` need the page's own words. Something they cannot find may be a fault.
+- So do scopes, a drag, and a step with `index=`.
+- The model sees the names of the controls that could be meant, up to 100. Use made-up data if those could be
+  personal.
+
 ### Kinds
 
 "the Save button" prefers a real button, then anything clickable called Save. A `div` or `span` that the

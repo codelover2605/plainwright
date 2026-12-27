@@ -37,8 +37,12 @@ async def add_to_cart(ui: Plainwright, product: str) -> None:
 
 
 async def enter_customer(ui: Plainwright, first: str, last: str, postcode: str) -> None:
-    """Fill in who the order is for, and continue."""
+    """Fill in who the order is for, and continue.
+
+    The page says "Zip/Postal Code". That was found when the step was first run, and is saved in
+    the cache as "found as".
+    """
     await ui.act("type {first} into the First Name field", values={"first": first})
     await ui.act("type {last} into the Last Name field", values={"last": last})
-    await ui.act("type {postcode} into the Zip/Postal Code field", values={"postcode": postcode})
+    await ui.act("type {postcode} into the Postcode field", values={"postcode": postcode})
     await ui.act("click the Continue button")

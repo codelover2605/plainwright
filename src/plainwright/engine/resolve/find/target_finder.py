@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from plainwright.engine.parser import Element, Kind
 from plainwright.engine.resolve.find.candidate import Candidate
-from plainwright.engine.resolve.find.text_matcher import TextMatcher
+from plainwright.engine.resolve.find.text_matcher import TextMatcher, Tier
 from plainwright.engine.resolve.snapshot import Node, SnapshotTree
 
 
@@ -26,6 +26,11 @@ class TargetFinder:
         "radiogroup", "region", "row", "rowgroup", "table", "tablist", "tabpanel", "toolbar",
         "tree",
     )  # fmt: skip
+
+    # Roles whose words, when there is no name, are the value.
+    _FIELDS = ("combobox", "searchbox", "spinbutton", "textbox")
+    # A longer label is a whole card or paragraph, and no name.
+    _LONGEST_NAME = 80
 
     # The snapshot being searched.
     _tree: SnapshotTree
@@ -71,6 +76,31 @@ class TargetFinder:
         )
         return innermost
 
+    def others(self) -> list[Candidate]:
+        """Every control that could be the target under another name, in page order.
+
+        None when the author's words are anywhere on the page: what is meant is then there, and
+        something else must not stand in for it.
+        """
+        nodes = self._tree.nodes
+        if any(self._matcher.match(node.label) is not None for node in nodes):
+            return []
+        possible = [
+            candidate
+            for node in nodes
+            if self._has_usable_name(node) and (candidate := self._fitting(node, Tier.FRAGMENT))
+        ]
+        # A wrapper with the same name is the same thing.
+        return [
+            candidate
+            for candidate in possible
+            if not any(
+                candidate.node.is_ancestor_of(other.node)
+                and candidate.node.label == other.node.label
+                for other in possible
+            )
+        ]
+
     def missing(self) -> str:
         """What to say was not found, once ``find`` has come back empty."""
         name = self._target.text
@@ -104,8 +134,10 @@ class TargetFinder:
         if not (self._can_be_read(node) if self._include_text else node.can_be_target):
             return None
         tier = self._matcher.match(node.label)
-        if tier is None:
-            return None
+        return None if tier is None else self._fitting(node, tier)
+
+    def _fitting(self, node: Node, tier: Tier) -> Candidate | None:
+        """The node as a candidate, or None when it is not the kind of thing that is meant."""
         kind = self._kind
         if kind and not kind.fits(node.role, node.is_clickable, acting=not self._include_text):
             self._trace.append(f"[dropped] {node!r} is not a {self._target.control}")
@@ -116,6 +148,15 @@ class TargetFinder:
             self._held_by = node.role
             return None
         return Candidate(node, tier, kind is None or node.role in kind.roles)
+
+    def _has_usable_name(self, node: Node) -> bool:
+        """True when the node is a control with a name to be found by again.
+
+        A field with no name is left out, because the words on it are what somebody typed.
+        """
+        if not node.can_be_target or not node.label or len(node.label) > self._LONGEST_NAME:
+            return False
+        return bool(node.name) or node.role not in self._FIELDS
 
     @staticmethod
     def _innermost(matches: list[Candidate]) -> list[Candidate]:

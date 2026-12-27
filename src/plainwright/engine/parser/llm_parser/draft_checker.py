@@ -41,16 +41,23 @@ class DraftChecker:
 
     def check(self, raw: str, drafts: DraftParseResult) -> ParseResult:
         """The valid readings, best first. Raises ``InstructionError`` if none is valid."""
-        kept, rejected = self._split_valid(raw, drafts)
-        instructions = dict.fromkeys(instruction for _, instruction in kept)
-        return ParseResult(tuple(instructions), tuple(rejected))
-
-    def valid_drafts(self, raw: str, drafts: DraftParseResult) -> list[DraftInstruction]:
-        """The drafts that pass, best first, to be saved. Raises as ``check`` does."""
-        return [draft for draft, _ in self._split_valid(raw, drafts)[0]]
+        self._refuse_unsupported(raw, drafts)
+        kept: list[Instruction] = []
+        rejected: list[str] = []
+        for number, draft in enumerate(drafts.readings, start=1):
+            try:
+                kept.append(self._instruction(raw, draft, is_new=True))
+            except InstructionError as error:
+                rejected.extend(f"reading {number}: {problem}" for problem in error.problems)
+        if not kept:
+            raise InstructionError(raw, rejected)
+        return ParseResult(tuple(dict.fromkeys(kept)), tuple(rejected))
 
     def check_saved(self, raw: str, drafts: DraftParseResult) -> ParseResult:
-        """Saved readings as instructions. Their words were accounted for when they were new."""
+        """Saved readings as instructions. Their words were accounted for when they were new.
+
+        What is saved does not list the words that are in no part, so they are worked out here.
+        """
         self._refuse_unsupported(raw, drafts)
         return ParseResult(
             tuple(self._instruction(raw, draft, is_new=False) for draft in drafts.readings)
@@ -62,22 +69,6 @@ class DraftChecker:
         best = drafts.readings[0]
         if best.action == "unsupported":
             raise InstructionError(raw, [f"not supported: {best.reason or 'no action does this.'}"])
-
-    def _split_valid(
-        self, raw: str, drafts: DraftParseResult
-    ) -> tuple[list[tuple[DraftInstruction, Instruction]], list[str]]:
-        """The drafts that pass, each with its instruction, and what is wrong with the rest."""
-        self._refuse_unsupported(raw, drafts)
-        kept: list[tuple[DraftInstruction, Instruction]] = []
-        rejected: list[str] = []
-        for number, draft in enumerate(drafts.readings, start=1):
-            try:
-                kept.append((draft, self._instruction(raw, draft, is_new=True)))
-            except InstructionError as error:
-                rejected.extend(f"reading {number}: {problem}" for problem in error.problems)
-        if not kept:
-            raise InstructionError(raw, rejected)
-        return kept, rejected
 
     def _instruction(self, raw: str, draft: DraftInstruction, *, is_new: bool) -> Instruction:
         """One reading as an instruction. Raises ``InstructionError`` listing every problem."""
@@ -100,6 +91,10 @@ class DraftChecker:
             problems += self._word_problems(draft, elements, sentence)
         if problems:
             raise InstructionError(raw, problems)
+        asked_by = draft.asked_by
+        if not is_new:
+            asked_by = sentence.left_out(self._texts(draft, elements))
+            ignored = [text for text in asked_by if " " not in text]
         parts = [self._element(element) for element in elements]
         return Instruction(
             action=draft.action,
@@ -108,7 +103,7 @@ class DraftChecker:
             scopes=tuple(parts[len(parts) - len(draft.scopes) :]),
             value=draft.value,
             source=raw,
-            asked_by=tuple(draft.asked_by),
+            asked_by=tuple(asked_by),
             ignored=tuple(ignored),
         )
 
@@ -201,9 +196,7 @@ class DraftChecker:
         invented = sentence.unwritten([*draft.asked_by, *draft.ignored])
         if invented:
             problems.append(f"{' '.join(invented)!r} is not wording from the instruction.")
-        parts = [element.text for element in elements]
-        parts += [element.control for element in elements if element.control]
-        parts += [draft.value] if draft.value else []
+        parts = DraftChecker._texts(draft, elements)
         missing = sentence.unaccounted(parts, draft.asked_by, draft.ignored)
         if missing:
             problems.append(
@@ -212,6 +205,13 @@ class DraftChecker:
                 "do and no action allows for them, answer unsupported."
             )
         return problems
+
+    @staticmethod
+    def _texts(draft: DraftInstruction, elements: list[DraftElement]) -> list[str]:
+        """Every name, kind and value of a reading."""
+        texts = [element.text for element in elements]
+        texts += [element.control for element in elements if element.control]
+        return texts + ([draft.value] if draft.value else [])
 
     @classmethod
     def _clean(cls, element: DraftElement) -> DraftElement:

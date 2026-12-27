@@ -61,7 +61,8 @@ class Placeholders:
             )
             for instruction in parsed.instructions
         )
-        return replace(parsed, instructions=readings)
+        names = tuple(self._element(name) for name in parsed.found_as)
+        return replace(parsed, instructions=readings, found_as=names)
 
     def fill_value(self, instruction: Instruction) -> Instruction:
         """The instruction with its value filled. Do this only where no model will see it."""
@@ -82,4 +83,4 @@ class Placeholders:
 
     def _fill(self, text: str) -> str:
         """The text with every placeholder replaced by its value."""
-        return self._PATTERN.sub(lambda match: self._values[match[1]], text)
+        return self._PATTERN.sub(lambda match: self._values.get(match[1], match[0]), text)

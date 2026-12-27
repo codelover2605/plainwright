@@ -61,9 +61,16 @@ class Act(Executor[ActResult]):
         best, seconds, choices = parsed.best, options.seconds, options.choices
         if best.destination is None:
             named = tuple(item for item in parsed.instructions if item.target)
-            return await self._resolver.find_element(
-                replace(parsed, instructions=named), seconds, index=options.index, choices=choices
-            ), None
+            # Only here may the page's name differ from the author's. In a check or an extract, an
+            # element that is not there may be the fault that the test is looking for.
+            outcome = await self._resolver.find_element(
+                replace(parsed, instructions=named),
+                seconds,
+                index=options.index,
+                choices=choices,
+                may_ask_for_name=True,
+            )
+            return outcome, None
         # The target is found last, from the newest look at the page. A ref keeps its element
         # from one look to the next, and one that has gone is an error.
         started = time.monotonic()

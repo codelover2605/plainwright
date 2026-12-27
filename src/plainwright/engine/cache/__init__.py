@@ -4,6 +4,7 @@ sentence_cache.py  SentenceCache: opens the cache for one step. Start here
 step_cache.py      StepCache: what one step takes from the cache, and saves once it passes
 cache_folder.py    CacheFolder: one cache file for each file that sentences are written in
 cache_file.py      CacheFile: reads and writes one of them
+entry_layout.py    EntryLayout: how an entry is written in the file
 cache_entry.py     CacheEntry and SavedChoice: what is saved for one sentence
 caller.py          Caller: the line of the test or flow that a sentence is written on
 cache_settings.py  CacheSettings: the mode and the folder

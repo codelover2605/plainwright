@@ -1,8 +1,10 @@
-"""The interface to choices kept from earlier runs."""
+"""The interface to what is kept from earlier runs about the page."""
 
 from __future__ import annotations
 
 from typing import Protocol
+
+from plainwright.engine.parser import Element
 
 
 class SavedChoices(Protocol):
@@ -21,4 +23,12 @@ class SavedChoices(Protocol):
 
     def keep(self, shown: str, candidate: str, element: str) -> None:
         """Note a choice to be saved if the step passes. ``element`` describes it to a person."""
+        ...
+
+    def may_ask_for_name(self) -> bool:
+        """True when the model may be asked what the page calls a target it cannot find."""
+        ...
+
+    def keep_name(self, name: Element) -> None:
+        """Note the page's name for the target, such as ``field "Postal code"``."""
         ...

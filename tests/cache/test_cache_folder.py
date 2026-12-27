@@ -39,7 +39,7 @@ def test_code_from_elsewhere_is_saved_by_its_import_name(
 def test_a_sentence_is_found_in_any_file(tmp_path: Path) -> None:
     """For when a flow has moved."""
     folder = CacheFolder("cache")
-    entry = CacheEntry("act", "click Save", [], "m", 1)
+    entry = CacheEntry("act", "click Save", ('click "Save"',))
     assert folder.find("act", "click Save") is None
     folder.file_for(written_in(tmp_path / "a.py")).add(entry)
     assert folder.find("act", "click Save") == entry

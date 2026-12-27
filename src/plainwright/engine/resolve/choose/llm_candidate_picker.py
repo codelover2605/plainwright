@@ -8,7 +8,7 @@ from pydantic_ai.models import Model
 
 from plainwright.engine.resolve.choose.offer import Offer
 from plainwright.engine.resolve.choose.pick import Pick
-from plainwright.engine.resolve.choose.picking_prompt import PICK_INSTRUCTIONS, PROMPT_VERSION
+from plainwright.engine.resolve.choose.picking_task import PICKING, PickingTask
 from plainwright.errors import ChoiceError, ModelAnswerError
 from plainwright.llm import LlmRunner, LlmSettings
 from plainwright.usage import UsageLedger
@@ -47,17 +47,21 @@ class LlmCandidatePicker:
         self,
         model: Model | str | None,
         *,
+        task: PickingTask = PICKING,
         retries: int = 1,
         timeout: float = 30.0,
         ledger: UsageLedger | None = None,
     ) -> None:
-        """Use ``model``: a "provider:name" string or a Pydantic AI model object."""
+        """Use ``model``: a "provider:name" string or a Pydantic AI model object.
+
+        ``task`` is the question it is asked.
+        """
         self._runner = LlmRunner(
-            stage="pick",
-            prompt_version=PROMPT_VERSION,
+            stage=task.stage,
+            prompt_version=task.prompt_version,
             model=model,
             output_type=_Choice,
-            instructions=PICK_INSTRUCTIONS,
+            instructions=task.instructions,
             deps_type=Offer,
             check=self._check_offered,
             retries=retries,
@@ -67,11 +71,16 @@ class LlmCandidatePicker:
 
     @classmethod
     def from_settings(
-        cls, settings: LlmSettings, *, ledger: UsageLedger | None = None
+        cls,
+        settings: LlmSettings,
+        *,
+        task: PickingTask = PICKING,
+        ledger: UsageLedger | None = None,
     ) -> LlmCandidatePicker:
         """Build a picker for the configured model."""
         return cls(
             settings.model,
+            task=task,
             retries=settings.retries,
             timeout=settings.timeout_seconds,
             ledger=ledger,

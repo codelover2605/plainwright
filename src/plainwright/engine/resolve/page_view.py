@@ -51,6 +51,11 @@ class PageView:
             )
         return self._finder.find_candidates(instruction, include_text=include_text)
 
+    async def ask_for_name(self, instruction: Instruction) -> str | None:
+        """The page's own name for a target it does not call by the author's words, or None."""
+        found = self._finder.find_other_names(instruction)
+        return await self._chooser.ask_for_name(instruction, found)
+
     def within_scopes(self, nodes: list[Node], instruction: Instruction) -> tuple[list[Node], str]:
         """The nodes inside every scope, and the first scope that is not on the page."""
         return self._finder.within_scopes(nodes, instruction)

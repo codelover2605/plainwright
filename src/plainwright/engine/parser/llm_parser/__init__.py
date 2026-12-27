@@ -6,6 +6,7 @@ parsing_prompt.py          what the model is told, written from the verb tables
 examples.py                the worked examples in it
 draft.py                   the structured answer the model must give: one to three readings
 draft_checker.py           DraftChecker: checks the facts of each reading
+meaning_reader.py          MeaningReader: reads back the line that the cache saves
 sentence.py                Sentence: what is really written in it
 """
 

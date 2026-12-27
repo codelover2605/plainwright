@@ -1,138 +1,32 @@
 # How each sentence was understood. Review changes like code.
 # Delete an entry to have the model asked again.
-- kind: act
-  sentence: click the 'Cart, 1 items' button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Cart, 1 items
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the 'Cart, 2 items' button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Cart, 2 items
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the Continue Shopping button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Continue Shopping
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: act
-  sentence: click the Remove button
-  readings:
-  - asked_by:
-    - click
-    action: click
-    target:
-      text: Remove
-      control: button
-    ignored:
-    - the
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 12
-- kind: condition
-  sentence: Products is displayed
-  readings:
-  - asked_by:
-    - is
-    - displayed
-    action: visible
-    target:
-      text: Products
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 8
-- kind: condition
-  sentence: Sauce Labs Backpack is displayed
-  readings:
-  - asked_by:
-    - is
-    - displayed
-    action: visible
-    target:
-      text: Sauce Labs Backpack
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 8
-- kind: condition
-  sentence: Sauce Labs Backpack is not displayed
-  readings:
-  - asked_by:
-    - is
-    - not
-    - displayed
-    action: hidden
-    target:
-      text: Sauce Labs Backpack
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 8
-- kind: condition
-  sentence: Sauce Labs Bike Light is displayed
-  readings:
-  - asked_by:
-    - is
-    - displayed
-    action: visible
-    target:
-      text: Sauce Labs Bike Light
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 8
-- kind: condition
-  sentence: Sauce Labs Onesie is not displayed
-  readings:
-  - asked_by:
-    - is
-    - not
-    - displayed
-    action: hidden
-    target:
-      text: Sauce Labs Onesie
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 8
-- kind: condition
-  sentence: Your Cart is displayed
-  readings:
-  - asked_by:
-    - is
-    - displayed
-    action: visible
-    target:
-      text: Your Cart
-    ignored: []
-  recorded:
-    model: openai:gpt-6-luna
-    prompt: 8
+
+- act: click the 'Cart, 1 items' button
+  means: click button "Cart, 1 items"
+
+- act: click the 'Cart, 2 items' button
+  means: click button "Cart, 2 items"
+
+- act: click the Continue Shopping button
+  means: click button "Continue Shopping"
+
+- act: click the Remove button
+  means: click button "Remove"
+
+- condition: Products is displayed
+  means: visible "Products"
+
+- condition: Sauce Labs Backpack is displayed
+  means: visible "Sauce Labs Backpack"
+
+- condition: Sauce Labs Backpack is not displayed
+  means: hidden "Sauce Labs Backpack"
+
+- condition: Sauce Labs Bike Light is displayed
+  means: visible "Sauce Labs Bike Light"
+
+- condition: Sauce Labs Onesie is not displayed
+  means: hidden "Sauce Labs Onesie"
+
+- condition: Your Cart is displayed
+  means: visible "Your Cart"

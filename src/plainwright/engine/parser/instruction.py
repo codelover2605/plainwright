@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -21,8 +22,10 @@ class Element:
 
     @property
     def described(self) -> str:
-        """The element for a message, such as ``button "Save"``."""
-        return f'{self.control} "{self.text}"' if self.control else f'"{self.text}"'
+        """The element in words, such as ``button "Save"``. ``MeaningReader`` reads it back."""
+        kind = f"{self.control} " if self.control else ""
+        part = " (part of the name)" if self.partial else ""
+        return kind + json.dumps(self.text, ensure_ascii=False) + part
 
 
 @dataclass(frozen=True)
@@ -43,23 +46,28 @@ class Instruction:
     # The sentence the author wrote, so a later stage can read the intent as worded. It is left
     # out of comparisons: two readings with the same parts are the same instruction.
     source: str = field(default="", compare=False)
-    # The words the model took as asking for the action.
+    # The words that ask for the action. For a saved reading, which does not say, every phrase
+    # that is in no other part.
     asked_by: tuple[str, ...] = field(default=(), compare=False)
-    # The words the model says change nothing.
+    # The words that change nothing. For a saved reading, every word that is in no other part.
     ignored: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def described(self) -> str:
-        """The instruction for a message, such as ``has value "Paid", for "Status"``."""
+        """The instruction in words, such as ``has value "Paid" in "Status"``.
+
+        Errors show it and the cache saves it. ``MeaningReader`` reads it back.
+        """
         text = self.action.replace("_", " ")
         if self.value is not None:
-            text += f' "{self.value}"'
+            text += f" {json.dumps(self.value, ensure_ascii=False)}"
         if self.target:
-            text += f", for {self.target.described}"
+            text += " in " if self.value is not None else " "
+            text += self.target.described
         if self.destination:
-            text += f", ending on {self.destination.described}"
+            text += f" to {self.destination.described}"
         for scope in self.scopes:
-            text += f", within {scope.described}"
+            text += f" within {scope.described}"
         return text
 
 
@@ -77,6 +85,8 @@ class ParseResult:
     instructions: tuple[Instruction, ...]
     # Why any reading the model offered was rejected, for the step trace.
     rejected: tuple[str, ...] = ()
+    # What the page has called the best reading's target, when it did not use the author's words.
+    found_as: tuple[Element, ...] = ()
 
     @property
     def best(self) -> Instruction:
