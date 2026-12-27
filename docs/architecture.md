@@ -266,6 +266,8 @@ There is no default model, so nothing is billed until one is chosen.
 - A file is named after its class: `CandidateFinder` is in `candidate_finder.py`. A file that holds
   a table or a family of small classes is named after what it holds, such as `verbs.py`.
 - Each package's `__init__.py` lists its files and says where to start.
+- The README stays short. What a test author needs in detail is in `writing-steps.md` and
+  `running-tests.md`, and each rule is written in one place. A test checks the links.
 - No generators: use a plain loop and return a list. (A pytest fixture must still use `yield`.)
 - A new executor subclasses `Executor`, returns a `StepResult` subclass, raises a
   `PlainwrightError` and takes `seconds`. It is one file in `engine/executors/`. How long each
