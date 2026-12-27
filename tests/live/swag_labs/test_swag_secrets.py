@@ -54,10 +54,10 @@ class Disclosures:
             assert not leaked, f"{place} as written: {leaked}"
 
 
-async def log_in_as(pw: Plainwright, values: dict[str, str]) -> None:
+async def log_in_as(ui: Plainwright, values: dict[str, str]) -> None:
     """Fill in the login form."""
-    await pw.act("type {username} into the Username field", values={"username": values["username"]})
-    await pw.act("type {password} into the Password field", values={"password": values["password"]})
+    await ui.act("type {username} into the Username field", values={"username": values["username"]})
+    await ui.act("type {password} into the Password field", values={"password": values["password"]})
 
 
 async def test_an_account_is_typed_but_never_sent_or_saved(
@@ -83,11 +83,11 @@ async def test_logging_in_reaches_the_inventory(
 ) -> None:
     """Type the demo account in, click Login, and land on the product list."""
     seen = Disclosures(tmp_path, monkeypatch)
-    pw = seen.plainwright(login_page)
+    ui = seen.plainwright(login_page)
     account = {name: os.environ[f"SWAGLABS_{name.upper()}"] for name in ("username", "password")}
 
-    await log_in_as(pw, account)
-    await pw.act("click the Login button")
+    await log_in_as(ui, account)
+    await ui.act("click the Login button")
 
     await login_page.wait_for_url("**/inventory.html")
     assert "inventory" in login_page.url

@@ -122,3 +122,28 @@ async def test_a_condition_never_compares_with_a_placeholder(browser_page: Page)
     step = reading("not_has_value", "Name", value="{name}")
     with pytest.raises(InstructionError, match="no value was given"):
         await Scripted(browser_page, step).expect().run("Name is not {name}")
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["{applicant.first_name}", "{first name}", "{first-name}", "{{name}}", "{name", "name}", "{}"],
+)
+@pytest.mark.parametrize("values", [None, {"name": "Ada"}, {"applicant.first_name": "Ada"}])
+async def test_braces_that_are_not_a_placeholder_are_never_typed(
+    browser_page: Page, written: str, values: dict | None
+) -> None:
+    """The step used to type them as they were and pass. The model is not asked either."""
+    await browser_page.set_content("<label>Note <input></label>")
+    ledger = UsageLedger()
+    act = Scripted(browser_page, reading("type", "Note", value=written), ledger=ledger).act()
+    with pytest.raises(InstructionError, match="not part of a placeholder"):
+        await act.run(f"type {written} into Note", values=values)
+    assert await browser_page.input_value("input") == "" and ledger.calls == []
+
+
+async def test_a_value_may_hold_braces(browser_page: Page) -> None:
+    """The way to type one, as the error says."""
+    await browser_page.set_content("<label>Note <input></label>")
+    act = Scripted(browser_page, reading("type", "Note", value="{json}")).act()
+    await act.run("type {json} into Note", values={"json": '{"a": "{b}"}'})
+    assert await browser_page.input_value("input") == '{"a": "{b}"}'

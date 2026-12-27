@@ -6,7 +6,7 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 
@@ -35,6 +35,9 @@ class ReadingStore:
     Entries are kept in a fixed order, so a diff shows only what changed. A write merges with
     what is on disk and replaces the file in one move, behind a lock file, so that test
     processes running side by side do not damage it or lose each other's entries.
+
+    The file is read once and kept in memory for every store in the process. It is read again only
+    when it has changed on disk.
     """
 
     # The note at the top of the file, for whoever opens it.
@@ -45,6 +48,8 @@ class ReadingStore:
     # How long to wait for another process to finish writing, in seconds.
     _LOCK_SECONDS = 10.0
 
+    # What each file held when it was last read, and the stamp it had then.
+    _loaded: ClassVar[dict[Path, tuple[tuple[int, ...], dict[tuple[str, str], SavedReading]]]] = {}
     # The file.
     _path: Path
 
@@ -66,13 +71,28 @@ class ReadingStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         lock = self._take_lock()
         try:
-            entries = self._load()
+            # From the disk, so that nothing another process has just written is lost.
+            entries = self._read()
             entries[(entry.kind, entry.sentence)] = entry
             self._write([entries[key] for key in sorted(entries)])
         finally:
             lock.unlink(missing_ok=True)
 
     def _load(self) -> dict[tuple[str, str], SavedReading]:
+        """Every entry, from memory when the file has not changed. Never change the result."""
+        if not self._path.is_file():
+            return {}
+        # Before reading: a change made meanwhile then shows as a new stamp next time.
+        status = self._path.stat()
+        stamp = (status.st_mtime_ns, status.st_size, status.st_ino)
+        path = self._path.absolute()
+        loaded = self._loaded.get(path)
+        if loaded is None or loaded[0] != stamp:
+            loaded = (stamp, self._read())
+            self._loaded[path] = loaded
+        return loaded[1]
+
+    def _read(self) -> dict[tuple[str, str], SavedReading]:
         """Every entry in the file. A file that cannot be understood is an error, not empty.
 
         An entry an earlier version marked ``needs_review`` was never approved, so it counts as

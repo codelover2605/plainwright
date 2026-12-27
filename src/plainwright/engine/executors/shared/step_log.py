@@ -64,6 +64,8 @@ class StepLog:
         if error is not None:
             line["error"] = type(error).__name__
             line["message"] = str(error)
+            # Such as where the screenshot is.
+            line["notes"] = getattr(error, "__notes__", [])
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with self._path.open("a", encoding="utf-8") as file:
             file.write(json.dumps(self._hidden(line, hide), ensure_ascii=False, default=str) + "\n")

@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, Literal, TypeVar
 
+from plainwright.engine.executors.shared.failure_recorder import FailureRecorder
 from plainwright.engine.executors.shared.placeholders import Placeholders
 from plainwright.engine.executors.shared.step_log import StepLog
 from plainwright.engine.executors.shared.step_options import StepOptions
@@ -62,6 +63,8 @@ class Executor(ABC, Generic[Result]):
     _seconds: float
     # Where each step is written down. None writes nothing.
     log: StepLog | None
+    # Saves the page when a step fails. None saves nothing.
+    failures: FailureRecorder | None
 
     def __init__(self, parser: InstructionParser, resolver: Resolver, *, seconds: float) -> None:
         """Read with ``parser``, look with ``resolver`` and allow ``seconds`` for each step."""
@@ -69,6 +72,7 @@ class Executor(ABC, Generic[Result]):
         self._resolver = resolver
         self._seconds = seconds
         self.log = None
+        self.failures = None
 
     async def run(
         self,
@@ -91,14 +95,19 @@ class Executor(ABC, Generic[Result]):
         limit = self._seconds if seconds is None else seconds
         options = StepOptions(limit, placeholders, index)
         try:
+            if self.failures:
+                await self.failures.begin(values)
+            placeholders.check(sentence)
             parsed = await self._parser.parse(sentence)
-            placeholders.check(sentence, parsed)
             parsed = placeholders.fill_names(parsed)
             result = await self._execute(sentence, parsed, options)
             return result
         except BaseException as error:
             # Includes a cancelled step, which must not be logged as a success.
             failure = error
+            # A cancelled step must stop now, so nothing is saved for it.
+            if self.failures and isinstance(error, Exception):
+                await self.failures.save(sentence, error)
             raise
         finally:
             if self.log and started:

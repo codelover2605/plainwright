@@ -147,6 +147,6 @@ async def test_plainwright_is_built_from_settings(
 ) -> None:
     """The entry point wires the pipeline from the settings, with an empty ledger."""
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
-    pw = Plainwright(browser_page, settings=LlmSettings(model="openai:some-model"))
-    assert pw.usage.calls == []
-    assert "no model calls" in pw.usage.summary()
+    ui = Plainwright(browser_page, settings=LlmSettings(model="openai:some-model"))
+    assert ui.usage.calls == []
+    assert "no model calls" in ui.usage.summary()

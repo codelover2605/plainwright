@@ -56,8 +56,8 @@ class PlaywrightManager:
 
     Usage::
 
-        async with PlaywrightManager() as pw:
-            await pw.page.goto("https://example.com")
+        async with PlaywrightManager() as browser:
+            await browser.page.goto("https://example.com")
 
     or, to receive the objects directly::
 

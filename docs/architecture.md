@@ -11,15 +11,16 @@ to it. If so, it belongs in the prompt.
 
 | Step | Call | Returns | Fails with | Default time |
 | --- | --- | --- | --- | --- |
-| Act | `pw.act(sentence)` | `ActResult` | `ActionError` | 5s |
-| Wait | `pw.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
-| Assert | `pw.expect(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
-| Extract | `pw.extract(sentence)` | the value, a `str` | `ExtractError` | 5s |
+| Act | `ui.act(sentence)` | `ActResult` | `ActionError` | 5s |
+| Wait | `ui.wait(sentence)` | `WaitResult` | `WaitTimeoutError` | 30s |
+| Assert | `ui.expect(sentence)` | `AssertResult` | `AssertionFailedError` (also an `AssertionError`) | 5s |
+| Extract | `ui.extract(sentence)` | the value, a `str` | `ExtractError` | 5s |
 
 All four are built the same way, on `Executor`:
 
 ```
 executor.run(sentence, seconds=None, values=None, index=None)
+  0. check     Placeholders           every {name} has a value, and no other brace is there
   1. parse     SavedReadingParser     the saved reading, or (when recording) a new one from
                LlmInstructionParser   one model call, then DraftChecker in code
                -> ParseResult: one to three readings, best first
@@ -37,6 +38,13 @@ was chosen, the number of looks, the rejected readings, the words that were igno
 the page had stopped changing. With `log_path` or `PLAINWRIGHT_LOG`, `StepLog` writes each
 step, passed or failed, as one line of JSON with its time and tokens.
 
+With `failures_path` or `PLAINWRIGHT_FAILURES`, `FailureRecorder` saves a screenshot and a Playwright
+trace for each step that fails, and adds a note to the error saying where. The trace starts at the
+first step, belongs to the browser context, and is shared by every `Plainwright` on it. A trace holds
+what was typed and sent, so `TraceCleaner` puts each value from `values=` back as its placeholder
+before the trace is written to the folder. A cancelled step is not saved. Nothing here can change a
+step's outcome.
+
 Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The log, the saved reading
 and the model that reads the sentence see only the placeholder. A placeholder in a name, such as
 "Order {id}", is filled before the page is searched, so the model that chooses between several matches
@@ -47,7 +55,7 @@ or `ChoiceError` when one element cannot be chosen, and act and extract raise `N
 
 ### Following one step through the code
 
-Read these in order to follow `pw.act("click Save within Login")`. Each file is named after its
+Read these in order to follow `ui.act("click Save within Login")`. Each file is named after its
 class.
 
 1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
@@ -157,7 +165,8 @@ Not handled yet: picking one of several matches by neighbour ("next to"; for pos
 
 A valid reading is saved and replayed, and is kept after the model or prompt changes. A replay
 checks the names and values again, so a slip in a hand edit is caught. An invalid or unsupported
-reading is not saved. An entry marked `needs_review` by an earlier version counts as not recorded.
+reading is not saved. The file is read once for the whole process, and again only when it has changed
+on disk. An entry marked `needs_review` by an earlier version counts as not recorded.
 The picker is not saved, because its answer depends on the page.
 
 ## Rules the code keeps
@@ -219,7 +228,7 @@ The picker is not saved, because its answer depends on the page.
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, `CandidateView`, `YamlViewRenderer`, `Offer` and `LlmCandidatePicker` |
 | `engine/resolve/` | `Resolver` (capture and look until done), the `Search` interface, `ElementSearch`, `PageView`, `Outcome` |
 | `engine/page/` | Everything that touches a live element: `PageElements`, `ElementReader`, and in `actions/` `ActionPerformer` with its helpers `FieldWriter`, `OptionPicker`, `PageActions` and `KeyNames` |
-| `engine/executors/shared/` | What every step has: `Executor` and `StepResult`, `StepOptions`, `Placeholders`, `StepLog` |
+| `engine/executors/shared/` | What every step has: `Executor` and `StepResult`, `StepOptions`, `Placeholders`, `StepLog`, `FailureRecorder`, `TraceCleaner` |
 | `engine/executors/act.py` | `Act` and `ActResult` |
 | `engine/executors/wait.py` | `Wait` and `WaitResult` |
 | `engine/executors/assertion.py` | `Assert` and `AssertResult` (`assert` is a Python keyword) |
@@ -229,6 +238,7 @@ The picker is not saved, because its answer depends on the page.
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |
+| `testing/` | The `ui` fixture for pytest, and `AwaitChecker`, which finds a step that never ran because `await` is missing |
 | `playwright/` | `PlaywrightManager`: starts the browser, context and page |
 
 ## Configuration
@@ -243,6 +253,7 @@ Set in `.env`, the environment, or `config/llm.json`, with the environment winni
 | `PLAINWRIGHT_READINGS`, `PLAINWRIGHT_READINGS_FILE` | Saved readings: the mode and the file |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (default 30) |
 | `PLAINWRIGHT_LOG` | File for the step log |
+| `PLAINWRIGHT_FAILURES` | Folder for a screenshot and a trace of each step that fails |
 | `LLM_MAX_CANDIDATES` | Most candidates shown to the model for one step (default 25) |
 | `PLAINWRIGHT_BROWSER`, `PLAINWRIGHT_HEADLESS`, `PLAINWRIGHT_VIEWPORT` | Browser, window mode and size |
 
@@ -250,7 +261,8 @@ There is no default model, so nothing is billed until one is chosen.
 
 ## Conventions
 
-- One class per concern. Source code has no module-level functions.
+- One class per concern. Source code has no module-level functions, except `testing/pytest_plugin.py`,
+  because pytest needs fixtures to be functions.
 - A file is named after its class: `CandidateFinder` is in `candidate_finder.py`. A file that holds
   a table or a family of small classes is named after what it holds, such as `verbs.py`.
 - Each package's `__init__.py` lists its files and says where to start.

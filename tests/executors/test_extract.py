@@ -56,9 +56,9 @@ async def test_a_browser_failure_while_reading_is_an_extract_error(
 async def test_the_entry_point_returns_the_value_itself(browser_page: Page) -> None:
     """Authors get the text, not a result object."""
     await browser_page.set_content('<label>Name <input value="Ada"></label>')
-    pw = Plainwright(browser_page, settings=LlmSettings(model="test"))
-    pw._extract = Scripted(browser_page, reading("read", "Name")).extract()
-    assert await pw.extract("get Name") == "Ada"
+    ui = Plainwright(browser_page, settings=LlmSettings(model="test"))
+    ui._extract = Scripted(browser_page, reading("read", "Name")).extract()
+    assert await ui.extract("get Name") == "Ada"
 
 
 @pytest.mark.parametrize(

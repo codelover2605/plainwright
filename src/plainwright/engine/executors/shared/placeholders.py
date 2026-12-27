@@ -29,25 +29,26 @@ class Placeholders:
         """Fill with ``values``."""
         self._values = values or {}
 
-    def check(self, sentence: str, parsed: ParseResult) -> None:
+    def check(self, sentence: str) -> None:
         """Raise ``InstructionError`` unless every value is used and every placeholder has one.
 
         A placeholder left as written would be typed literally, and "is not {name}" would be
-        true of anything.
+        true of anything. So a brace that is not part of a placeholder is an error too.
         """
-        unused = [name for name in self._values if f"{{{name}}}" not in sentence]
-        if unused:
-            raise InstructionError(sentence, [f"values has {unused}, not found as {{name}}."])
-        unfilled = [
-            name
-            for instruction in parsed.instructions
-            for text in self._texts(instruction)
-            for name in self._PATTERN.findall(text)
-            if name not in self._values
-        ]
-        if unfilled:
-            names = list(dict.fromkeys(unfilled))
-            raise InstructionError(sentence, [f"no value was given for {names} in values=."])
+        names = list(dict.fromkeys(self._PATTERN.findall(sentence)))
+        problems = []
+        if unused := [name for name in self._values if name not in names]:
+            problems.append(f"values has {unused}, not found as {{name}}.")
+        if unfilled := [name for name in names if name not in self._values]:
+            problems.append(f"no value was given for {unfilled} in values=.")
+        if any(brace in self._PATTERN.sub("", sentence) for brace in "{}"):
+            problems.append(
+                "a brace is not part of a placeholder. A placeholder is one name of letters, "
+                "digits and underscores, such as {first_name}. To use a brace itself, put the "
+                "whole text in values=."
+            )
+        if problems:
+            raise InstructionError(sentence, problems)
 
     def fill_names(self, parsed: ParseResult) -> ParseResult:
         """The readings with the target and scopes filled, ready to be looked for."""
@@ -82,9 +83,3 @@ class Placeholders:
     def _fill(self, text: str) -> str:
         """The text with every placeholder replaced by its value."""
         return self._PATTERN.sub(lambda match: self._values[match[1]], text)
-
-    @staticmethod
-    def _texts(instruction: Instruction) -> list[str]:
-        """Every part of a reading that may hold a placeholder."""
-        elements = [instruction.target, instruction.destination, *instruction.scopes]
-        return [*(element.text for element in elements if element), instruction.value or ""]

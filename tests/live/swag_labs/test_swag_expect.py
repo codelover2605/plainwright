@@ -24,9 +24,9 @@ async def username(login_page: Page) -> None:
         "there is no 'Epic sadface: Username is required'",
     ],
 )
-async def test_expect_passes_when_it_is_true(pw: Plainwright, sentence: str) -> None:
+async def test_expect_passes_when_it_is_true(ui: Plainwright, sentence: str) -> None:
     """Each is true of the page."""
-    assert await pw.expect(sentence)
+    assert await ui.expect(sentence)
 
 
 @pytest.mark.parametrize(
@@ -40,7 +40,7 @@ async def test_expect_passes_when_it_is_true(pw: Plainwright, sentence: str) -> 
         "'Epic sadface: Username is required' is on the screen",
     ],
 )
-async def test_expect_fails_when_it_is_not(pw: Plainwright, sentence: str) -> None:
+async def test_expect_fails_when_it_is_not(ui: Plainwright, sentence: str) -> None:
     """The opposite of each sentence above, on the same page."""
     with pytest.raises(AssertionFailedError):
-        await pw.expect(sentence, seconds=1)
+        await ui.expect(sentence, seconds=1)

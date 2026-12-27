@@ -12,6 +12,8 @@ from pydantic_ai import models
 from plainwright.engine.parser.verbs import ACTS, CONDITIONS, READS, ActVerb, CheckVerb, ReadVerb
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "plainwright"
+# pytest needs fixtures to be functions, and one with a clean-up to yield.
+FIXTURES = "testing/pytest_plugin.py"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # Files that hold a table or a family of small classes, and are named after what they hold.
 NAMED_AFTER_CONTENTS = {
@@ -57,7 +59,7 @@ def test_there_are_no_module_level_functions() -> None:
         f"{name}: {node.name}"
         for name, tree in modules()
         for node in tree.body
-        if isinstance(node, FUNCTIONS)
+        if isinstance(node, FUNCTIONS) and name != FIXTURES
     ]
     assert found == []
 
@@ -99,7 +101,7 @@ def test_there_are_no_generators() -> None:
         f"{name}:{node.lineno}"
         for name, tree in modules()
         for node in ast.walk(tree)
-        if isinstance(node, (ast.Yield, ast.YieldFrom))
+        if isinstance(node, (ast.Yield, ast.YieldFrom)) and name != FIXTURES
     ]
     assert found == []
 
