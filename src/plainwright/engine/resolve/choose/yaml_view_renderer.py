@@ -26,7 +26,7 @@ class YamlViewRenderer:
     candidates:
       - group: g1
         within:
-          - {scope: s1, label: heading, under: ['heading "Applicant Details"']}
+          - {scope: s1, label: heading, under: ['heading "Booking Details"']}
         items:
           - {id: c1, role: button, name: "Save"}
     ```

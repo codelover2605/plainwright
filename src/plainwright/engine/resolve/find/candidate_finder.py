@@ -6,7 +6,7 @@ labelled by every scope, in any order. A candidate that cannot satisfy all scope
 
 from __future__ import annotations
 
-from plainwright.engine.parser import Instruction
+from plainwright.engine.parser import VERBS, Instruction
 from plainwright.engine.resolve.find.candidate import (
     Candidate,
     CandidateGroup,
@@ -57,6 +57,8 @@ class CandidateFinder:
         placed = self._inside_every_scope(found, scopes, result.trace)
         if not include_text:
             placed = self._prefer_named_kind(placed, instruction.target.control, result.trace)
+            if VERBS[instruction.action].changes_control:
+                placed = self._prefer_controls(placed, result.trace)
         result.groups = self._grouped(placed)
         if not result.groups:
             self._explain_missing(instruction, scopes, result)
@@ -136,6 +138,26 @@ class CandidateFinder:
                 kept.append((candidate, chain))
             else:
                 trace.append(f"[passed over] {candidate.node!r}: there is a real {control}")
+        return kept
+
+    @staticmethod
+    def _prefer_controls(placed: list[ScopedCandidate], trace: list[str]) -> list[ScopedCandidate]:
+        """For a verb that changes a control, text of the same name loses to a real one.
+
+        A block with a pointer cursor stays, since it may be a control that the page drew.
+        """
+
+        def is_text(candidate: Candidate) -> bool:
+            """True for a plain block that nothing shows to be a control."""
+            return candidate.node.role == "generic" and not candidate.node.is_clickable
+
+        real = {candidate.tier for candidate, _ in placed if not is_text(candidate)}
+        kept = []
+        for candidate, chain in placed:
+            if is_text(candidate) and candidate.tier in real:
+                trace.append(f"[passed over] {candidate.node!r}: it is only text")
+            else:
+                kept.append((candidate, chain))
         return kept
 
     @staticmethod

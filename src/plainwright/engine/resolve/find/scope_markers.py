@@ -24,7 +24,7 @@ class ScopeMarker:
     # The node whose subtree the words cover.
     region: Node
     # How the node labels the region: "self", "heading", "legend", "caption", "title" (plain
-    # text heading a card) or "cell" (a cell naming its table row).
+    # or bold text heading a card) or "cell" (a cell naming its table row).
     kind: str
 
     @property
@@ -84,6 +84,8 @@ class ScopeMarkers:
     _PAGE_PARTS = ("banner", "contentinfo")
     # Roles that plain text heading a card may have.
     _TITLE_ROLES = ("generic", "strong")
+    # Roles of the unnamed blocks that bold text may sit in, at the top of its card.
+    _BOLD_WRAPPERS = ("generic", "paragraph")
     # Roles of the table cells that can name their row.
     _CELL_ROLES = ("cell", "gridcell", "rowheader")
 
@@ -96,7 +98,8 @@ class ScopeMarkers:
         - A cell labels its table row.
         - A node with an accessible name and something inside it labels itself: a dialog, a
           group, a table, a list. A button or a field with nothing inside is not a region.
-        - Plain text heading one of several like cards labels its card.
+        - Plain text heading one of several like cards labels its card. So does bold text, even
+          inside a paragraph or a block of its own.
         - Other prose never labels a region, so a paragraph mentioning "Login" is not the
           Login section.
         """
@@ -116,6 +119,8 @@ class ScopeMarkers:
             return ScopeMarker(node, node, "self")
         if cls._is_title(node) and cls._has_peer(parent, cls._is_title):
             return ScopeMarker(node, parent, "title")
+        if node.role == "strong" and (card := cls._card_headed_by(node)) is not None:
+            return ScopeMarker(node, card, "title")
         return None
 
     @classmethod
@@ -200,6 +205,37 @@ class ScopeMarkers:
             and block.children[0] is node
             and any(child.role != "text" for child in block.children[1:])
         )
+
+    @classmethod
+    def _card_headed_by(cls, title: Node) -> Node | None:
+        """The largest block that starts with this bold text and has a sibling that starts the
+        same way, or None. One card alone is not enough: nothing would say where it ends.
+        """
+        if not title.label or title.is_clickable:
+            return None
+        card, block, depth = None, title, 0
+        while (
+            block.parent is not None
+            and block.parent.role in cls._BOLD_WRAPPERS
+            and not block.parent.name
+            and block.parent.children[0] is block
+        ):
+            block, depth = block.parent, depth + 1
+            if block.parent is not None and any(
+                sibling is not block and cls._starts_bold(sibling, depth)
+                for sibling in block.parent.children
+            ):
+                card = block
+        return card if card is not None and len(card.children) > 1 else None
+
+    @staticmethod
+    def _starts_bold(block: Node, depth: int) -> bool:
+        """True when the first thing in ``block``, ``depth`` levels down, is bold text."""
+        for _ in range(depth):
+            if not block.children:
+                return False
+            block = block.children[0]
+        return block.role == "strong" and bool(block.label)
 
     @classmethod
     def _has_peer(cls, block: Node, is_like: Callable[[Node], bool]) -> bool:

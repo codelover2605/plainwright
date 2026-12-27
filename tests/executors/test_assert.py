@@ -144,3 +144,42 @@ async def test_a_typo_in_an_assert_shows_the_nearest_labels(browser_page: Page) 
     step = Scripted(browser_page, reading("enabled", "Save drfat")).expect(seconds=0.2)
     with pytest.raises(AssertionFailedError, match="Save draft"):
         await step.run("Save drfat is enabled")
+
+
+@pytest.mark.parametrize(
+    ("style", "is_shown"),
+    [("", True), ("display:none", False), ("opacity:0", False), ("visibility:hidden", False)],
+)
+async def test_an_element_with_no_box_is_seen_when_its_words_are(
+    browser_page: Page, style: str, is_shown: bool
+) -> None:
+    """``display: contents`` draws nothing itself, as with the slots of a web component."""
+    await browser_page.set_content(
+        f"""<div style="{style}"><span role="note" style="display:contents">Delivered</span></div>"""
+    )
+    expect = Scripted(browser_page, reading("visible", "Delivered")).expect()
+    if is_shown:
+        await expect.run("Delivered is displayed")
+        return
+    with pytest.raises(AssertionFailedError):
+        await expect.run("Delivered is displayed")
+
+
+async def test_words_put_in_a_slot_are_seen(browser_page: Page) -> None:
+    """The words belong to the page, and the slot that shows them to the component."""
+    await browser_page.set_content("<my-tag>Delivered</my-tag>")
+    await browser_page.evaluate(
+        """() => { document.querySelector('my-tag').attachShadow({mode: 'open'}).innerHTML =
+          '<p><slot></slot></p>'; }"""
+    )
+    await Scripted(browser_page, reading("visible", "Delivered")).expect().run("Delivered is shown")
+
+
+async def test_a_value_beside_its_label_is_checked(browser_page: Page) -> None:
+    """The value decides, and a wrong one fails."""
+    await browser_page.set_content("<div><p>Status</p><p>Delivered</p></div>")
+    good = reading("has_value", "Status", value="Delivered")
+    await Scripted(browser_page, good).expect().run("Status is Delivered")
+    bad = reading("has_value", "Status", value="Cancelled")
+    with pytest.raises(AssertionFailedError):
+        await Scripted(browser_page, bad).expect().run("Status is Cancelled")

@@ -1,6 +1,6 @@
 # How plainwright works
 
-plainwright turns a sentence such as `type Ada into the First Name field within Individual 1`
+plainwright turns a sentence such as `type Ada into the First Name field within Guest 1`
 into an action on a web page. The author writes free-form English. **The model decides what the
 sentence means. Code checks facts:** what is written in the sentence, and what is on the page.
 
@@ -125,9 +125,11 @@ expected value nor any element's state, so it cannot choose the one that makes i
 It returns the chosen option of a dropdown, `checked` or `unchecked` for a box, the contents of
 a field, or else the visible text.
 
-A label is never returned as its own value, and no value condition is judged against one. A `dt`
-or a two-cell table row leads to the value beside it, and otherwise the step fails. The page
-decides what is a label, never the kind word in the sentence.
+A label is never returned as its own value, and no value condition is judged against one. A label
+leads to the value beside it when it is a `dt` with its `dd`, or when the two are all that their parent
+holds, as in a two-cell table row or `<div><p>Status</p><p>Delivered</p></div>`. A heading, or a
+neighbour that is or holds a control, is no such pair. Otherwise the step fails. The page decides what is a
+label, never the kind word in the sentence.
 
 Several matches that cannot be told apart are looked at again while there is time, and then
 raise `AmbiguousError`, in all four executors.
@@ -201,6 +203,12 @@ several matched, and what the page calls an element when it does not use the aut
 - **Typing is read back.** `FieldWriter` fails the step when the field did not keep the text.
   Layout may change ("1000" to "£1,000.00"), but nothing may be lost, added or altered. A page that
   rewrites a date in another order, or completes the text, therefore fails.
+- **A hidden box is ticked the way a person ticks it.** Many pages hide the real checkbox and draw their
+  own. The click then goes through the box's own label, never through anything else that covers it, and
+  never on a label that holds a link. Playwright checks that the real box changed.
+- **A click that was done is not a failure.** When the click has landed and only the next page is slow, the
+  step passes, and the next step waits for what it needs. This reads a line of Playwright's own log, and a
+  test fails if Playwright changes it.
 - **An option is matched by its whole name.** In a dropdown the page builds, `OptionPicker` opens it
   and clicks the one option with that name. Two, or one already on show in another list, fail.
 - **Selection, not generation.** The model reads a sentence or chooses between ids it was
@@ -224,6 +232,8 @@ several matched, and what the page calls an element when it does not use the aut
   real button wins. With none, a stand-in (a link) or anything with a pointer cursor will do,
   whatever its role, unless the role is itself a control: a link is never a checkbox.
   Conditions stay strict. "page" is no kind to act on: "open the Settings page" is about the link.
+- **Text loses to a control.** For a verb that changes what a control holds (`changes_control` in
+  `verbs.py`), a column title called "Country" gives way to a dropdown called "Country".
 - **Plain text is never clicked.** Playwright's snapshot shows a `div` with a click handler but no
   role or pointer cursor as text. So is an inline element, such as a `span`, that holds only
   text, even with a pointer cursor. The error says what the page lacks.
@@ -234,7 +244,7 @@ several matched, and what the page calls an element when it does not use the aut
 - **A name is not cut short.** "delete draft" may not click "draft" while there is also a
   "Delete draft" of the same role (`CandidateFinder.longer_labels`).
 - **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a
-  container, a title heading one of several like cards, a cell of a table row, or a kind alone
+  container, a plain or bold title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
 - **Symbols the author wrote are part of the name.** "C#" is not "C". A required-field marker
   and a closing full stop or colon are ignored.

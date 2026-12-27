@@ -62,7 +62,7 @@ page shows as plain text cannot be clicked: give it `role="button"`.
 card, a table row (by any of its cells) or the only dialog.
 
 ```python
-await ui.act("type Ada into the First Name field within Individual 1")
+await ui.act("type Ada into the First Name field within Guest 1")
 ```
 
 ### Position
@@ -104,7 +104,7 @@ await ui.act("type {password} into Password", values={"password": os.environ["SH
 - **Changing values:** put an order number or a date in `values=` too, as `{id}`, so the sentence stays
   the same from run to run.
 - **Braces** are only for placeholders, and a placeholder is one name: `{first_name}`, not
-  `{applicant.first_name}`. Anything else in braces fails. To type a brace, put the text in `values=`.
+  `{guest.first_name}`. Anything else in braces fails. To type a brace, put the text in `values=`.
 
 ### What the model sees
 

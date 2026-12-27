@@ -33,8 +33,8 @@ An entry may have more lines:
 Each file of tests or shared steps has a cache file of its own, in the same place:
 
 ```text
-flows/applicants.py    ->  plainwright-cache/flows/applicants.yaml
-tests/test_joint.py    ->  plainwright-cache/tests/test_joint.yaml
+flows/guests.py          ->  plainwright-cache/flows/guests.yaml
+tests/test_booking.py    ->  plainwright-cache/tests/test_booking.yaml
 ```
 
 Shared steps are saved once, however many tests call them. Run the tests from the same folder each time, because

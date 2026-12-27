@@ -37,11 +37,11 @@ class Plainwright:
     ::
 
         ui = Plainwright(page)
-        await ui.act("type Ada into the First Name field within Individual 1")
+        await ui.act("type Ada into the First Name field within Guest 1")
         await ui.act("click the Save button")
         await ui.wait("Saved is displayed")
-        await ui.expect("First Name within Individual 1 is Ada")
-        name = await ui.extract("get the First Name within Individual 1")
+        await ui.expect("First Name within Guest 1 is Ada")
+        name = await ui.extract("get the First Name within Guest 1")
         print(ui.usage.summary())
 
     Await every step. It takes a sentence, and optionally ``seconds``, ``values`` and ``index``. When

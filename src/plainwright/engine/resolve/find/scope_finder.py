@@ -53,8 +53,8 @@ class ScopeFinder:
         region: if the closest one is already used by another scope, the next one out is taken.
         Returns None when some scope has no region around this target.
 
-        Example: ``"First Name" within "Applicant Details" within "Individual 1"`` and the same
-        with the scopes swapped both give Individual 1 first, then Applicant Details.
+        Example: ``"First Name" within "Booking Details" within "Guest 1"`` and the same
+        with the scopes swapped both give Guest 1 first, then Booking Details.
         """
         used: set[int] = set()
         chosen: list[tuple[Element, ScopeMarker]] = []
@@ -157,5 +157,5 @@ class ScopeFinder:
 
     @staticmethod
     def _matcher(scope: Element) -> TextMatcher:
-        """Scopes never ignore spacing, so "identity verification" cannot match a camelCase name."""
+        """Scopes never ignore spacing, so "delivery address" cannot match a camelCase name."""
         return TextMatcher(scope.text, partial=scope.partial, ignore_spacing=False)

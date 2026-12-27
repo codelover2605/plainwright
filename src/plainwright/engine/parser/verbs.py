@@ -25,6 +25,8 @@ class Verb:
     takes_destination: bool = False
     # True when it can be done to plain text, and not only to a control.
     works_on_text: bool = False
+    # True when it changes what a control holds, which a piece of text cannot do.
+    changes_control: bool = False
 
 
 # The verbs that act on an element or on the page.
@@ -84,20 +86,29 @@ ACTS: dict[str, Verb] = {
         takes_destination=True,
         works_on_text=True,
     ),
-    "type": Verb("replace what is in a field with the given text", takes_value=True),
-    "append": Verb("add the given text to the end of what a field holds", takes_value=True),
-    "clear": Verb("leave a field with nothing in it"),
+    "type": Verb(
+        "replace what is in a field with the given text", takes_value=True, changes_control=True
+    ),
+    "append": Verb(
+        "add the given text to the end of what a field holds",
+        takes_value=True,
+        changes_control=True,
+    ),
+    "clear": Verb("leave a field with nothing in it", changes_control=True),
     "press": Verb(
         "press the given key of the keyboard, such as Enter or Ctrl+S. The target is the element "
         "it is pressed in, or null when none is named",
         takes_value=True,
         target="optional",
     ),
-    "select": Verb("choose the given option from a list or dropdown", takes_value=True),
-    "check": Verb(
-        "leave a checkbox, radio button or switch turned on, as when agreeing to something"
+    "select": Verb(
+        "choose the given option from a list or dropdown", takes_value=True, changes_control=True
     ),
-    "uncheck": Verb("leave a checkbox or switch turned off"),
+    "check": Verb(
+        "leave a checkbox, radio button or switch turned on, as when agreeing to something",
+        changes_control=True,
+    ),
+    "uncheck": Verb("leave a checkbox or switch turned off", changes_control=True),
     "upload": Verb("give the file at the given path to a file field or button", takes_value=True),
     "scroll_to": Verb("scroll until the target can be seen", works_on_text=True),
     "scroll": Verb(

@@ -20,7 +20,7 @@ class AssertResult(ConditionResult):
 
 
 class Assert(ConditionExecutor[AssertResult]):
-    """Runs one assert step: ``First Name within Individual 2 is Ada``.
+    """Runs one assert step: ``First Name within Guest 2 is Ada``.
 
     A false condition is looked at again for a few seconds before it fails, because a page
     often updates a moment after the action before it.

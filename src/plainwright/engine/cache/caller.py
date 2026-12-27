@@ -19,7 +19,7 @@ class Caller:
     path: str
     # The line in it.
     line: int
-    # The name the file was imported under, such as "flows.applicants".
+    # The name the file was imported under, such as "flows.guests".
     module: str
 
     @classmethod
