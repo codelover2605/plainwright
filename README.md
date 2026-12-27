@@ -41,3 +41,7 @@ uv run pytest
 
 These tests need no model key. The examples do when you change a sentence: copy `.env.example` to `.env` and
 fill it in.
+
+## Licence
+
+[MIT](LICENSE): free to use, fork, change and share. Keep the copyright notice.
