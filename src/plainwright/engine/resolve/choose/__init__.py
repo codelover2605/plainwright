@@ -9,6 +9,7 @@ llm_candidate_picker.py  LlmCandidatePicker: the picker that asks a model
 picking_prompt.py        what that model is told
 offer.py                 Offer: what was shown, and the one check of an answer against it
 pick_memory.py           PickMemory: a step's earlier answers, so none is asked for twice
+saved_choices.py         SavedChoices: answers kept from earlier runs
 """
 
 from plainwright.engine.resolve.choose.candidate_chooser import CandidateChooser
@@ -17,6 +18,7 @@ from plainwright.engine.resolve.choose.llm_candidate_picker import LlmCandidateP
 from plainwright.engine.resolve.choose.offer import Offer
 from plainwright.engine.resolve.choose.pick import CandidatePicker, Pick
 from plainwright.engine.resolve.choose.pick_memory import PickMemory
+from plainwright.engine.resolve.choose.saved_choices import SavedChoices
 from plainwright.engine.resolve.choose.selection import Selection
 from plainwright.engine.resolve.choose.yaml_view_renderer import YamlViewRenderer
 
@@ -28,6 +30,7 @@ __all__ = [
     "Offer",
     "Pick",
     "PickMemory",
+    "SavedChoices",
     "Selection",
     "YamlViewRenderer",
 ]

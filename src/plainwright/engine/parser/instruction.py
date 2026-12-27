@@ -19,6 +19,11 @@ class Element:
     # True when the text is a stable fragment of a name that changes between runs.
     partial: bool = False
 
+    @property
+    def described(self) -> str:
+        """The element for a message, such as ``button "Save"``."""
+        return f'{self.control} "{self.text}"' if self.control else f'"{self.text}"'
+
 
 @dataclass(frozen=True)
 class Instruction:
@@ -42,6 +47,20 @@ class Instruction:
     asked_by: tuple[str, ...] = field(default=(), compare=False)
     # The words the model says change nothing.
     ignored: tuple[str, ...] = field(default=(), compare=False)
+
+    @property
+    def described(self) -> str:
+        """The instruction for a message, such as ``has value "Paid", for "Status"``."""
+        text = self.action.replace("_", " ")
+        if self.value is not None:
+            text += f' "{self.value}"'
+        if self.target:
+            text += f", for {self.target.described}"
+        if self.destination:
+            text += f", ending on {self.destination.described}"
+        for scope in self.scopes:
+            text += f", within {scope.described}"
+        return text
 
 
 @dataclass(frozen=True)

@@ -122,17 +122,50 @@ step can do, not the words it must use. A sentence that asks for anything else f
   If the page reorders, the same index means a different element.
 - Neighbour words such as "next to" are not supported.
 
-## Saved readings
+## The cache
 
-Each sentence is read by the model once. The reading is saved in `plainwright-readings.yaml`,
-which you commit and review with your tests.
+The model is asked about each sentence once. What it meant is saved, and later runs use that. Commit
+the `plainwright-cache` folder and review it with your tests.
 
-- On your machine a new sentence is read and saved. Where `CI` is set, a new sentence fails.
-- A new reading runs straight away. Review the file's diff to see how each sentence was understood.
-- To read a sentence again, delete its entry.
-- Literal values in a sentence are written to the file. Keep secrets in `values=`.
+Each file of tests or flows has a cache file of its own, in the same place:
 
-CI still needs a model key: choosing between several matches is not saved.
+```text
+flows/applicants.py    ->  plainwright-cache/flows/applicants.yaml
+tests/test_joint.py    ->  plainwright-cache/tests/test_joint.yaml
+```
+
+A sentence is saved with the file it is written in, so a flow is saved once, however many tests call it.
+
+| Saved | Never saved |
+| --- | --- |
+| What the sentence means | Whether a step passed |
+| Which element the model chose, when several matched | What was read from the page by `extract` |
+| | Anything given through `values=` |
+
+- **Only a step that passes is saved.** A sentence the model misread, and so failed, is asked about again.
+- **A check is still made every time.** The saved part is the question, not the answer.
+- **A choice is used only while the matches are exactly the same.** If they differ, the model is asked.
+- **A failed step says how its sentence was understood.** If that is wrong, delete the entry.
+- **Run the tests from the same folder each time.** Cache files are looked for from there.
+
+`PLAINWRIGHT_CACHE` says what to do about anything that is not saved:
+
+| Mode | A new sentence | Matches that differ | Model key |
+| --- | --- | --- | --- |
+| `record`, the default | asks, and saves | asks, and saves | needed |
+| `locked`, the default where `CI` is set | fails | asks, and warns | needed |
+| `strict` | fails | fails | not needed |
+| `off` | asks | asks | needed |
+
+So a new sentence has to pass once on your machine before it can run in CI. That includes a step that is
+meant to fail, which is never saved: write the opposite check, such as "is not" or "is gone".
+
+Two things to look out for:
+
+- Words written in a sentence are saved as they are. Keep secrets in `values=`.
+- A saved choice describes the element, with the labels around it, so that you can review it. A value
+  from `values=` is shown there as its placeholder, unless it is shorter than three characters. If the labels
+  could hold personal data, such as a customer's name in a table row, test with made-up data.
 
 ## When a step fails
 
@@ -157,8 +190,8 @@ Copy `.env.example` to `.env`, set `LLM_PROVIDER`, `LLM_MODEL` and your provider
 | Variable | Meaning |
 | --- | --- |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (30) |
-| `PLAINWRIGHT_READINGS` | `record`, `locked` or `off` (ask the model every time) |
-| `PLAINWRIGHT_READINGS_FILE` | Where readings are saved (`plainwright-readings.yaml`) |
+| `PLAINWRIGHT_CACHE` | `record`, `locked`, `strict` or `off` |
+| `PLAINWRIGHT_CACHE_FOLDER` | Where the cache is (`plainwright-cache`) |
 | `PLAINWRIGHT_LOG` | File that gets one line of JSON per step |
 | `PLAINWRIGHT_FAILURES` | Folder for a screenshot and a trace of each step that fails |
 | `PLAINWRIGHT_BROWSER` | `chromium` (default), `firefox` or `webkit` |

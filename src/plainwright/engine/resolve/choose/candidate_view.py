@@ -22,6 +22,8 @@ class CandidateView:
 
     # How many labelled regions around a candidate or a scope region to show.
     _MAX_SURROUNDINGS = 2
+    # What the snapshot calls the element with the focus, which moves with every click.
+    _FOCUSED = "active"
 
     # CandidateFinder's groups, in page order.
     _groups: list[CandidateGroup]
@@ -128,7 +130,7 @@ class CandidateView:
             "name": node.name,
             "text": None if node.name else node.label,
             "clickable": node.is_clickable,
-            "states": node.states if self._show_states else {},
+            "states": self._states(node) if self._show_states else {},
             "under": self.surroundings(candidate),
         }
         return {key: value for key, value in fields.items() if value not in (None, False, [], {})}
@@ -145,6 +147,10 @@ class CandidateView:
             for position, entry in enumerate(group.scopes)
         ]
         return json.dumps([regions, self.seen(candidate)], sort_keys=True)
+
+    def _states(self, node: Node) -> dict[str, str | bool]:
+        """The element's states. Which element has the focus says nothing about what is meant."""
+        return {state: value for state, value in node.states.items() if state != self._FOCUSED}
 
     def _context(self, node: Node, boundary: Node | None) -> list[str]:
         """Labelled ancestors of a node, nearest first, stopping at the boundary or the limit."""

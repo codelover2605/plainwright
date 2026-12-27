@@ -15,6 +15,8 @@ A step is a sentence. It goes through four packages in `src/plainwright/engine/`
 | `resolve/` | Which element on the page is that? | `resolver.py` |
 | `page/` | How is it done, or read, in the browser? | `actions/action_performer.py` |
 
+`cache/` keeps the answers of `parser/` and `resolve/` for the next run.
+
 The model decides what the words mean. Code checks facts, and never guesses.
 
 ## Words the code uses

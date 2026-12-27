@@ -45,7 +45,7 @@ class LlmCandidatePicker:
 
     def __init__(
         self,
-        model: Model | str,
+        model: Model | str | None,
         *,
         retries: int = 1,
         timeout: float = 30.0,

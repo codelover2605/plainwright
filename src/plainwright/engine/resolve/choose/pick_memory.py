@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from plainwright.engine.resolve.choose.pick import Pick
+from plainwright.engine.resolve.choose.saved_choices import SavedChoices
 
 # One choice: the element's ref, or "" when it has none, and everything the model is told
 # about it.
@@ -22,13 +23,16 @@ class PickMemory:
     # The most model calls one step may make to choose.
     MAX_CALLS = 3
 
+    # Choices kept from earlier runs. None when nothing is saved.
+    saved: SavedChoices | None
     # Each answer, with the element it chose, or None when it could not decide.
     _answers: dict[ChoiceKey, tuple[Choice | None, Pick]]
     # How many times the model has been asked.
     _calls: int
 
-    def __init__(self) -> None:
-        """Start with nothing remembered."""
+    def __init__(self, saved: SavedChoices | None = None) -> None:
+        """Start with nothing remembered but what is ``saved``."""
+        self.saved = saved
         self._answers = {}
         self._calls = 0
 

@@ -11,8 +11,8 @@ from playwright.async_api import Page, Route
 
 from executor_helpers import Scripted, reading
 from plainwright import Plainwright
+from plainwright.engine.cache import CacheSettings
 from plainwright.engine.executors.shared import FailureRecorder, StepLog, TraceCleaner
-from plainwright.engine.parser.saved_readings import ReadingSettings
 from plainwright.errors import AssertionFailedError, PlainwrightError
 from plainwright.llm import LlmSettings
 from plainwright.usage import UsageLedger
@@ -46,7 +46,7 @@ async def test_a_failed_step_leaves_a_screenshot_and_a_trace(
     assert "welcome-is-displayed" in folder.name
     assert (folder / "screenshot.png").read_bytes().startswith(b"\x89PNG")
     assert '"type": "after"' in text_of(folder / "trace.zip")
-    assert error.__notes__ == [f"Saved in {folder}"]
+    assert error.__notes__ == ['Understood as: visible, for "Welcome"', f"Saved in {folder}"]
     assert json.loads((tmp_path / "steps.jsonl").read_text())["notes"] == error.__notes__
 
 
@@ -147,7 +147,7 @@ async def test_a_folder_that_cannot_be_used_does_not_change_the_error(
     """The path here is a file. The step's own error is what the author must see."""
     (tmp_path / "failures").write_text("")
     error = await fail(browser_page, FailureRecorder(browser_page, tmp_path / "failures"))
-    assert not getattr(error, "__notes__", [])
+    assert error.__notes__ == ['Understood as: visible, for "Welcome"']
 
 
 async def test_a_closed_page_does_not_change_the_error(browser_page: Page, tmp_path: Path) -> None:
@@ -171,7 +171,7 @@ async def test_the_folder_comes_from_the_environment(
     ui = Plainwright(
         browser_page,
         settings=LlmSettings(model="test"),
-        readings=ReadingSettings("locked", tmp_path / "none.yaml"),
+        cache=CacheSettings("locked", tmp_path / "none"),
     )
     for step in (ui.act, ui.wait, ui.expect, ui.extract):
         with pytest.raises(PlainwrightError):

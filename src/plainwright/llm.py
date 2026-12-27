@@ -37,8 +37,9 @@ class LlmSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The model as "provider:name", such as "google:gemini-3.5-flash-lite".
-    model: str
+    # The model as "provider:name", such as "google:gemini-3.5-flash-lite". None when no model may
+    # be asked.
+    model: str | None
     # The most candidates that may be sent to the model for one step. It bounds the prompt.
     max_candidates: int = Field(default=25, ge=2)
     # How many times the model may retry after an unusable answer, before the step fails.
@@ -47,8 +48,11 @@ class LlmSettings(BaseModel):
     timeout_seconds: float = Field(default=30.0, gt=0)
 
     @classmethod
-    def load(cls) -> LlmSettings:
-        """Read the settings. Raises ValueError, with what to do, when no model is set."""
+    def load(cls, *, needs_model: bool = True) -> LlmSettings:
+        """Read the settings. Raises ValueError, with what to do, when no model is set.
+
+        Without ``needs_model`` the model is left out, even if one is set, so no key is needed.
+        """
         ProjectConfig.load_env_file()
         merged = ProjectConfig.read_json("llm")
         for variable, key in (
@@ -61,7 +65,8 @@ class LlmSettings(BaseModel):
                 merged[key] = value  # pydantic turns "25" into 25
 
         provider = merged.pop("provider", None)
-        merged["model"] = cls._join_provider(provider, merged.get("model"))
+        name = merged.get("model")
+        merged["model"] = cls._join_provider(provider, name) if needs_model else None
         return cls(**merged)
 
     @staticmethod
@@ -91,8 +96,8 @@ class LlmRunner(Generic[Deps, Output]):
     model call in plainwright is made, retried and counted the same way.
     """
 
-    # The Pydantic AI agent that sends the requests.
-    _agent: Agent[Deps, Output]
+    # The Pydantic AI agent that sends the requests. None when no model may be asked.
+    _agent: Agent[Deps, Output] | None
     # What the call is for, such as "parse" or "pick". Recorded with its usage.
     _stage: str
     # The version of the prompt, recorded with its usage.
@@ -107,7 +112,7 @@ class LlmRunner(Generic[Deps, Output]):
         *,
         stage: str,
         prompt_version: int,
-        model: Model | str,
+        model: Model | str | None,
         output_type: type[Output],
         instructions: str,
         deps_type: type[Deps],
@@ -120,7 +125,7 @@ class LlmRunner(Generic[Deps, Output]):
 
         ``model`` is a "provider:name" string or a Pydantic AI model object. A string is turned
         into a model now, so a missing API key fails here with the provider's own message and
-        not in the middle of a test run.
+        not in the middle of a test run. With None, every call fails.
 
         ``check`` looks at each answer. It returns the answer when it is fine, and raises
         ``ModelRetry`` with the reason when it is not, which sends the reason back to the model.
@@ -130,10 +135,13 @@ class LlmRunner(Generic[Deps, Output]):
             model_object = infer_model(model) if isinstance(model, str) else model
         except UserError as error:
             raise ModelUnavailableError(f"The model {model} could not be used: {error}") from error
+        self._agent = None
         self._stage = stage
         self._prompt_version = prompt_version
-        self._model_name = UsageLedger.label_of(model_object)
+        self._model_name = UsageLedger.label_of(model_object) if model_object else "none"
         self._ledger = ledger
+        if model_object is None:
+            return
         self._agent = Agent(
             model_object,
             output_type=output_type,
@@ -161,6 +169,8 @@ class LlmRunner(Generic[Deps, Output]):
         retries, and ``ModelUnavailableError`` when the provider cannot be reached or refuses
         the request. The tokens are recorded whenever a ledger was given, failed calls included.
         """
+        if self._agent is None:
+            raise ModelUnavailableError("No model may be asked here.")
         usage = RunUsage()
         try:
             run = await self._agent.run(prompt, deps=deps, usage=usage)

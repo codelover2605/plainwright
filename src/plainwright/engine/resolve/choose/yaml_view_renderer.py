@@ -114,8 +114,7 @@ class YamlViewRenderer:
         fields = {"id": _Bare(view.id_of(candidate)), **view.seen(candidate)}
         fields["role"] = _Bare(candidate.node.role)
         if "states" in fields:
-            states = candidate.node.states
-            fields["states"] = {_Bare(key): value for key, value in states.items()}
+            fields["states"] = {_Bare(key): value for key, value in fields["states"].items()}
         return fields
 
     @staticmethod

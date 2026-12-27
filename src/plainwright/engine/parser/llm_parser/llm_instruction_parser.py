@@ -12,7 +12,7 @@ from plainwright.engine.parser.instruction import ParseResult
 from plainwright.engine.parser.llm_parser.draft import DraftParseResult
 from plainwright.engine.parser.llm_parser.draft_checker import DraftChecker
 from plainwright.engine.parser.llm_parser.parsing_task import ACT_PARSING, ParsingTask
-from plainwright.errors import InstructionError, ModelAnswerError, ReadingError
+from plainwright.errors import CacheError, InstructionError, ModelAnswerError
 from plainwright.llm import LlmRunner, LlmSettings
 from plainwright.usage import UsageLedger
 
@@ -38,7 +38,7 @@ class LlmInstructionParser:
 
     def __init__(
         self,
-        model: Model | str,
+        model: Model | str | None,
         *,
         task: ParsingTask = ACT_PARSING,
         retries: int = 1,
@@ -110,7 +110,7 @@ class LlmInstructionParser:
         try:
             drafts = self._output_type.model_validate({"readings": whole})
         except ValidationError as error:
-            raise ReadingError(f"the saved reading of {text!r} is not valid: {error}") from error
+            raise CacheError(f"the saved reading of {text!r} is not valid: {error}") from error
         return self._checker.check_saved(text, drafts)
 
     async def _ask(self, text: str) -> DraftParseResult:

@@ -10,7 +10,7 @@ from plainwright.engine.executors.conditions.condition_judge import ConditionJud
 from plainwright.engine.executors.conditions.presence_matcher import PresenceMatcher
 from plainwright.engine.parser import PRESENCE_VERBS, Instruction, ParseResult
 from plainwright.engine.resolve import Outcome, PageView
-from plainwright.engine.resolve.choose import PickMemory
+from plainwright.engine.resolve.choose import PickMemory, SavedChoices
 from plainwright.errors import AmbiguousError, BrowserError, NotFoundError
 
 
@@ -42,13 +42,18 @@ class ConditionSearch:
     _saw_scopes: bool
 
     def __init__(
-        self, parsed: ParseResult, judge: ConditionJudge, *, index: int | None = None
+        self,
+        parsed: ParseResult,
+        judge: ConditionJudge,
+        *,
+        index: int | None = None,
+        choices: SavedChoices | None = None,
     ) -> None:
         """Check what these readings describe."""
         self._parsed = parsed
         self._judge = judge
         self._presence = PresenceMatcher()
-        self._memory = PickMemory()
+        self._memory = PickMemory(choices)
         self._saw_scopes = False
         self._index = index
 

@@ -38,7 +38,7 @@ def project_root(monkeypatch: pytest.MonkeyPatch) -> Path:
     """
     monkeypatch.chdir(REPO_ROOT)
     # A replayed reading would not test the model, and a recorded one would land in the repository.
-    monkeypatch.setenv("PLAINWRIGHT_READINGS", "off")
+    monkeypatch.setenv("PLAINWRIGHT_CACHE", "off")
     monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
     monkeypatch.setenv("PYDANTIC_AI_NO_VERSION_CHECK", "1")
     return REPO_ROOT

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Coroutine, Mapping
 from pathlib import Path
+from typing import Any
 
 from playwright.async_api import Page
 
+from plainwright.engine.cache import CacheFolder, CacheSettings, Caller, SentenceCache
 from plainwright.engine.executors.act import Act, ActResult
 from plainwright.engine.executors.assertion import Assert, AssertResult
 from plainwright.engine.executors.conditions import ConditionJudge
@@ -20,14 +22,7 @@ from plainwright.engine.parser import (
     ACT_PARSING,
     CONDITION_PARSING,
     EXTRACT_PARSING,
-    InstructionParser,
     LlmInstructionParser,
-    ParsingTask,
-)
-from plainwright.engine.parser.saved_readings import (
-    ReadingSettings,
-    ReadingStore,
-    SavedReadingParser,
 )
 from plainwright.engine.resolve import Resolver
 from plainwright.engine.resolve.choose import CandidateChooser
@@ -49,7 +44,7 @@ class Plainwright:
         name = await ui.extract("get the First Name within Individual 1")
         print(ui.usage.summary())
 
-    Every step takes a sentence, and optionally ``seconds``, ``values`` and ``index``. When
+    Await every step. It takes a sentence, and optionally ``seconds``, ``values`` and ``index``. When
     several elements match, ``index=2`` means the second in page order and ``index=-1`` the
     last. A step raises a ``PlainwrightError`` when it cannot do what was asked. ``extract``
     returns the value it read. The others return a result describing what they did.
@@ -83,7 +78,7 @@ class Plainwright:
         action_timeout_ms: int = 5000,
         log_path: Path | str | None = None,
         failures_path: Path | str | None = None,
-        readings: ReadingSettings | None = None,
+        cache: CacheSettings | None = None,
     ) -> None:
         """Run steps on ``page``.
 
@@ -93,10 +88,11 @@ class Plainwright:
         ``PLAINWRIGHT_LOG`` variable, names a file that gets one line of JSON per step.
         ``failures_path``, or ``PLAINWRIGHT_FAILURES``, names a folder that gets a screenshot and
         a Playwright trace for each step that fails.
-        ``readings`` says whether sentences are read once and saved.
+        ``cache`` says whether what a sentence means is saved, and where.
         """
         self._page = page
-        settings = settings or LlmSettings.load()
+        cache = cache or CacheSettings.load()
+        settings = settings or LlmSettings.load(needs_model=cache.mode != "strict")
         self._ledger = UsageLedger()
         chooser = CandidateChooser.from_settings(settings, ledger=self._ledger)
         resolver = Resolver(SnapshotCapturer.for_page(page), chooser)
@@ -106,15 +102,22 @@ class Plainwright:
         reader = ElementReader(elements)
         judge = ConditionJudge(reader)
 
-        readings = readings or ReadingSettings.load()
-        act_parser = self._parser(settings, readings, ACT_PARSING)
-        condition_parser = self._parser(settings, readings, CONDITION_PARSING)
-        extract_parser = self._parser(settings, readings, EXTRACT_PARSING)
+        acts, conditions, extracts = (
+            LlmInstructionParser.from_settings(settings, task=task, ledger=self._ledger)
+            for task in (ACT_PARSING, CONDITION_PARSING, EXTRACT_PARSING)
+        )
+        self._act = Act(acts, resolver, performer, seconds=act_seconds)
+        self._wait = Wait(conditions, resolver, judge, seconds=wait_seconds)
+        self._assert = Assert(conditions, resolver, judge, seconds=assert_seconds)
+        self._extract = Extract(extracts, resolver, reader, seconds=extract_seconds)
 
-        self._act = Act(act_parser, resolver, performer, seconds=act_seconds)
-        self._wait = Wait(condition_parser, resolver, judge, seconds=wait_seconds)
-        self._assert = Assert(condition_parser, resolver, judge, seconds=assert_seconds)
-        self._extract = Extract(extract_parser, resolver, reader, seconds=extract_seconds)
+        if cache.mode != "off":
+            saved = CacheFolder(cache.folder)
+            self._act.cache = SentenceCache(acts, saved, ACT_PARSING.kind, cache.mode)
+            self._extract.cache = SentenceCache(extracts, saved, EXTRACT_PARSING.kind, cache.mode)
+            self._wait.cache = self._assert.cache = SentenceCache(
+                conditions, saved, CONDITION_PARSING.kind, cache.mode
+            )
 
         path = log_path or os.environ.get("PLAINWRIGHT_LOG")
         folder = failures_path or os.environ.get("PLAINWRIGHT_FAILURES")
@@ -134,14 +137,14 @@ class Plainwright:
         """The tokens spent so far, per model and stage."""
         return self._ledger
 
-    async def act(
+    def act(
         self,
         sentence: str,
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
         index: int | None = None,
-    ) -> ActResult:
+    ) -> Coroutine[Any, Any, ActResult]:
         """Do what the sentence says. ``ACTS`` in ``verbs.py`` lists what can be done.
 
         ``values`` fills placeholders, keeping secrets from the model and the log. Every step
@@ -149,48 +152,49 @@ class Plainwright:
 
             await ui.act("type {pw} into Password", values={"pw": password})
         """
-        return await self._act.run(sentence, seconds=seconds, values=values, index=index)
+        return self._act.run(
+            sentence, seconds=seconds, values=values, index=index, caller=Caller.find()
+        )
 
-    async def wait(
+    def wait(
         self,
         sentence: str,
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
         index: int | None = None,
-    ) -> WaitResult:
+    ) -> Coroutine[Any, Any, WaitResult]:
         """Wait until the sentence is true of the page."""
-        return await self._wait.run(sentence, seconds=seconds, values=values, index=index)
+        return self._wait.run(
+            sentence, seconds=seconds, values=values, index=index, caller=Caller.find()
+        )
 
-    async def expect(
+    def expect(
         self,
         sentence: str,
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
         index: int | None = None,
-    ) -> AssertResult:
+    ) -> Coroutine[Any, Any, AssertResult]:
         """Fail unless the sentence is true of the page."""
-        return await self._assert.run(sentence, seconds=seconds, values=values, index=index)
+        return self._assert.run(
+            sentence, seconds=seconds, values=values, index=index, caller=Caller.find()
+        )
 
-    async def extract(
+    def extract(
         self,
         sentence: str,
         *,
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
         index: int | None = None,
-    ) -> str:
+    ) -> Coroutine[Any, Any, str]:
         """Return the value or text of the element the sentence names."""
-        result = await self._extract.run(sentence, seconds=seconds, values=values, index=index)
-        return result.value
+        return self._extract_value(
+            sentence, seconds=seconds, values=values, index=index, caller=Caller.find()
+        )
 
-    def _parser(
-        self, settings: LlmSettings, readings: ReadingSettings, task: ParsingTask
-    ) -> InstructionParser:
-        """A parser for one kind of sentence, recording its tokens in the shared ledger."""
-        parser = LlmInstructionParser.from_settings(settings, task=task, ledger=self._ledger)
-        if readings.mode == "off":
-            return parser
-        store = ReadingStore(readings.path)
-        return SavedReadingParser(parser, store, task.kind, readings.mode)
+    async def _extract_value(self, sentence: str, **options: Any) -> str:
+        """Run an extract step, and return only what it read."""
+        return (await self._extract.run(sentence, **options)).value
