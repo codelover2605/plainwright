@@ -60,48 +60,14 @@ something a step cannot do fails and says why.
 
 ## The cache
 
-The model is asked about each sentence once. What it meant is saved, and later runs use that. Commit
-the `plainwright-cache` folder and review it with your tests.
+The model is asked about each sentence once. What it meant is saved when the step passes, in
+`plainwright-cache`. Commit that folder, and review it with your tests.
 
-Each file of tests or flows has a cache file of its own, in the same place:
+- A check is still made on the page every time. The question is saved, never the answer.
+- A new sentence has to pass on your machine before it can run where `CI` is set.
+- If a sentence was misunderstood, delete its entry.
 
-```text
-flows/applicants.py    ->  plainwright-cache/flows/applicants.yaml
-tests/test_joint.py    ->  plainwright-cache/tests/test_joint.yaml
-```
-
-A sentence is saved with the file it is written in, so a flow is saved once, however many tests call it.
-
-| Saved | Never saved |
-| --- | --- |
-| What the sentence means | Whether a step passed |
-| Which element the model chose, when several matched | What was read from the page by `extract` |
-| | Anything given through `values=` |
-
-- **Only a step that passes is saved.** A sentence the model misread, and so failed, is asked about again.
-- **A check is still made every time.** The saved part is the question, not the answer.
-- **A choice is used only while the matches are exactly the same.** If they differ, the model is asked.
-- **A failed step says how its sentence was understood.** If that is wrong, delete the entry.
-- **Run the tests from the same folder each time.** Cache files are looked for from there.
-
-`PLAINWRIGHT_CACHE` says what to do about anything that is not saved:
-
-| Mode | A new sentence | Matches that differ | Model key |
-| --- | --- | --- | --- |
-| `record`, the default | asks, and saves | asks, and saves | needed |
-| `locked`, the default where `CI` is set | fails | asks, and warns | needed |
-| `strict` | fails | fails | not needed |
-| `off` | asks | asks | needed |
-
-So a new sentence has to pass once on your machine before it can run in CI. That includes a step that is
-meant to fail, which is never saved: write the opposite check, such as "is not" or "is gone".
-
-Two things to look out for:
-
-- Words written in a sentence are saved as they are. Keep secrets in `values=`.
-- A saved choice describes the element, with the labels around it, so that you can review it. A value
-  from `values=` is shown there as its placeholder, unless it is shorter than three characters. If the labels
-  could hold personal data, such as a customer's name in a table row, test with made-up data.
+[The cache](docs/running-tests.md#the-cache) says what is saved, and how to run without a model key.
 
 ## When a step fails
 
