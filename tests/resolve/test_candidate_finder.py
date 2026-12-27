@@ -119,7 +119,7 @@ def test_text_without_an_accessible_name_is_not_a_scope() -> None:
 
 def test_named_container_is_a_scope() -> None:
     """A named dialog scopes its contents."""
-    result = find_candidates("kitchen_sink", "Save", "Edit applicant")
+    result = find_candidates("kitchen_sink", "Save", "Edit guest")
     (candidate,) = result.candidates
     assert candidate.node.name == "Save"
     assert result.groups[0].scopes[0].label_kind == "self"
@@ -128,9 +128,9 @@ def test_named_container_is_a_scope() -> None:
 
 def test_nested_scopes_resolve_inner_to_outer() -> None:
     """Each scope's region must enclose the previous one."""
-    result = find_candidates("applicants", "First Name", "Individual 1", "Applicant Details")
+    result = find_candidates("guests", "First Name", "Guest 1", "Booking Details")
     (region,) = result.groups
-    assert [e.wording for e in region.scopes] == ["Individual 1", "Applicant Details"]
+    assert [e.wording for e in region.scopes] == ["Guest 1", "Booking Details"]
     assert region.scopes[0].region_node.is_ancestor_of(region.candidates[0].node)
     assert region.scopes[1].region_node.is_ancestor_of(region.scopes[0].region_node)
     assert len(result.candidates) == 1
@@ -138,49 +138,49 @@ def test_nested_scopes_resolve_inner_to_outer() -> None:
 
 def test_same_heading_text_in_two_sections_needs_the_outer_scope() -> None:
     """A repeated inner heading is told apart by the outer scope."""
-    assert len(find_candidates("applicants", "First Name", "Individual 1").groups) == 2
-    both = find_candidates("applicants", "First Name", "Individual 1", "Guarantor Details")
+    assert len(find_candidates("guests", "First Name", "Guest 1").groups) == 2
+    both = find_candidates("guests", "First Name", "Guest 1", "Payment Details")
     assert len(both.candidates) == 1
 
 
 def test_scopes_that_do_not_nest_drop_the_candidate() -> None:
-    # Individual 2 exists only under Applicant Details.
+    # Guest 2 exists only under Booking Details.
     """Scopes that do not enclose each other drop the candidate."""
-    result = find_candidates("applicants", "First Name", "Individual 2", "Guarantor Details")
+    result = find_candidates("guests", "First Name", "Guest 2", "Payment Details")
     assert result.candidates == []
     assert "dropped" in result.trace_text()
 
 
 def test_scopes_can_be_written_in_any_order() -> None:
     """Outer-first and inner-first give the same element, arranged by the page's nesting."""
-    inner_first = find_candidates("applicants", "First Name", "Individual 2", "Applicant Details")
-    outer_first = find_candidates("applicants", "First Name", "Applicant Details", "Individual 2")
+    inner_first = find_candidates("guests", "First Name", "Guest 2", "Booking Details")
+    outer_first = find_candidates("guests", "First Name", "Booking Details", "Guest 2")
     assert len(outer_first.candidates) == 1
     assert outer_first.candidates[0].node.ref == inner_first.candidates[0].node.ref
     for result in (inner_first, outer_first):
         (group,) = result.groups
-        assert [e.wording for e in group.scopes] == ["Individual 2", "Applicant Details"]
+        assert [e.wording for e in group.scopes] == ["Guest 2", "Booking Details"]
         assert [e.position for e in group.scopes] == [1, 2]
 
 
 def test_two_scopes_never_share_one_region() -> None:
     """Naming the same region twice cannot be satisfied by a single region."""
-    result = find_candidates("applicants", "First Name", "Individual 2", "Individual 2")
+    result = find_candidates("guests", "First Name", "Guest 2", "Guest 2")
     assert result.candidates == []
 
 
 def test_scope_digits_are_never_fuzzy() -> None:
     """A scope with a different number matches nothing."""
-    assert find_candidates("applicants", "First Name", "Individual 3").candidates == []
+    assert find_candidates("guests", "First Name", "Guest 3").candidates == []
 
 
 def test_partial_scope_matches_a_changing_heading() -> None:
     """A partial scope matches a heading by a stable fragment."""
-    tree_result = CandidateFinder(load_tree("applicants")).find_candidates(
+    tree_result = CandidateFinder(load_tree("guests")).find_candidates(
         Instruction(
             action="type",
             target=Element("First Name"),
-            scopes=(Element("Individual 2"), Element("Applicant", partial=True)),
+            scopes=(Element("Guest 2"), Element("Booking", partial=True)),
         )
     )
     assert len(tree_result.candidates) == 1

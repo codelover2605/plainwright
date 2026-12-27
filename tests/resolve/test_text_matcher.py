@@ -43,21 +43,21 @@ def test_prefix_is_not_a_match() -> None:
 
 
 def test_digits_must_agree() -> None:
-    """Numbers are never fuzzy: 'Individual 2' does not match 'Individual 1'."""
-    assert TextMatcher("Individual 2").match("Individual 1") is None
-    assert TextMatcher("Individual 1").match("Individual 1") is Tier.EXACT
+    """Numbers are never fuzzy: 'Guest 2' does not match 'Guest 1'."""
+    assert TextMatcher("Guest 2").match("Guest 1") is None
+    assert TextMatcher("Guest 1").match("Guest 1") is Tier.EXACT
 
 
 def test_fragment_matches_whole_words_only_when_asked() -> None:
     """Partial matching needs the flag and whole words."""
-    assert TextMatcher("Individual").match("Individual 1 details") is None
-    assert TextMatcher("Individual", partial=True).match("Individual 1 details") is Tier.FRAGMENT
-    assert TextMatcher("Indiv", partial=True).match("Individual 1 details") is None
+    assert TextMatcher("Guest").match("Guest 1 details") is None
+    assert TextMatcher("Guest", partial=True).match("Guest 1 details") is Tier.FRAGMENT
+    assert TextMatcher("Gue", partial=True).match("Guest 1 details") is None
 
 
 def test_fragment_still_requires_digits() -> None:
     """Even a partial match needs every number in the term."""
-    assert TextMatcher("Individual 2", partial=True).match("Individual 1 details") is None
+    assert TextMatcher("Guest 2", partial=True).match("Guest 1 details") is None
 
 
 def test_empty_label_or_term_never_matches() -> None:
@@ -79,10 +79,10 @@ def test_one_matcher_can_check_many_labels() -> None:
 
 def test_suggest_similar_fixes_typos_but_not_numbers() -> None:
     """Suggestions fix typos but never offer a different number."""
-    labels = ["First Name", "Last Name", "Individual 1", "Individual 2"]
+    labels = ["First Name", "Last Name", "Guest 1", "Guest 2"]
     assert TextMatcher("Frist Name").suggest_similar(labels)[0] == "First Name"
-    assert TextMatcher("Individual 3").suggest_similar(labels) == []
-    assert TextMatcher("Individual 2").suggest_similar(labels) == ["Individual 2"]
+    assert TextMatcher("Guest 3").suggest_similar(labels) == []
+    assert TextMatcher("Guest 2").suggest_similar(labels) == ["Guest 2"]
 
 
 def test_suggest_similar_with_nothing_close_is_empty() -> None:

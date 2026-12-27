@@ -8,14 +8,14 @@ import pytest
 from plainwright.engine.cache import CacheEntry, CacheFolder, Caller
 
 
-def written_in(path: Path, module: str = "tests.test_joint") -> Caller:
+def written_in(path: Path, module: str = "tests.test_trip") -> Caller:
     """A line of this file, which is created."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch()
     return Caller(str(path), 1, module)
 
 
-@pytest.mark.parametrize("name", ["flows/applicants.py", "tests/web/test_joint.py", "run.py"])
+@pytest.mark.parametrize("name", ["flows/guests.py", "tests/web/test_trip.py", "run.py"])
 def test_a_file_of_the_project_keeps_its_place(tmp_path: Path, name: str) -> None:
     """So the two are easy to find from each other, and change together in a pull request."""
     file = CacheFolder("cache").file_for(written_in(tmp_path / name))

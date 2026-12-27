@@ -32,7 +32,7 @@ def rendered_candidates(page: str, target: str, *scopes: str) -> list[dict]:
 
 def test_ids_run_across_groups_in_page_order() -> None:
     """Candidates are numbered c1, c2, ... over every group."""
-    _, result, view = build("applicants", "First Name", "Individual 1")
+    _, result, view = build("guests", "First Name", "Guest 1")
     assert [view.id_of(candidate) for candidate in view.candidates] == ["c1", "c2"]
     assert view.candidates == result.candidates
     assert len(view.groups) == 2
@@ -40,7 +40,7 @@ def test_ids_run_across_groups_in_page_order() -> None:
 
 def test_the_view_reuses_the_found_objects() -> None:
     """Groups and candidates are CandidateFinder's own, not copies."""
-    _, result, view = build("applicants", "First Name", "Individual 1")
+    _, result, view = build("guests", "First Name", "Guest 1")
     assert view.groups[0] is result.groups[0]
     assert view.find("c1") is result.candidates[0]
 
@@ -74,12 +74,12 @@ def test_states_keep_only_what_is_on() -> None:
 def test_surroundings_name_the_nearest_named_elements() -> None:
     """With no scope, a candidate is described by the named elements around it."""
     _, result, view = build("kitchen_sink", "Save")
-    assert view.surroundings(result.candidates[0]) == ['dialog "Edit applicant"']
+    assert view.surroundings(result.candidates[0]) == ['dialog "Edit guest"']
 
 
 def test_surroundings_stop_at_the_scope() -> None:
     """The scope already says where the candidate is, so it is not repeated."""
-    _, result, view = build("kitchen_sink", "Save", "Edit applicant")
+    _, result, view = build("kitchen_sink", "Save", "Edit guest")
     assert view.surroundings(result.candidates[0]) == []
 
 
@@ -107,21 +107,21 @@ def test_rendering_is_valid_yaml_in_three_parts() -> None:
 
 
 def test_same_named_regions_are_told_apart_by_what_surrounds_them() -> None:
-    """Both "Individual 1" regions carry the heading of the section they sit in."""
-    parsed = render_parsed("applicants", "First Name", "Individual 1")
+    """Both "Guest 1" regions carry the heading of the section they sit in."""
+    parsed = render_parsed("guests", "First Name", "Guest 1")
     first, second = parsed["candidates"]
     assert (first["group"], second["group"]) == ("g1", "g2")
     assert first["within"] == [
-        {"scope": "s1", "label": "heading", "under": ['heading "Applicant Details"']}
+        {"scope": "s1", "label": "heading", "under": ['heading "Booking Details"']}
     ]
     assert second["within"] == [
-        {"scope": "s1", "label": "heading", "under": ['heading "Guarantor Details"']}
+        {"scope": "s1", "label": "heading", "under": ['heading "Payment Details"']}
     ]
 
 
 def test_the_offer_maps_each_group_to_its_candidates() -> None:
     """What a picker's answer is checked against."""
-    _, _, view = build("applicants", "First Name", "Individual 1")
+    _, _, view = build("guests", "First Name", "Guest 1")
     assert view.offer().groups == {"g1": ["c1"], "g2": ["c2"]}
 
 
@@ -130,26 +130,26 @@ def test_the_target_and_scopes_share_the_element_shape() -> None:
     instruction = Instruction(
         action="type",
         target=Element("First Name", control="field"),
-        scopes=(Element("Individual 1", control="section", partial=True),),
+        scopes=(Element("Guest 1", control="section", partial=True),),
         value="Ada",
     )
-    result = CandidateFinder(load_tree("applicants")).find_candidates(instruction)
+    result = CandidateFinder(load_tree("guests")).find_candidates(instruction)
     parsed = yaml.safe_load(YamlViewRenderer().render(instruction, CandidateView(result.groups)))
     assert parsed["task"]["target"] == {"text": "First Name", "control": "field"}
     assert parsed["task"]["scopes"] == [
-        {"id": "s1", "text": "Individual 1", "control": "section", "partial": True}
+        {"id": "s1", "text": "Guest 1", "control": "section", "partial": True}
     ]
     assert parsed["task"]["value"] == "Ada"
 
 
 def test_each_group_points_back_to_its_scopes_by_id() -> None:
     """With two scopes written in either order, a group names both ids, innermost first."""
-    parsed = render_parsed("applicants", "First Name", "Applicant Details", "Individual 1")
+    parsed = render_parsed("guests", "First Name", "Booking Details", "Guest 1")
     ids = {scope["text"]: scope["id"] for scope in parsed["task"]["scopes"]}
-    assert ids == {"Applicant Details": "s1", "Individual 1": "s2"}
+    assert ids == {"Booking Details": "s1", "Guest 1": "s2"}
     for group in parsed["candidates"]:
         assert [entry["scope"] for entry in group["within"]] == ["s2", "s1"]
-        assert "under" not in group["within"][1]  # nothing labelled sits above Applicant Details
+        assert "under" not in group["within"][1]  # nothing labelled sits above Booking Details
 
 
 def test_awkward_labels_cannot_break_the_structure() -> None:

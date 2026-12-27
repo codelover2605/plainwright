@@ -126,9 +126,9 @@ async def test_a_condition_never_compares_with_a_placeholder(browser_page: Page)
 
 @pytest.mark.parametrize(
     "written",
-    ["{applicant.first_name}", "{first name}", "{first-name}", "{{name}}", "{name", "name}", "{}"],
+    ["{guest.first_name}", "{first name}", "{first-name}", "{{name}}", "{name", "name}", "{}"],
 )
-@pytest.mark.parametrize("values", [None, {"name": "Ada"}, {"applicant.first_name": "Ada"}])
+@pytest.mark.parametrize("values", [None, {"name": "Ada"}, {"guest.first_name": "Ada"}])
 async def test_braces_that_are_not_a_placeholder_are_never_typed(
     browser_page: Page, written: str, values: dict | None
 ) -> None:

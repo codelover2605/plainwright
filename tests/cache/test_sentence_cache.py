@@ -30,7 +30,7 @@ SAVE = "<button onclick=\"window.clicked='save'\">Save</button>"
 # Two buttons that only their sections tell apart.
 TWO = """
 <section aria-label="Address"><button onclick="window.clicked='address'">Save</button></section>
-<section aria-label="Income"><button onclick="window.clicked='income'">Save</button></section>
+<section aria-label="Rewards"><button onclick="window.clicked='rewards'">Save</button></section>
 """
 SECOND = {"group": "g1", "candidate_id": "c2", "reason": ""}
 
@@ -163,12 +163,12 @@ async def test_a_choice_is_used_again_on_the_same_page(
     scripted = Scripted(browser_page, reading("click", "Save"), pick=SECOND)
     act = with_cache(scripted.act(), "act", "record")
     assert (await act.run("click Save", caller=test_file)).how == "picker"
-    assert "under" in CACHE.read_text() and "Income" in CACHE.read_text()
+    assert "under" in CACHE.read_text() and "Rewards" in CACHE.read_text()
     await browser_page.evaluate("window.clicked = null")
 
     strict = with_cache(Scripted(browser_page).act(seconds=0.2), "act", "strict")
     assert (await strict.run("click Save", caller=test_file)).how == "saved"
-    assert await clicked(browser_page) == "income"
+    assert await clicked(browser_page) == "rewards"
 
 
 async def test_a_page_that_differs_is_asked_about_again(

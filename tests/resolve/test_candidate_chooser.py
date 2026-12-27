@@ -99,7 +99,7 @@ async def test_unknown_id_is_a_choice_error() -> None:
 async def test_a_candidate_outside_the_named_group_is_a_choice_error() -> None:
     """The chooser checks the pair itself, so a picker that skips its own check cannot slip one in."""
     picker = ScriptedPicker(Pick("g2", "c1"))
-    instruction, result = find_candidates("applicants", "First Name", "Individual 1")
+    instruction, result = find_candidates("guests", "First Name", "Guest 1")
     with pytest.raises(ChoiceError, match="c1' is not in group g2"):
         await CandidateChooser(picker).choose(instruction, result)
 
@@ -115,10 +115,8 @@ async def test_a_missing_scope_is_named_in_the_error() -> None:
 
 async def test_a_target_outside_the_scope_is_named_in_the_error() -> None:
     """Each part exists, but not together: the error says which combination was not found."""
-    instruction, result = find_candidates(
-        "applicants", "First Name", "Guarantor Details", "Individual 2"
-    )
-    with pytest.raises(NotFoundError, match="inside 'Guarantor Details' and 'Individual 2'"):
+    instruction, result = find_candidates("guests", "First Name", "Payment Details", "Guest 2")
+    with pytest.raises(NotFoundError, match="inside 'Payment Details' and 'Guest 2'"):
         await CandidateChooser().choose(instruction, result)
 
 
