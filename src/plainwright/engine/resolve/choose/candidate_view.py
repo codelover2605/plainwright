@@ -105,8 +105,8 @@ class CandidateView:
         """The nearest labelled regions around one scope region of a group, nearest first.
 
         The search stops at the next scope region out, which the view already states. This is
-        what tells two regions with the same name apart, such as the "Individual 1" under
-        "Applicant Details" and the one under "Guarantor Details".
+        what tells two regions with the same name apart, such as the "Guest 1" under
+        "Booking Details" and the one under "Billing Details".
         """
         outer = group.scopes[index + 1].region_node if index + 1 < len(group.scopes) else None
         return self._context(group.scopes[index].region_node, outer)

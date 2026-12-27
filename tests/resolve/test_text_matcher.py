@@ -10,6 +10,7 @@ from plainwright.engine.resolve.find import TextMatcher, Tier
         ("Street *", "street"),
         ("† Notes", "notes"),
         ("ＬＯＧＩＮ", "login"),
+        ("Customer\u2019s \u201cusual\u201d name", 'customer\'s "usual" name'),
     ],
 )
 def test_normalise(raw: str, expected: str) -> None:

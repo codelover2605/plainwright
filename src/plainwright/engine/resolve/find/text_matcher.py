@@ -37,6 +37,8 @@ class TextMatcher:
     _REQUIRED_MARKERS = "*†"
     # Punctuation that ends a label or a sentence, which authors usually leave off.
     _CLOSING = ".:!\u2026"
+    # Curly quotes, and the straight ones that a keyboard types.
+    _STRAIGHT_QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
     # Any run of whitespace.
     _WHITESPACE = re.compile(r"\s+")
     # Any run of digits, used to make sure numbers agree.
@@ -56,8 +58,8 @@ class TextMatcher:
         change between runs.
 
         ``ignore_spacing`` lets "login" match "Log in". Scopes turn it off so that a camelCase
-        name like ``identityVerificationDocumentType`` can never satisfy a scope of
-        "identity verification".
+        name like ``deliveryAddressType`` can never satisfy a scope of
+        "delivery address".
         """
         normalised = self.normalise(wanted)
         self._wanted = normalised.rstrip(self._CLOSING + " ") or normalised
@@ -66,11 +68,11 @@ class TextMatcher:
 
     @classmethod
     def normalise(cls, text: str) -> str:
-        """Make text comparable: fold case and width, and collapse runs of spaces.
+        """Make text comparable: fold case, width and quotes, and collapse spaces.
 
         Example: ``"  First   Name "`` becomes ``"first name"``.
         """
-        folded = unicodedata.normalize("NFKC", text).casefold()
+        folded = unicodedata.normalize("NFKC", text).translate(cls._STRAIGHT_QUOTES).casefold()
         return cls._WHITESPACE.sub(" ", folded).strip()
 
     @classmethod
@@ -83,7 +85,7 @@ class TextMatcher:
     def match(self, label: str | None) -> Tier | None:
         """Say how tightly ``label`` matches the wanted text, or return None when it does not.
 
-        Numbers are never fuzzy: "Individual 2" does not match "Individual 1" at any tier.
+        Numbers are never fuzzy: "Guest 2" does not match "Guest 1" at any tier.
         """
         if not label or not self._wanted:
             return None
@@ -107,7 +109,7 @@ class TextMatcher:
         """List the labels nearest to the wanted text, to help the author fix a typo.
 
         This is advice for an error message and is never used to pick an element. Labels with
-        different numbers are left out, because suggesting "Individual 1" for "Individual 2"
+        different numbers are left out, because suggesting "Guest 1" for "Guest 2"
         would point the author at the wrong element.
         """
         wanted_numbers = self._NUMBERS.findall(self._wanted)

@@ -26,6 +26,22 @@ TABLE = """
   <tr><td>Bob</td><td><button onclick="window.clicked = 'bob'">Delete</button></td></tr>
 </table>
 """
+BOLD = """
+<main>
+  <div><div><p><strong>Billing</strong></p><p><strong>Terms</strong></p><p>Read them.</p></div>
+    <div><button onclick="window.clicked = 'billing'">Delete</button></div></div>
+  <div><div><p><strong>Shipping</strong></p><p>Read this too.</p></div>
+    <div><button onclick="window.clicked = 'shipping'">Delete</button></div></div>
+</main>
+"""
+WRAPPED_HEADING = """
+<main>
+  <article><h2><p>Billing</p></h2>
+    <button onclick="window.clicked = 'billing'">Delete</button></article>
+  <article><h2><p>Shipping</p></h2>
+    <button onclick="window.clicked = 'shipping'">Delete</button></article>
+</main>
+"""
 DIALOG_H1 = """
 <main><button onclick="window.clicked = 'page'">Close</button>
 <div role="dialog"><h1>Settings</h1>
@@ -37,13 +53,26 @@ DIALOG_H1 = """
     ("html", "target", "scope", "expected"),
     [
         (CARDS, "Delete", "Shipping", "shipping"),
+        (BOLD, "Delete", "Shipping", "shipping"),
+        (BOLD, "Delete", "Billing", "billing"),
+        (WRAPPED_HEADING, "Delete", "Shipping", "shipping"),
         (CARDS, "Delete", "Billing", "billing"),
         (TITLED, "Delete", "Shipping", "shipping"),
         (TABLE, "Delete", "Bob", "bob"),
         (DIALOG_H1, "Close", "Settings", "dialog"),
         (DIALOG_H1, "Close", "dialog", "dialog"),
     ],
-    ids=["card", "first card", "title", "table row", "h1 in dialog", "the only dialog"],
+    ids=[
+        "card",
+        "bold title",
+        "bold title, first",
+        "wrapped heading",
+        "first card",
+        "title",
+        "table row",
+        "h1 in dialog",
+        "the only dialog",
+    ],
 )
 async def test_a_scope_works_on_common_layouts(
     browser_page: Page, html: str, target: str, scope: str, expected: str

@@ -12,7 +12,7 @@ from plainwright.engine.cache.caller import Caller
 class CacheFolder:
     """Gives each file of tests or flows a cache file of its own, in the same place.
 
-    ``flows/applicants.py`` has ``plainwright-cache/flows/applicants.yaml``. A sentence is saved
+    ``flows/guests.py`` has ``plainwright-cache/flows/guests.yaml``. A sentence is saved
     with the file it is written in, so a flow is saved once, however many tests call it.
     """
 

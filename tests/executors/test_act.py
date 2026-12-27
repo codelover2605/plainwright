@@ -123,13 +123,13 @@ async def test_a_model_choice_between_matches_is_acted_on(browser_page: Page) ->
 async def test_an_element_that_refuses_the_action_is_an_action_error(
     browser_page: Page,
 ) -> None:
-    """A disabled button cannot be clicked, and the reason comes from the browser."""
+    """A disabled button cannot be clicked, and the reason says so."""
     await open_page(browser_page, "shop")
     act = Scripted(browser_page, reading("click", "Reset")).act(action_timeout_ms=300)
     with pytest.raises(ActionError) as error:
         await act.run("click Reset")
     assert error.value.action == "click"
-    assert "Timeout" in error.value.reason
+    assert "disabled" in error.value.reason
 
 
 async def test_selecting_in_something_that_is_not_a_select_is_an_action_error(

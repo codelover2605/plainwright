@@ -58,12 +58,17 @@ class Node:
 
     @property
     def label(self) -> str | None:
-        """What a person reads on the element: its name, else its own text, else its text children."""
+        """What a person reads on the element: its name, else its own text, else its text children.
+
+        A heading that wraps its words in another element is read through it.
+        """
         if self.name:
             return self.name
         if self.text:
             return self.text
         parts = [child.text for child in self.children if child.role == "text" and child.text]
+        if not parts and self.role == "heading":
+            parts = [child.label for child in self.children if child.label]
         return " ".join(parts) or None
 
     def ancestors(self) -> list[Node]:

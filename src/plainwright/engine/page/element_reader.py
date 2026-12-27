@@ -37,18 +37,59 @@ class ElementReader:
   }
   const shown = element.innerText ?? element.textContent ?? '';
   if (element.isContentEditable || name === null || tidy(shown) !== tidy(name)) return shown;
-  if (ownWordsAreValue && element.matches(standsAlone)) return shown;
-  const next = element.nextElementSibling;
-  const isTerm = element.matches('dt') && next?.matches('dd');
-  const isRowLabel = element.matches('th, td') && element.parentElement.children.length === 2;
-  return next && (isTerm || isRowLabel) ? next.innerText : null;
+  const heads = 'a, button, h1, h2, h3, h4, h5, h6, li, option, ' +
+    '[role]:not([role=cell], [role=gridcell], [role=rowheader], [role=term])';
+  if (!element.matches(heads)) {
+    // A page often wraps the words of a label. The value is beside the outermost wrapper.
+    let label = element;
+    while (label.parentElement?.children.length === 1 &&
+           !label.parentElement.matches(heads + ', body') &&
+           tidy(label.parentElement.innerText ?? '') === tidy(name)) {
+      label = label.parentElement;
+    }
+    const pair = label.parentElement;
+    const next = label.nextElementSibling;
+    const isTerm = label.matches('dt') && next?.matches('dd');
+    const holdsOnlyThese = pair?.children.length === 2 && !pair.matches('body') &&
+      !Array.from(pair.childNodes).some(node => node.nodeType === 3 && node.data.trim());
+    const holdsMore = 'a, button, input, select, textarea, h1, h2, h3, h4, h5, h6, th, label';
+    const isValue = next && !next.matches(holdsMore) &&
+      (next.matches('td, dd') || !next.querySelector('button, input, select, textarea'));
+    if (next && (isTerm || (holdsOnlyThese && isValue))) return next.innerText;
+  }
+  return ownWordsAreValue && element.matches(standsAlone) ? shown : null;
 }
 """
 
     # Runs in the page. False for an element that is in the tree but cannot be seen. Playwright's
-    # own is_visible() counts a fully transparent element as visible.
+    # own is_visible() counts a fully transparent element as visible. An element with
+    # `display: contents`, such as a slot, has no box of its own: it is seen when what it holds is.
     _SHOWN_SCRIPT = """
-element => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+element => {
+  const isSeen = node => {
+    if (getComputedStyle(node).display !== 'contents') {
+      return node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    }
+    const slotted = node.localName === 'slot' ? node.assignedNodes() : [];
+    const held = slotted.length ? slotted : (node.shadowRoot ?? node).childNodes;
+    return Array.from(held).some(child => {
+      if (child.nodeType === 1) return isSeen(child);
+      if (child.nodeType !== 3 || !child.data.trim()) return false;
+      const range = document.createRange();
+      range.selectNodeContents(child);
+      return range.getClientRects().length > 0 && isAround(node);
+    });
+  };
+  // Text straight inside is seen when the nearest element with a box is.
+  const isAround = node => {
+    if (getComputedStyle(node).visibility !== 'visible') return false;
+    while (node && getComputedStyle(node).display === 'contents') {
+      node = node.assignedSlot ?? node.parentElement ?? node.getRootNode().host;
+    }
+    return !node || node.checkVisibility({ opacityProperty: true });
+  };
+  return isSeen(element);
+}
 """
 
     # Runs in the page. True for an element that can be switched off: a form control, a link,
@@ -83,9 +124,11 @@ element => Boolean(element.control) || element.matches(
         the kind word in the sentence. A fragment ("the message containing Saved") cannot be
         a label, so the element's whole text is its value.
 
-        A button, heading or paragraph that says just what was asked for may be the thing
-        wanted, which suits extract. A condition passes ``own_words_are_value=False``, since
-        checking "Status" against the word Status proves nothing.
+        The value is what sits beside the label, when the two are all that their parent holds.
+        With nothing beside it, a button, heading or paragraph that says just what was asked for
+        may be the thing wanted, which suits extract. A condition passes
+        ``own_words_are_value=False``, since checking "Status" against the word Status proves
+        nothing.
 
         A piece of text that has no ref cannot be located, so its snapshot text is used.
         """

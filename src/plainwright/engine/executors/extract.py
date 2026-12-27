@@ -24,7 +24,7 @@ class ExtractResult(StepResult):
 
 
 class Extract(Executor[ExtractResult]):
-    """Runs one extract step: ``get the First Name within Individual 1``.
+    """Runs one extract step: ``get the First Name within Guest 1``.
 
     The value is read from the element by code. The model never reports what the page says, so
     it cannot make a value up.

@@ -212,6 +212,18 @@ def test_a_kind_word_prefers_the_real_thing(control: str | None, refs: list[str]
     assert [candidate.node.ref for candidate in result.candidates] == refs
 
 
+@pytest.mark.parametrize(
+    ("action", "refs"), [("select", ["e2"]), ("type", ["e2"]), ("click", ["e1", "e2"])]
+)
+def test_text_loses_to_a_control_that_can_be_changed(action: str, refs: list[str]) -> None:
+    """A column title called "Country" is not where an option is chosen."""
+    text = '- generic "Country" [ref=e1]\n- combobox "Country" [ref=e2]'
+    result = CandidateFinder(SnapshotParser().parse(text)).find_candidates(
+        Instruction(action=action, target=Element("Country"))
+    )
+    assert [candidate.node.ref for candidate in result.candidates] == refs
+
+
 def test_aria_roles_come_from_playwright() -> None:
     """The role list is read from Playwright, not hand-written."""
     from plainwright.engine.resolve.find.scope_markers import ARIA_ROLES

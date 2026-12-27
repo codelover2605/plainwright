@@ -11,7 +11,7 @@ from typing import Protocol
 class Element:
     """Something on the page the author named: the element to act on, or a region around it."""
 
-    # The words the author wrote, such as "First Name" or "Applicant Details".
+    # The words the author wrote, such as "First Name" or "Booking Details".
     text: str
     # The author's word for the kind of thing it is, from wording like "Login button" or
     # "Login dialog". See kinds.py for the words that the page is checked for. Any other is only
@@ -30,7 +30,7 @@ class Element:
 
 @dataclass(frozen=True)
 class Instruction:
-    """``type "Ada" into "First Name" within "Individual 1" within "Applicant Details"``."""
+    """``type "Ada" into "First Name" within "Guest 1" within "Booking Details"``."""
 
     # What is asked: an action (click), a condition (enabled) or a read. See verbs.py.
     action: str

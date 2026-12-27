@@ -11,7 +11,7 @@ from plainwright.engine.parser.verbs import VERBS
 class MeaningReader:
     """Reads what ``Instruction.described`` writes, from left to right.
 
-    ``type "Ada" in field "First Name" within "Applicant 1"`` is a verb, its value if it takes
+    ``type "Ada" in field "First Name" within "Guest 1"`` is a verb, its value if it takes
     one, then the elements. Everything the author wrote is in quotation marks, so a name such as
     "Sign in" cannot be taken for one of the words between them.
     """

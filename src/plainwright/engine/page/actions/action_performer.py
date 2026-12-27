@@ -32,6 +32,40 @@ class ActionPerformer:
     _TAKES_FILES_SCRIPT = """
 element => (element.matches('input') ? element : element.closest('label')?.control)?.type === 'file'
 """
+    # Runs in the page. How a person would tick a box that the page draws in place of the real one:
+    # "through" when the box's own label lies over it, "label" when the box is out of reach and its
+    # label is on show, or "" when the box itself is there to click. A label that holds a link is
+    # not used, since the click could follow the link.
+    _WAY_TO_TICK_SCRIPT = """
+element => {
+  const labels = Array.from(element.labels ?? []);
+  if (!labels.length || element.disabled) return '';
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const box = element.getBoundingClientRect();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const hit = element.getRootNode().elementFromPoint(x, y);
+  if (hit === element) return '';
+  if (hit?.closest('label')?.control === element) return hit.closest('a, button') ? '' : 'through';
+  const isOutside = x < 0 || y < 0 || x > innerWidth || y > innerHeight;
+  const isUnseen = !box.width || !box.height || isOutside ||
+    getComputedStyle(element).opacity === '0' || getComputedStyle(element).clip !== 'auto' ||
+    getComputedStyle(element).clipPath !== 'none';
+  const label = labels.find(one => one.checkVisibility() && !one.querySelector('a, button'));
+  return isUnseen && label ? 'label' : '';
+}
+"""
+    # Playwright writes this in its log only once the click itself is done.
+    _CLICK_WAS_DONE = "waiting for scheduled navigations to finish"
+    # What Playwright's log says is in the way, and how to tell the author. The rest of the log is
+    # never shown, because it quotes the page.
+    _IN_THE_WAY = (
+        ("element is not enabled", "it is disabled. If it is enabled later, wait for that first"),
+        ("intercepts pointer events", "something else covers it"),
+        ("element is not stable", "it kept moving"),
+        ("element is not visible", "it cannot be seen"),
+    )
+    # The verbs that are over once the mouse has clicked.
+    _CLICKS = ("click", "double_click", "right_click")
     # How many moves the mouse makes in a drag. Many pages ignore a drag that jumps.
     _DRAG_STEPS = 10
 
@@ -98,6 +132,8 @@ element => (element.matches('input') ? element : element.closest('label')?.contr
                 ends = self._elements.locate(node), self._elements.locate(destination)
                 await self._on_two[verb](*ends)
         except PlaywrightError as error:
+            if verb in self._CLICKS and self._CLICK_WAS_DONE in str(error):
+                return  # it was clicked, and the page it leads to is slow to come
             # Playwright's own error quotes what was typed, and a traceback would print it.
             cause = error if instruction.value is None else None
             raise ActionError(verb, self._reason(instruction, error)) from cause
@@ -108,6 +144,9 @@ element => (element.matches('input') ? element : element.closest('label')?.contr
 
         The browser quotes a key or an address, and either may hold a secret.
         """
+        for seen, meaning in ActionPerformer._IN_THE_WAY:
+            if seen in str(error):
+                return f"{meaning}."
         reason = BrowserError.reason_of(error)
         if instruction.value is None or instruction.value in instruction.source:
             return reason
@@ -139,11 +178,27 @@ element => (element.matches('input') ? element : element.closest('label')?.contr
 
     async def _check(self, locator: Locator, value: str) -> None:
         """Tick a checkbox, radio button or switch."""
-        await locator.check(timeout=self._timeout_ms)
+        await self._set_checked(locator, True)
 
     async def _uncheck(self, locator: Locator, value: str) -> None:
         """Untick a checkbox or switch."""
-        await locator.uncheck(timeout=self._timeout_ms)
+        await self._set_checked(locator, False)
+
+    async def _set_checked(self, locator: Locator, checked: bool) -> None:
+        """Tick or untick a box, through its label when the page hides the real one.
+
+        Playwright checks afterwards that the box changed, whichever way it was clicked.
+        """
+        way = await locator.evaluate(self._WAY_TO_TICK_SCRIPT, timeout=self._timeout_ms)
+        if way == "label":
+            handle = await locator.evaluate_handle(
+                "element => Array.from(element.labels).find(one => one.checkVisibility() &&"
+                " !one.querySelector('a, button'))"
+            )
+            await handle.as_element().set_checked(checked, timeout=self._timeout_ms)
+            return
+        # Forced only when what lies over the box is its own label, which passes the click on.
+        await locator.set_checked(checked, force=way == "through", timeout=self._timeout_ms)
 
     async def _upload(self, locator: Locator, value: str) -> None:
         """Give a file to a file input, or to the file chooser that a button opens."""
