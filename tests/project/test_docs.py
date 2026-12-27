@@ -41,3 +41,28 @@ def test_every_guide_is_linked_from_the_readme() -> None:
     readme = without_code(ROOT / "README.md")
     missing = [page.name for page in ROOT.glob("docs/*.md") if f"(docs/{page.name}" not in readme]
     assert missing == []
+
+
+def test_every_variable_is_in_the_settings_page() -> None:
+    """A setting that is not written down is not found."""
+    source = "".join(path.read_text(encoding="utf-8") for path in ROOT.glob("src/**/*.py"))
+    used = set(re.findall(r"[\"`]((?:LLM|PLAINWRIGHT)_[A-Z_]+)[\"`]", source))
+    page = (ROOT / "docs" / "settings.md").read_text(encoding="utf-8")
+    assert used
+    assert [name for name in sorted(used) if f"`{name}`" not in page] == []
+
+
+def test_every_error_is_in_the_troubleshooting_page() -> None:
+    """An author can look up whatever a step raises."""
+    source = (ROOT / "src" / "plainwright" / "errors.py").read_text(encoding="utf-8")
+    names = re.findall(r"^class (\w+)\((?!Exception|UserWarning)", source, re.MULTILINE)
+    page = (ROOT / "docs" / "troubleshooting.md").read_text(encoding="utf-8")
+    assert names
+    assert [name for name in names if f"`{name}`" not in page] == []
+
+
+def test_every_guide_is_in_the_menu_of_the_site() -> None:
+    """The site's own check does not notice a page that is missing from the menu."""
+    menu = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    guides = {page.name for page in ROOT.glob("docs/*.md")} - {"architecture.md"}
+    assert [name for name in sorted(guides) if f": {name}\n" not in menu] == []

@@ -1,7 +1,6 @@
-# Writing steps
+# Step reference
 
-How to write a sentence, and what each part of it can do. To run tests and look into failures, see
-[Running tests](running-tests.md).
+Everything a sentence can do, and the rules. For steps to copy, start with [Common steps](common-steps.md).
 
 Write freely: "navigate to Settings" and "click Settings" mean the same. This page lists the things a
 step can do, not the words it must use. A sentence that asks for anything else fails and says why.
@@ -41,17 +40,16 @@ await ui.expect("'Checkout: Overview' is displayed")
 
 Without the quotes, that can be read as "Overview" within "Checkout".
 
-**When the page uses another name.** "Postcode" may be "Zip code" on the page. The first time you run an
-`act` step whose words are nowhere on the page, the model is asked whether one of the controls is the same
-thing. If so, the step goes on, and a warning says which control it was. Its name is saved in
-[the cache](running-tests.md#the-cache) as `found as`: **check that it is right**, as you would any other
-change.
+### When the page uses another name
+
+"Postcode" may be "Zip code" on the page. The first time you run an `act` step whose words are nowhere on the
+page, the model is asked whether one of the controls is the same thing. If so, the step goes on, and a warning
+says which control it was. Its name is saved in [the cache](cache.md) as `found as`: **check that it is right**,
+as you would any other change.
 
 - This happens only on your machine. In CI, a name that is not saved fails the step.
 - Checks, waits and `extract` need the page's own words. Something they cannot find may be a fault.
 - So do scopes, a drag, and a step with `index=`.
-- The model sees the names of the controls that could be meant, up to 100. Use made-up data if those could be
-  personal.
 
 ### Kinds
 
@@ -102,41 +100,26 @@ differently.
 await ui.act("type {password} into Password", values={"password": os.environ["SHOP_PASSWORD"]})
 ```
 
-- **Secrets:** always put them in `values=`. A sentence is sent to the model provider as written.
+- **Secrets:** always put them in `values=`, and never in the sentence.
 - **Changing values:** put an order number or a date in `values=` too, as `{id}`, so the sentence stays
   the same from run to run.
 - **Braces** are only for placeholders, and a placeholder is one name: `{first_name}`, not
   `{applicant.first_name}`. Anything else in braces fails. To type a brace, put the text in `values=`.
 
-A secret belongs in what is typed or compared, not in the name of an element. When several elements
-match, the model that chooses between them sees the name filled in.
+### What the model sees
 
-## Steps used by many tests
+| When | What is sent |
+| --- | --- |
+| A sentence is new | The sentence, with placeholders such as `{password}` not filled in |
+| Several elements match | Also the names of those elements, their states and the headings around them |
+| Nothing has the name, in an `act` step | The same, for up to 100 controls that could be meant |
 
-Put them in a function that takes `ui`. There are no selectors to keep, so a page object is not needed.
-Name it after what the user does, and pass in what changes:
+It never sees a screenshot or the whole page. Text to type or compare is sent as its placeholder. A placeholder
+in an element's **name**, such as `click Delete {customer}`, is filled in when the model has to choose. So keep
+secrets out of names, and use made-up data if names on the page could be personal.
 
-```python
-# flows/applicants.py
-async def add_applicant(ui, name, email):
-    await ui.act("click Add applicant")
-    await ui.act("type {name} into Full name", values={"name": name})
-    await ui.act("type {email} into Email", values={"email": email})
-    await ui.act("click Save and continue")
-```
-
-```python
-from flows.applicants import add_applicant
-
-
-async def test_two_applicants(ui):
-    for name, email in [("Ada", "ada@example.com"), ("Alan", "alan@example.com")]:
-        await add_applicant(ui, name, email)
-    await ui.expect("Applicants added is 2")
-```
-
-Keep the checks in the test, so that a reader sees what it proves. [The examples](../examples/README.md) are
-written this way.
+Once a sentence is in [the cache](cache.md), it is sent again only if several elements match and they are not the
+same as before.
 
 ## Not supported
 

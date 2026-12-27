@@ -67,4 +67,10 @@ uv run ruff format .
 uv run pytest
 ```
 
+If you changed the documentation, build the site. It fails on a broken link:
+
+```
+uv run --group docs zensical build --strict
+```
+
 Live tests need a model key and cost a little: set `PLAINWRIGHT_LIVE=1` and run `tests/live`.

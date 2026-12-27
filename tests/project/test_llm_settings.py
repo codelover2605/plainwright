@@ -1,9 +1,20 @@
+import sys
+
 import pytest
 from pydantic import ValidationError
 
 from plainwright import Plainwright
 from plainwright.errors import ModelUnavailableError
 from plainwright.llm import LlmSettings
+
+# Each provider, with the variable that holds its key and a model of its own.
+PROVIDERS = [
+    ("google", "GOOGLE_API_KEY", "gemini-3.5-flash-lite"),
+    ("openai", "OPENAI_API_KEY", "gpt-6-luna"),
+    ("anthropic", "ANTHROPIC_API_KEY", "claude-haiku-5-5"),
+    ("meta", "META_API_KEY", "muse-spark-1.3"),
+    ("xai", "XAI_API_KEY", "grok-4.7"),
+]
 
 
 def test_no_model_configured_says_what_to_do() -> None:
@@ -104,3 +115,33 @@ def test_a_missing_api_key_is_a_plainwright_error(browser_page: object = None) -
     """It says which model could not be used."""
     with pytest.raises(ModelUnavailableError, match="openai"):
         Plainwright(browser_page, settings=LlmSettings(model="openai:gpt-6-luna"))
+
+
+@pytest.mark.parametrize(("provider", "key", "model"), PROVIDERS)
+def test_every_provider_can_be_chosen(
+    provider: str, key: str, model: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The provider, the model and the provider's own key are all it takes."""
+    monkeypatch.setenv("LLM_PROVIDER", provider)
+    monkeypatch.setenv("LLM_MODEL", model)
+    monkeypatch.setenv(key, "test-key-not-real")
+    Plainwright(None, settings=LlmSettings.load())
+
+
+@pytest.mark.parametrize(("provider", "key", "model"), PROVIDERS)
+def test_every_provider_names_its_missing_key(provider: str, key: str, model: str) -> None:
+    """The author is told which variable to set."""
+    with pytest.raises(ModelUnavailableError, match=key):
+        Plainwright(None, settings=LlmSettings(model=f"{provider}:{model}"))
+
+
+@pytest.mark.parametrize(("provider", "package"), [("anthropic", "anthropic"), ("xai", "xai_sdk")])
+def test_a_missing_package_names_the_extra(
+    provider: str, package: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A provider that is not installed is a plainwright error that says what to add."""
+    # None makes the import fail, as it does when the package is not there.
+    monkeypatch.setitem(sys.modules, package, None)
+    monkeypatch.delitem(sys.modules, f"pydantic_ai.providers.{provider}", raising=False)
+    with pytest.raises(ModelUnavailableError, match=rf"plainwright\[{provider}\]"):
+        Plainwright(None, settings=LlmSettings(model=f"{provider}:some-model"))
