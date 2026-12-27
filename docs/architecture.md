@@ -290,4 +290,5 @@ There is no default model, so nothing is billed until one is chosen.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model, and is skipped unless `PLAINWRIGHT_LIVE=1`. `reading/` asks
   whether it understands a sentence, with no page. `swag_labs/` runs each kind of step on a real
-  site, and its login test reads the demo account from the environment.
+  site. `order_flow/` places a whole order there with the `ui` fixture. Tests that log in read the
+  demo account from the environment.
