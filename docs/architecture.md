@@ -269,21 +269,8 @@ several matched, and what the page calls an element when it does not use the aut
 
 ## Configuration
 
-Set in `.env`, the environment, or `config/llm.json`, with the environment winning. See
-`.env.example`.
-
-| Variable | Meaning |
-| --- | --- |
-| `LLM_PROVIDER`, `LLM_MODEL` | The model, for example `google` and `gemini-3.5-flash-lite`. Or write `LLM_MODEL=google:gemini-3.5-flash-lite` |
-| `GEMINI_API_KEY` / `OPENAI_API_KEY` | The provider's key. Read by the provider's library, never by plainwright |
-| `PLAINWRIGHT_CACHE`, `PLAINWRIGHT_CACHE_FOLDER` | The cache: its mode and its folder |
-| `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (default 30) |
-| `PLAINWRIGHT_LOG` | File for the step log |
-| `PLAINWRIGHT_FAILURES` | Folder for a screenshot and a trace of each step that fails |
-| `LLM_MAX_CANDIDATES` | Most candidates shown to the model for one step (default 25) |
-| `PLAINWRIGHT_BROWSER`, `PLAINWRIGHT_HEADLESS`, `PLAINWRIGHT_VIEWPORT` | Browser, window mode and size |
-
-There is no default model, so nothing is billed until one is chosen.
+[Settings](settings.md) lists every variable and file. `ProjectConfig` reads them, with the environment
+winning, and each settings class checks its own.
 
 ## Conventions
 
@@ -292,8 +279,11 @@ There is no default model, so nothing is billed until one is chosen.
 - A file is named after its class: `CandidateFinder` is in `candidate_finder.py`. A file that holds
   a table or a family of small classes is named after what it holds, such as `verbs.py`.
 - Each package's `__init__.py` lists its files and says where to start.
-- The README stays short. What a test author needs in detail is in `writing-steps.md` and
-  `running-tests.md`, and each rule is written in one place. A test checks the links.
+- The README stays short. What a test author needs in detail is in the other pages of `docs/`, and
+  each rule is written in one place. A test checks the links.
+- The pages of `docs/` are also the documentation site, set up in `mkdocs.yml`. They must read well on GitHub
+  too, so use plain Markdown. They are for people who use plainwright. This page is the exception, and is left
+  out of the site.
 - No generators: use a plain loop and return a list. (A pytest fixture must still use `yield`.)
 - A new executor subclasses `Executor`, returns a `StepResult` subclass, raises a
   `PlainwrightError` and takes `seconds`. It is one file in `engine/executors/`. How long each

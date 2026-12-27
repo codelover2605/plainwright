@@ -9,7 +9,7 @@ Tests of a [demo shop](https://www.saucedemo.com), written as they would be in a
 | `test_cart.py` | Short tests of one page |
 | `test_cart_badge.py` | Checking a number that changes |
 
-Set up the project and the model as the [README](../README.md#setup) says. Then run them from the
+Set up the project as the [README](../README.md#development) says. Then run them from the
 repository's own folder:
 
 ```powershell
@@ -20,6 +20,6 @@ Set `PLAINWRIGHT_HEADLESS=false` to watch the browser.
 
 What each sentence means is already saved in `plainwright-cache/examples`, so the model is asked only about
 sentences you change. With `PLAINWRIGHT_CACHE=strict` it is never asked, and you need no model key. See
-[the cache](../docs/running-tests.md#the-cache).
+[the cache](../docs/cache.md#modes).
 
 `uv run pytest` on its own does not run these, because they need the internet.

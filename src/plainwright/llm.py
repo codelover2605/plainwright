@@ -32,7 +32,7 @@ class LlmSettings(BaseModel):
 
     There is no default model, so nothing is billed until the author picks one. API keys are
     never read here: the provider's own variable supplies them (``GEMINI_API_KEY``,
-    ``OPENAI_API_KEY``).
+    ``OPENAI_API_KEY``, ``ANTHROPIC_API_KEY``, ``META_API_KEY``, ``XAI_API_KEY``).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -96,6 +96,9 @@ class LlmRunner(Generic[Deps, Output]):
     model call in plainwright is made, retried and counted the same way.
     """
 
+    # Providers whose package is not installed with plainwright. Each has an extra of the same name.
+    _EXTRAS = ("anthropic", "xai")
+
     # The Pydantic AI agent that sends the requests. None when no model may be asked.
     _agent: Agent[Deps, Output] | None
     # What the call is for, such as "parse" or "pick". Recorded with its usage.
@@ -124,17 +127,14 @@ class LlmRunner(Generic[Deps, Output]):
         """Set up the call.
 
         ``model`` is a "provider:name" string or a Pydantic AI model object. A string is turned
-        into a model now, so a missing API key fails here with the provider's own message and
+        into a model now, so a missing API key or package fails here, with what to do, and
         not in the middle of a test run. With None, every call fails.
 
         ``check`` looks at each answer. It returns the answer when it is fine, and raises
         ``ModelRetry`` with the reason when it is not, which sends the reason back to the model.
         After ``retries`` such corrections the call fails.
         """
-        try:
-            model_object = infer_model(model) if isinstance(model, str) else model
-        except UserError as error:
-            raise ModelUnavailableError(f"The model {model} could not be used: {error}") from error
+        model_object = self._build_model(model) if isinstance(model, str) else model
         self._agent = None
         self._stage = stage
         self._prompt_version = prompt_version
@@ -174,6 +174,23 @@ class LlmRunner(Generic[Deps, Output]):
             if self._ledger is not None and usage.requests:
                 self._ledger.record(self._call_from(usage))
         return run.output
+
+    @classmethod
+    def _build_model(cls, name: str) -> Model:
+        """Make the model from "provider:name", or raise ``ModelUnavailableError`` saying why not."""
+        try:
+            return infer_model(name)
+        except UserError as error:
+            raise ModelUnavailableError(f"The model {name} could not be used: {error}") from error
+        except ImportError as error:
+            provider = name.partition(":")[0]
+            advice = str(error)
+            if provider in cls._EXTRAS:
+                advice = (
+                    f"its package is not installed. Add the {provider!r} extra where your project "
+                    f"lists plainwright, as in plainwright[{provider}]. ({error})"
+                )
+            raise ModelUnavailableError(f"The model {name} could not be used: {advice}") from error
 
     def _call_from(self, usage: RunUsage) -> ModelCall:
         """The ledger entry for one finished run."""
