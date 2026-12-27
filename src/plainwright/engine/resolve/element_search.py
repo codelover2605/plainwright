@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from plainwright.engine.parser import VERBS, Instruction, ParseResult
-from plainwright.engine.resolve.choose import PickMemory
+from plainwright.engine.resolve.choose import PickMemory, SavedChoices
 from plainwright.engine.resolve.find import FoundCandidates
 from plainwright.engine.resolve.outcome import Outcome
 from plainwright.engine.resolve.page_view import PageView
@@ -33,14 +33,19 @@ class ElementSearch:
     _was_ambiguous: bool
 
     def __init__(
-        self, parsed: ParseResult, *, include_text: bool = False, index: int | None = None
+        self,
+        parsed: ParseResult,
+        *,
+        include_text: bool = False,
+        index: int | None = None,
+        choices: SavedChoices | None = None,
     ) -> None:
         """Search for what these readings describe."""
         self._parsed = parsed
         self._include_text = include_text
         self._index = index
         self._fallbacks_allowed = False
-        self._memory = PickMemory()
+        self._memory = PickMemory(choices)
         self._was_ambiguous = False
 
     async def look(self, view: PageView) -> Outcome:

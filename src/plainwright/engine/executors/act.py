@@ -58,18 +58,22 @@ class Act(Executor[ActResult]):
 
     async def _find(self, parsed: ParseResult, options: StepOptions) -> tuple[Outcome, Node | None]:
         """The element to act on, and the one to end on when there is one."""
-        best, seconds = parsed.best, options.seconds
+        best, seconds, choices = parsed.best, options.seconds, options.choices
         if best.destination is None:
             named = tuple(item for item in parsed.instructions if item.target)
             return await self._resolver.find_element(
-                replace(parsed, instructions=named), seconds, index=options.index
+                replace(parsed, instructions=named), seconds, index=options.index, choices=choices
             ), None
         # The target is found last, from the newest look at the page. A ref keeps its element
         # from one look to the next, and one that has gone is an error.
         started = time.monotonic()
-        end = await self._resolver.find_element(self._only(self._ending(best)), seconds)
+        end = await self._resolver.find_element(
+            self._only(self._ending(best)), seconds, choices=choices
+        )
         left = max(0.0, seconds - (time.monotonic() - started))
-        outcome = await self._resolver.find_element(self._only(best), left, index=options.index)
+        outcome = await self._resolver.find_element(
+            self._only(best), left, index=options.index, choices=choices
+        )
         return outcome, end.selection.node
 
     @staticmethod

@@ -24,6 +24,8 @@ class Selection:
     just_picked: bool = False
     # True when the author said which one, with ``index``.
     by_index: bool = False
+    # True when the model chose it in an earlier run, shown exactly the same.
+    from_cache: bool = False
 
     @property
     def node(self) -> Node:
@@ -40,8 +42,11 @@ class Selection:
         return text
 
     @property
-    def how(self) -> Literal["only-match", "picker", "index"]:
-        """What settled it: there was one match, a model chose, or the author gave ``index``."""
+    def how(self) -> Literal["only-match", "picker", "saved", "index"]:
+        """What settled it: there was one match, a model chose, now or before, or the
+        author gave ``index``."""
         if self.by_index:
             return "index"
+        if self.from_cache:
+            return "saved"
         return "only-match" if self.pick is None else "picker"

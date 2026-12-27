@@ -58,17 +58,16 @@ something a step cannot do fails and says why.
 [steps used by many tests](docs/writing-steps.md#steps-used-by-many-tests) and
 [what is not supported](docs/writing-steps.md#not-supported).
 
-## Saved readings
+## The cache
 
-Each sentence is read by the model once. The reading is saved in `plainwright-readings.yaml`,
-which you commit and review with your tests.
+The model is asked about each sentence once. What it meant is saved when the step passes, in
+`plainwright-cache`. Commit that folder, and review it with your tests.
 
-- On your machine a new sentence is read and saved. Where `CI` is set, a new sentence fails.
-- A new reading runs straight away. Review the file's diff to see how each sentence was understood.
-- To read a sentence again, delete its entry.
-- Literal values in a sentence are written to the file. Keep secrets in `values=`.
+- A check is still made on the page every time. The question is saved, never the answer.
+- A new sentence has to pass on your machine before it can run where `CI` is set.
+- If a sentence was misunderstood, delete its entry.
 
-CI still needs a model key: choosing between several matches is not saved.
+[The cache](docs/running-tests.md#the-cache) says what is saved, and how to run without a model key.
 
 ## When a step fails
 
@@ -83,8 +82,8 @@ Copy `.env.example` to `.env`, set `LLM_PROVIDER`, `LLM_MODEL` and your provider
 | Variable | Meaning |
 | --- | --- |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (30) |
-| `PLAINWRIGHT_READINGS` | `record`, `locked` or `off` (ask the model every time) |
-| `PLAINWRIGHT_READINGS_FILE` | Where readings are saved (`plainwright-readings.yaml`) |
+| `PLAINWRIGHT_CACHE` | `record`, `locked`, `strict` or `off` |
+| `PLAINWRIGHT_CACHE_FOLDER` | Where the cache is (`plainwright-cache`) |
 | `PLAINWRIGHT_LOG` | File that gets one line of JSON per step |
 | `PLAINWRIGHT_FAILURES` | Folder for a screenshot and a trace of each step that fails |
 | `PLAINWRIGHT_BROWSER` | `chromium` (default), `firefox` or `webkit` |

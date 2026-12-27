@@ -1,21 +1,14 @@
-"""An account given through ``values=`` reaches the page and nothing else.
+"""An account given through ``values=`` reaches the page and nothing else."""
 
-The login test needs the demo account, which the site prints under its login form. Put it in the
-environment, not in this repository:
-
-    $env:SWAGLABS_USERNAME = "<the username shown on the page>"
-    $env:SWAGLABS_PASSWORD = "<the password shown on the page>"
-"""
-
-import os
 from pathlib import Path
 
 import httpx2
 import pytest
+from demo_account import PASSWORD, USERNAME
 from playwright.async_api import Page
 
 from plainwright import Plainwright
-from plainwright.engine.parser.saved_readings import ReadingSettings
+from plainwright.engine.cache import CacheSettings
 
 
 class Disclosures:
@@ -23,7 +16,7 @@ class Disclosures:
 
     # The body of each request sent to the provider.
     sent: list[str]
-    # Holds the saved readings and the step log.
+    # Holds the cache and the step log.
     folder: Path
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -38,15 +31,14 @@ class Disclosures:
         monkeypatch.setattr(httpx2.AsyncClient, "send", watched)
 
     def plainwright(self, page: Page) -> Plainwright:
-        """Record readings and log steps, as an ordinary run may."""
-        readings = ReadingSettings("record", self.folder / "readings.yaml")
-        return Plainwright(page, readings=readings, log_path=self.folder / "steps.jsonl")
+        """Record the cache and log steps, as an ordinary run may."""
+        cache = CacheSettings("record", self.folder / "cache")
+        return Plainwright(page, cache=cache, log_path=self.folder / "steps.jsonl")
 
     def check(self, values: dict[str, str]) -> None:
         """Only placeholders got out. A failure names the value and never prints it."""
-        files = [
-            (self.folder / name).read_text("utf-8") for name in ("readings.yaml", "steps.jsonl")
-        ]
+        written = [self.folder / "steps.jsonl", *(self.folder / "cache").rglob("*.yaml")]
+        files = [path.read_text("utf-8") for path in written]
         for place, texts in (("sent", self.sent), ("saved", files)):
             shown = [name for name in values if any(f"{{{name}}}" in text for text in texts)]
             assert shown == list(values), f"{place}: the watcher missed something"
@@ -74,17 +66,13 @@ async def test_an_account_is_typed_but_never_sent_or_saved(
     seen.check(account)
 
 
-@pytest.mark.skipif(
-    not (os.environ.get("SWAGLABS_USERNAME") and os.environ.get("SWAGLABS_PASSWORD")),
-    reason="set SWAGLABS_USERNAME and SWAGLABS_PASSWORD (shown on the login page) to run it",
-)
 async def test_logging_in_reaches_the_inventory(
     login_page: Page, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Type the demo account in, click Login, and land on the product list."""
     seen = Disclosures(tmp_path, monkeypatch)
     ui = seen.plainwright(login_page)
-    account = {name: os.environ[f"SWAGLABS_{name.upper()}"] for name in ("username", "password")}
+    account = {"username": USERNAME, "password": PASSWORD}
 
     await log_in_as(ui, account)
     await ui.act("click the Login button")

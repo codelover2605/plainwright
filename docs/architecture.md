@@ -21,7 +21,7 @@ All four are built the same way, on `Executor`:
 ```
 executor.run(sentence, seconds=None, values=None, index=None)
   0. check     Placeholders           every {name} has a value, and no other brace is there
-  1. parse     SavedReadingParser     the saved reading, or (when recording) a new one from
+  1. parse     StepCache              the saved reading, or (when recording) a new one from
                LlmInstructionParser   one model call, then DraftChecker in code
                -> ParseResult: one to three readings, best first
   2. look      Resolver.until         capture, look, and repeat until done or out of time
@@ -29,6 +29,7 @@ executor.run(sentence, seconds=None, values=None, index=None)
        narrow    Narrower             code only, no model
        choose    CandidateChooser     a model is asked only when two or more candidates remain
   3. finish    the executor's own part, and a StepResult
+  4. save      StepCache              only now that the step has passed
 ```
 
 `extract` hands the author only the value. Its `ExtractResult` still reaches the step log.
@@ -45,7 +46,7 @@ what was typed and sent, so `TraceCleaner` puts each value from `values=` back a
 before the trace is written to the folder. A cancelled step is not saved. Nothing here can change a
 step's outcome.
 
-Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The log, the saved reading
+Every step takes `values={"name": secret}` to fill `{name}` in a sentence. The log, the cache
 and the model that reads the sentence see only the placeholder. A placeholder in a name, such as
 "Order {id}", is filled before the page is searched, so the model that chooses between several matches
 sees it: use one for changing names, and keep secrets to what is typed or compared. Password fields are never repeated in a message or returned by extract.
@@ -60,8 +61,9 @@ class.
 
 1. `plainwright.py`: builds everything once, and `act` hands the sentence to `Act`.
 2. `engine/executors/shared/executor.py`: `Executor.run` has the sentence read, then calls `_execute`.
-3. `engine/parser/llm_parser/llm_instruction_parser.py`: `parse` asks the model, and
-   `draft_checker.py` checks the answer. The result is an `Instruction`.
+3. `engine/cache/step_cache.py`: `parse` gives the saved reading. For a new sentence,
+   `engine/parser/llm_parser/llm_instruction_parser.py` asks the model, and `draft_checker.py`
+   checks the answer. The result is an `Instruction`.
 4. `engine/executors/act.py`: `_execute` asks the resolver for the element, then acts. An action
    on the whole page skips the search, and a drag searches twice, for the destination first.
 5. `engine/resolve/resolver.py`: `look_until_done` captures the page and runs a `Search` on it.
@@ -150,7 +152,7 @@ value is exact and not the same words as the target, and that every word is in s
 tried in its place.
 
 **What this does not catch:** a model that misunderstands a verb, swaps the value and the target, or
-lists a word that matters as ignored. Both show in the step log and the saved reading, after the step has run.
+lists a word that matters as ignored. Both show in the step log and the cache, after the step has run.
 
 To fix a misreading, first describe the verb better in `verbs.py` or add an example to
 `examples.py`, then bump the prompt version. Every example is run through the checker by a test. A model does not
@@ -159,15 +161,28 @@ answer the same way every time, so judge a change on ten runs of a sentence, not
 Not handled yet: picking one of several matches by neighbour ("next to"; for position use
 `index=`), comparisons such as "greater than", and counts.
 
-## Saved readings
+## The cache
 
-`engine/parser/saved_readings/`. `ReadingSettings` picks the mode: `record`, `locked` or `off`.
+`engine/cache/`. It keeps two answers of the model's: what a sentence means, and which element was meant
+when several matched. `CacheSettings` picks the mode: `record`, `locked`, `strict` or `off`.
 
-A valid reading is saved and replayed, and is kept after the model or prompt changes. A replay
-checks the names and values again, so a slip in a hand edit is caught. An invalid or unsupported
-reading is not saved. The file is read once for the whole process, and again only when it has changed
-on disk. An entry marked `needs_review` by an earlier version counts as not recorded.
-The picker is not saved, because its answer depends on the page.
+- **Where:** `Caller` finds the file that the sentence is written in, while the author's own call is being
+  made. That is why `Plainwright.act` is a plain method that returns a coroutine. `CacheFolder` gives
+  that file a cache file in the same place. Code from a package, or from outside the project, goes under
+  `_packages` by its import name.
+- **When:** `StepCache` holds anything new until the step has passed. A step that fails neither adds an
+  entry nor removes one: asking again could find a meaning that hides a fault in the page.
+- **A meaning** is kept after the model or prompt changes. Its names and values are checked against the
+  sentence on every run, so a slip in a hand edit is caught. In `record` mode a sentence that is new to a
+  file is first looked for in the others, so moving one costs nothing.
+- **A choice** is found by a fingerprint of everything the model was shown: the sentence, the task and every
+  match with its surroundings. If anything differs, it is another choice. Only one that a second look at the
+  page confirmed is saved. A sentence keeps at most 20, so a page that always differs does not change the
+  file on every run.
+- **Writing** merges with what is on disk, behind a lock file. A file is read once for the whole process, and
+  again only when it has changed.
+
+`strict` never builds a model, so it needs no key.
 
 ## Rules the code keeps
 
@@ -193,6 +208,8 @@ The picker is not saved, because its answer depends on the page.
   raised as it is when the provider refuses a call (no credit, a bad key), because the sentence
   and the page are not at fault.
 - **Scopes are never dropped.** "Save within Login" never becomes "every Save on the page".
+- **The page settles where a scope's name ends.** "the Login form" is read as a form called "Login". With no
+  such region, one labelled "Login form" is looked for, and nothing looser.
 - **A kind word rules things out.** "button" never means a heading, and "dialog" never means a
   named section. The table is `kinds.py`. Any other word, such as "tile", rules nothing out.
 - **When acting, a kind word is a preference.** Among equally good names inside the scopes, a
@@ -213,7 +230,7 @@ The picker is not saved, because its answer depends on the page.
   ("the dialog") when there is exactly one.
 - **Symbols the author wrote are part of the name.** "C#" is not "C". A required-field marker
   and a closing full stop or colon are ignored.
-- **Position:** `index=` is a step option, never part of a reading or the saved file. It counts
+- **Position:** `index=` is a step option, never part of a reading or the cache. It counts
   the candidates in page order and skips the picker. The prompt tells the model to answer
   `unsupported` for a position word, and one kept inside a name ("2nd Delete") fails to match with
   a hint to use `index=`. `visible` and `hidden` take no index.
@@ -222,7 +239,8 @@ The picker is not saved, because its answer depends on the page.
 
 | Package | What it does |
 | --- | --- |
-| `engine/parser/` | `instruction.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py`, `llm_parser/` (a model reads the sentence) and `saved_readings/` (the reading is kept and replayed) |
+| `engine/parser/` | `instruction.py` (`Instruction`, `Element`, `ParseResult`), `verbs.py`, `kinds.py` and `llm_parser/` (a model reads the sentence) |
+| `engine/cache/` | What sentences mean and which elements were chosen, kept for the next run |
 | `engine/resolve/snapshot/` | Capture a page and parse the snapshot text into `Node`s |
 | `engine/resolve/find/` | `CandidateFinder`, made of `TargetFinder` and `ScopeFinder`, with `TextMatcher` (how labels match) and `ScopeMarkers` (what labels a region) |
 | `engine/resolve/choose/` | `CandidateChooser`, `PickMemory`, `CandidateView`, `YamlViewRenderer`, `Offer` and `LlmCandidatePicker` |
@@ -250,7 +268,7 @@ Set in `.env`, the environment, or `config/llm.json`, with the environment winni
 | --- | --- |
 | `LLM_PROVIDER`, `LLM_MODEL` | The model, for example `google` and `gemini-3.5-flash-lite`. Or write `LLM_MODEL=google:gemini-3.5-flash-lite` |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | The provider's key. Read by the provider's library, never by plainwright |
-| `PLAINWRIGHT_READINGS`, `PLAINWRIGHT_READINGS_FILE` | Saved readings: the mode and the file |
+| `PLAINWRIGHT_CACHE`, `PLAINWRIGHT_CACHE_FOLDER` | The cache: its mode and its folder |
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model request (default 30) |
 | `PLAINWRIGHT_LOG` | File for the step log |
 | `PLAINWRIGHT_FAILURES` | Folder for a screenshot and a trace of each step that fails |
@@ -284,7 +302,7 @@ There is no default model, so nothing is billed until one is chosen.
 - A new model call is an `LlmRunner`: give it a prompt, an answer type and a check, and it is
   retried and counted like every other call. Bump the prompt's version number when its
   wording changes, so token use can be compared before and after.
-- Tests sit in the folder named after the code they test: `parser/`, `resolve/`, `page/`, `executors/`, and
+- Tests sit in the folder named after the code they test: `cache/`, `parser/`, `resolve/`, `page/`, `executors/`, and
   `project/` for settings, usage and conventions. A regression goes with its subject.
 - Tests use scripted models and fixture pages in real Chromium, so they need no network and no
   key. A request to a real model raises unless the test is a live one.
@@ -292,5 +310,5 @@ There is no default model, so nothing is billed until one is chosen.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model, and is skipped unless `PLAINWRIGHT_LIVE=1`. `reading/` asks
   whether it understands a sentence, with no page. `swag_labs/` runs each kind of step on a real
-  site. `order_flow/` places a whole order there with the `ui` fixture. Tests that log in read the
-  demo account from the environment.
+  site. `order_flow/` places a whole order there with the `ui` fixture. Tests that log in use the
+  public account in `tests/live/demo_account.py`.

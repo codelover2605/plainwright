@@ -137,14 +137,14 @@ ACT_EXAMPLES = (
                 asked_by=["click"],
                 action="click",
                 target=DraftElement(text="continue"),
-                scopes=[DraftElement(text="application form")],
+                scopes=[DraftElement(text="application", control="form")],
                 ignored=["within"],
             ),
             DraftInstruction(
                 asked_by=["click"],
                 action="click",
                 target=DraftElement(text="continue"),
-                scopes=[DraftElement(text="application", control="form")],
+                scopes=[DraftElement(text="application form")],
                 ignored=["within"],
             ),
         ),
@@ -327,6 +327,19 @@ CONDITION_EXAMPLES = (
         ),
     ),
     Example(
+        "City within the Delivery form reads Leeds",
+        (
+            DraftCondition(
+                asked_by=["reads"],
+                action="has_value",
+                target=DraftElement(text="City"),
+                scopes=[DraftElement(text="Delivery", control="form")],
+                value="Leeds",
+                ignored=["within", "the"],
+            ),
+        ),
+    ),
+    Example(
         "Status is not Error",
         (
             DraftCondition(
@@ -367,13 +380,13 @@ CONDITION_EXAMPLES = (
 
 EXTRACT_EXAMPLES = (
     Example(
-        "get me the First Name within Individual 1",
+        "get me the First Name within the Individual 1 form",
         (
             DraftRead(
                 asked_by=["get"],
                 action="read",
                 target=DraftElement(text="First Name"),
-                scopes=[DraftElement(text="Individual 1")],
+                scopes=[DraftElement(text="Individual 1", control="form")],
                 ignored=["me", "the", "within"],
             ),
         ),

@@ -50,7 +50,11 @@ class Extract(Executor[ExtractResult]):
     ) -> ExtractResult:
         """Find the element and read it."""
         outcome = await self._resolver.find_element(
-            parsed, options.seconds, include_text=True, index=options.index
+            parsed,
+            options.seconds,
+            include_text=True,
+            index=options.index,
+            choices=options.choices,
         )
         value = await self._read(outcome.selection.node, outcome.instruction.target)
         return ExtractResult(value=value, **self._step_fields(sentence, parsed, outcome))

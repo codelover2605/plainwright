@@ -8,6 +8,8 @@ every test in this folder is skipped.
 reading/    does the model understand a sentence? No page. Run it after changing a prompt or model
 swag_labs/  does each kind of step work on a real page?
 order_flow/ does a whole journey work, with the ui fixture that other projects use?
+
+Tests that log in use the public account in demo_account.py.
 """
 
 import os
@@ -39,7 +41,7 @@ def project_root(monkeypatch: pytest.MonkeyPatch) -> Path:
     """
     monkeypatch.chdir(REPO_ROOT)
     # A replayed reading would not test the model, and a recorded one would land in the repository.
-    monkeypatch.setenv("PLAINWRIGHT_READINGS", "off")
+    monkeypatch.setenv("PLAINWRIGHT_CACHE", "off")
     monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
     monkeypatch.setenv("PYDANTIC_AI_NO_VERSION_CHECK", "1")
     return REPO_ROOT

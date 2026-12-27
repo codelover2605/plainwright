@@ -73,3 +73,9 @@ async def test_a_message_is_not_a_region() -> None:
     sentence = "a message containing 'Username is required' is displayed"
     best = await read(CONDITION_PARSING, sentence)
     assert (best.action, best.target.text, best.scopes) == ("visible", "Username is required", ())
+
+
+async def test_a_kind_word_is_not_part_of_the_name_of_a_place() -> None:
+    """A check has no second reading to fall back on, so the first must be right."""
+    best = await read(CONDITION_PARSING, "Username within the Login form reads someone")
+    assert [(scope.text, scope.control) for scope in best.scopes] == [("Login", "form")]

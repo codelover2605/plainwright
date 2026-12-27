@@ -32,6 +32,44 @@ async def test_a_plain_region_is_not_a_dialog(browser_page: Page) -> None:
         await step.run("click Save within the Login dialog")
 
 
+def field_in(label: str, value: str) -> str:
+    """A region with this label, holding a Name field."""
+    return f"<section aria-label='{label}'><label>Name <input value='{value}'></label></section>"
+
+
+LOGIN, LOGIN_FORM = field_in("Login", "Ada"), field_in("Login form", "Bob")
+
+
+@pytest.mark.parametrize(
+    ("markup", "name", "value"),
+    [
+        (LOGIN, "Login", "Ada"),
+        (LOGIN, "Login form", "Ada"),
+        (LOGIN_FORM, "Login", "Bob"),
+        (LOGIN_FORM, "Login form", "Bob"),
+        # With both on the page, the name as it was read comes first.
+        (LOGIN_FORM + LOGIN, "Login", "Ada"),
+        (LOGIN + LOGIN_FORM, "Login form", "Bob"),
+    ],
+)
+async def test_the_page_settles_whether_a_kind_word_is_part_of_a_name(
+    browser_page: Page, markup: str, name: str, value: str
+) -> None:
+    """ "the Login form" may be a form called Login, or one headed "Login form"."""
+    await browser_page.set_content(markup)
+    check = {**named("has_value", "Name", None, name, "form"), "value": value}
+    step = Scripted(browser_page, check).expect(seconds=0.3)
+    assert await step.run(f"Name within the Login form is {value}")
+
+
+async def test_a_place_that_is_not_there_is_never_dropped(browser_page: Page) -> None:
+    """Trying the other name must not turn a missing form into any form."""
+    await browser_page.set_content(field_in("Register", "Ada") + field_in("form", "Ada"))
+    check = {**named("has_value", "Name", None, "Login", "form"), "value": "Ada"}
+    with pytest.raises(AssertionFailedError, match="the scope 'Login'"):
+        await Scripted(browser_page, check).expect(seconds=0.2).run("Name in the Login form is Ada")
+
+
 @pytest.mark.parametrize(
     "markup",
     [

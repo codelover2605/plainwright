@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, Literal, TypeVar
 
+from plainwright.engine.cache import Caller, SentenceCache, StepCache
 from plainwright.engine.executors.shared.failure_recorder import FailureRecorder
 from plainwright.engine.executors.shared.placeholders import Placeholders
 from plainwright.engine.executors.shared.step_log import StepLog
@@ -28,9 +29,9 @@ class StepResult:
     reading_rank: int
     # The element used, such as `button "Save" in Login`. None when no single one was needed.
     element: str | None
-    # "only-match" when code found one element, "picker" when a model chose, "index" when the
-    # author said which. None with no element.
-    how: Literal["only-match", "picker", "index"] | None
+    # "only-match" when code found one element, "picker" when a model chose, "saved" when it
+    # chose the same in an earlier run, "index" when the author said which. None with no element.
+    how: Literal["only-match", "picker", "saved", "index"] | None
     # How many times the page was captured. Above 1 means the step had to wait.
     rounds: int
     # Readings the model offered that the checker refused, with the reasons.
@@ -65,6 +66,8 @@ class Executor(ABC, Generic[Result]):
     log: StepLog | None
     # Saves the page when a step fails. None saves nothing.
     failures: FailureRecorder | None
+    # Keeps what sentences mean from one run to the next. None asks the model every time.
+    cache: SentenceCache | None
 
     def __init__(self, parser: InstructionParser, resolver: Resolver, *, seconds: float) -> None:
         """Read with ``parser``, look with ``resolver`` and allow ``seconds`` for each step."""
@@ -73,6 +76,7 @@ class Executor(ABC, Generic[Result]):
         self._seconds = seconds
         self.log = None
         self.failures = None
+        self.cache = None
 
     async def run(
         self,
@@ -81,30 +85,36 @@ class Executor(ABC, Generic[Result]):
         seconds: float | None = None,
         values: Mapping[str, str] | None = None,
         index: int | None = None,
+        caller: Caller | None = None,
     ) -> Result:
         """Run one step. ``seconds`` overrides how long this step may take.
 
         ``values`` fills placeholders such as ``{password}``. The model reads the sentence
         with the placeholder, and the log shows the placeholder, not the value.
 
-        ``index`` says which of several matches is meant, in page order.
+        ``index`` says which of several matches is meant, in page order. ``caller`` is where the
+        sentence is written, which decides the cache file it is saved in.
         """
         started = self.log.start() if self.log else None
-        result, failure = None, None
+        result, failure, parsed = None, None, None
         placeholders = Placeholders(values)
         limit = self._seconds if seconds is None else seconds
-        options = StepOptions(limit, placeholders, index)
+        cached = self.cache.open(sentence, caller) if self.cache and caller else None
+        options = StepOptions(limit, placeholders, index, cached)
         try:
             if self.failures:
                 await self.failures.begin(values)
             placeholders.check(sentence)
-            parsed = await self._parser.parse(sentence)
-            parsed = placeholders.fill_names(parsed)
-            result = await self._execute(sentence, parsed, options)
+            parsed = await (cached.parse() if cached else self._parser.parse(sentence))
+            result = await self._execute(sentence, placeholders.fill_names(parsed), options)
+            if cached:
+                cached.save(placeholders.hide)
             return result
         except BaseException as error:
             # Includes a cancelled step, which must not be logged as a success.
             failure = error
+            if parsed and result is None:
+                self._explain(error, parsed, cached)
             # A cancelled step must stop now, so nothing is saved for it.
             if self.failures and isinstance(error, Exception):
                 await self.failures.save(sentence, error)
@@ -132,6 +142,13 @@ class Executor(ABC, Generic[Result]):
             "ignored": outcome.instruction.ignored,
             "settled": outcome.settled,
         }
+
+    @staticmethod
+    def _explain(error: BaseException, parsed: ParseResult, cached: StepCache | None) -> None:
+        """Add how the sentence was understood, so the author can tell whether that is at fault."""
+        error.add_note(f"Understood as: {parsed.best.described}")
+        if cached and cached.saved_in:
+            error.add_note(f"That is saved in {cached.saved_in}. Delete the entry if it is wrong.")
 
     def _write_log(
         self,

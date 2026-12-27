@@ -25,7 +25,8 @@ class CandidateChooser:
       - the author gave ``index``: that candidate in page order, with no model call
       - one candidate: chosen, with no model call
       - too many candidates: AmbiguousError, because an instruction that broad needs a scope
-    Only two or more candidates, within the cap, go to the picker.
+    Only two or more candidates, within the cap, go to the picker, and only when it has not
+    answered for exactly the same view before.
 
     The picker answers with a group and a candidate in it, or says it cannot decide. An answer
     that was never offered, or a candidate outside the group named with it, is a ChoiceError,
@@ -96,13 +97,7 @@ class CandidateChooser:
                 f"{len(entries)} elements match and nothing tells them apart. Pass index= to say which.",
                 options,
             )
-        if self._picker is None:
-            raise AmbiguousError(
-                f"{len(entries)} elements match and no picker is configured.", options
-            )
-        return await self._ask_picker(
-            self._picker, instruction, view, options, memory or PickMemory()
-        )
+        return await self._ask(instruction, view, options, memory or PickMemory())
 
     @staticmethod
     def _position_hint(name: str) -> str:
@@ -126,28 +121,43 @@ class CandidateChooser:
         entry = entries[index - 1 if index > 0 else index]
         return Selection(entry, view.group_of(entry), by_index=True)
 
-    async def _ask_picker(
+    async def _ask(
         self,
-        picker: CandidatePicker,
         instruction: Instruction,
         view: CandidateView,
         options: list[str],
         memory: PickMemory,
     ) -> Selection:
-        """Show the picker the view and turn its answer into a Selection, or an error."""
+        """Use an answer given to exactly this view, or have the picker give one."""
+        shown = self._renderer.render(instruction, view)
         key = self._key_of(view)
         known = memory.recall(key)
         if known is not None:
             chosen_before, pick = known
             for entry in view.candidates:
                 if self._choice_of(view, entry) == chosen_before:
+                    if memory.saved:
+                        # Saved only now that a second look has found the same.
+                        memory.saved.keep(shown, view.id_of(entry), view.describe(entry))
                     return Selection(entry, view.group_of(entry), pick)
             raise AmbiguousError(f"Could not decide between the matches: {pick.reason}", options)
+        if memory.saved and (saved_id := memory.saved.recall(shown)):
+            return self._from_cache(saved_id, view)
+        if self._picker is None:
+            raise AmbiguousError(
+                f"{len(options)} elements match and no picker is configured.", options
+            )
+        if memory.saved and not memory.saved.may_ask():
+            raise AmbiguousError(
+                f"{len(options)} elements match, these matches are not in the cache, and "
+                "PLAINWRIGHT_CACHE=strict does not let the model choose.",
+                options,
+            )
         if not memory.may_ask():
             raise AmbiguousError("The matches kept changing while one was being chosen.", options)
 
         offer = view.offer()
-        pick = await picker.pick(self._renderer.render(instruction, view), offer)
+        pick = await self._picker.pick(shown, offer)
         if pick.candidate_id is None:
             memory.remember(key, None, pick)
             raise AmbiguousError(f"Could not decide between the matches: {pick.reason}", options)
@@ -162,6 +172,14 @@ class CandidateChooser:
             )
         memory.remember(key, self._choice_of(view, chosen), pick)
         return Selection(chosen, view.group_of(chosen), pick, just_picked=True)
+
+    @staticmethod
+    def _from_cache(candidate_id: str, view: CandidateView) -> Selection:
+        """The candidate that was chosen before from the same view."""
+        candidate = view.find(candidate_id)
+        if candidate is None:
+            raise ChoiceError(f"The cache names {candidate_id!r}, which is not one of the matches.")
+        return Selection(candidate, view.group_of(candidate), from_cache=True)
 
     def _key_of(self, view: CandidateView) -> ChoiceKey:
         """What identifies this exact set of choices."""

@@ -59,7 +59,8 @@ class ConditionExecutor(Executor[Result]):
         readings = tuple(options.placeholders.fill_value(item) for item in parsed.instructions)
         parsed = replace(parsed, instructions=readings)
         outcome = await self._resolver.look_until_done(
-            ConditionSearch(parsed, self._judge, index=options.index), options.seconds
+            ConditionSearch(parsed, self._judge, index=options.index, choices=options.choices),
+            options.seconds,
         )
         if outcome.error is not None:
             raise outcome.error

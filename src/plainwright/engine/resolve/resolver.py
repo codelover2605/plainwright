@@ -7,7 +7,7 @@ import time
 from dataclasses import replace
 
 from plainwright.engine.parser import ParseResult
-from plainwright.engine.resolve.choose import CandidateChooser
+from plainwright.engine.resolve.choose import CandidateChooser, SavedChoices
 from plainwright.engine.resolve.element_search import ElementSearch
 from plainwright.engine.resolve.outcome import Outcome
 from plainwright.engine.resolve.page_view import PageView
@@ -74,6 +74,7 @@ class Resolver:
         *,
         include_text: bool = False,
         index: int | None = None,
+        choices: SavedChoices | None = None,
     ) -> Outcome:
         """Find the one element the sentence means, waiting up to ``seconds`` for it.
 
@@ -82,7 +83,8 @@ class Resolver:
         cannot be chosen.
         """
         outcome = await self.look_until_done(
-            ElementSearch(parsed, include_text=include_text, index=index), seconds
+            ElementSearch(parsed, include_text=include_text, index=index, choices=choices),
+            seconds,
         )
         if outcome.error is not None:
             raise outcome.error

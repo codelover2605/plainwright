@@ -6,5 +6,5 @@ dist/
 .ruff_cache/
 .env
 .vscode
-plainwright-readings.yaml.lock
-plainwright-readings.yaml.*.tmp
+plainwright-cache/**/*.lock
+plainwright-cache/**/*.tmp
