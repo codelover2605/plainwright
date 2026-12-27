@@ -310,5 +310,6 @@ There is no default model, so nothing is billed until one is chosen.
   Run `uv run ruff check .`, `uv run ruff format .` and `uv run pytest` before a commit.
 - `tests/live/` uses the real model, and is skipped unless `PLAINWRIGHT_LIVE=1`. `reading/` asks
   whether it understands a sentence, with no page. `swag_labs/` runs each kind of step on a real
-  site. `order_flow/` places a whole order there with the `ui` fixture. Tests that log in use the
-  public account in `tests/live/demo_account.py`.
+  site. Its login test uses the public account in `tests/live/demo_account.py`.
+- `examples/` holds whole journeys there, written with the `ui` fixture as another project would write
+  them. `uv run pytest examples` runs them, and their cache is committed.

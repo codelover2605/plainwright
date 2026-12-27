@@ -1,0 +1,108 @@
+# How each sentence was understood. Review changes like code.
+# Delete an entry to have the model asked again.
+- kind: act
+  sentence: click the 'Cart, 2 items' button
+  readings:
+  - asked_by:
+    - click
+    action: click
+    target:
+      text: Cart, 2 items
+      control: button
+    ignored:
+    - the
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 12
+- kind: act
+  sentence: click the Checkout button
+  readings:
+  - asked_by:
+    - click
+    action: click
+    target:
+      text: Checkout
+      control: button
+    ignored:
+    - the
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 12
+- kind: condition
+  sentence: '''Checkout: Overview'' is displayed'
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: 'Checkout: Overview'
+    ignored: []
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: '''Item total: $39.98'' is displayed'
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: 'Item total: $39.98'
+    ignored: []
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: '''Tax: $3.20'' is displayed'
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: 'Tax: $3.20'
+    ignored: []
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: '''Total: $43.18'' is displayed'
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: 'Total: $43.18'
+    ignored: []
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: Sauce Labs Backpack is displayed
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: Sauce Labs Backpack
+    ignored: []
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8
+- kind: condition
+  sentence: Sauce Labs Bike Light is displayed
+  readings:
+  - asked_by:
+    - is
+    - displayed
+    action: visible
+    target:
+      text: Sauce Labs Bike Light
+    ignored: []
+  recorded:
+    model: openai:gpt-6-luna
+    prompt: 8

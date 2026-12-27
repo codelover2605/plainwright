@@ -19,6 +19,8 @@ A step that cannot be sure fails: nothing is chosen by position unless you pass 
 
 To change plainwright itself, start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
+To see whole tests, look in [examples](examples/README.md).
+
 ## Writing a test
 
 Install `plainwright[pytest]`, and tell pytest to run async tests in `pyproject.toml`:
