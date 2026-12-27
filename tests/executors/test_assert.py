@@ -53,7 +53,7 @@ async def test_a_false_condition_fails_and_says_what_was_there(
 
 async def test_several_matches_need_no_model_for_presence(browser_page: Page) -> None:
     """Whether something is shown does not depend on which match is meant."""
-    await open_page(browser_page, "applicants")
+    await open_page(browser_page, "guests")
     scripted = Scripted(browser_page, reading("visible", "First Name"))
     result = await scripted.expect().run("First Name is displayed")
     assert "is on screen" in result.actual
@@ -61,7 +61,7 @@ async def test_several_matches_need_no_model_for_presence(browser_page: Page) ->
 
 async def test_a_state_of_one_of_several_matches_is_never_guessed(browser_page: Page) -> None:
     """Without a picker, three First Name fields are ambiguous."""
-    await open_page(browser_page, "applicants")
+    await open_page(browser_page, "guests")
     scripted = Scripted(browser_page, reading("enabled", "First Name"))
     with pytest.raises(AmbiguousError):
         await scripted.expect().run("First Name is enabled")
@@ -71,7 +71,7 @@ async def test_the_picker_is_asked_once_and_never_sees_the_expected_value(
     browser_page: Page,
 ) -> None:
     """Polling reuses the choice, and the model cannot pick by the value it should check."""
-    await open_page(browser_page, "applicants")
+    await open_page(browser_page, "guests")
     scripted = Scripted(
         browser_page,
         reading("has_value", "First Name", value="Zed"),

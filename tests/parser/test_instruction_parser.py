@@ -48,19 +48,19 @@ def check(raw: str, *drafts: DraftInstruction) -> ParseResult:
 
 def test_a_faithful_draft_becomes_an_instruction() -> None:
     """Names are copied through, and scopes keep the order they were written in."""
-    raw = 'Type "Ada" into "First Name" within "Individual 2" within "Applicant Details"'
+    raw = 'Type "Ada" into "First Name" within "Guest 2" within "Booking Details"'
     instruction = check(
         raw,
         draft(
             action="type",
             target="First Name",
-            scopes=("Individual 2", "Applicant Details"),
+            scopes=("Guest 2", "Booking Details"),
             value="Ada",
         ),
     ).best
     assert instruction.action == "type"
     assert instruction.target == Element("First Name")
-    assert instruction.scopes == (Element("Individual 2"), Element("Applicant Details"))
+    assert instruction.scopes == (Element("Guest 2"), Element("Booking Details"))
     assert instruction.value == "Ada"
 
 
@@ -75,12 +75,12 @@ def test_the_control_word_and_partial_flag_are_carried_on_the_target() -> None:
 
 def test_a_scope_carries_a_control_word_and_partial_flag_too() -> None:
     """A region is an element the author names in the same way."""
-    scope = DraftElement(text="Individual", control="section", partial=True)
+    scope = DraftElement(text="Guest", control="section", partial=True)
     instruction = check(
-        'Click "Save" within the section containing "Individual"',
+        'Click "Save" within the section containing "Guest"',
         draft(scopes=(scope,)),
     ).best
-    assert instruction.scopes == (Element("Individual", control="section", partial=True),)
+    assert instruction.scopes == (Element("Guest", control="section", partial=True),)
 
 
 def test_names_are_compared_ignoring_case_and_spacing() -> None:
@@ -219,14 +219,14 @@ async def test_a_sentence_without_quotation_marks_is_read_the_same_way() -> None
                 "first name",
                 action="type",
                 value="Ada",
-                scopes=({"text": "individual 2"}, {"text": "applicant details"}),
+                scopes=({"text": "guest 2"}, {"text": "booking details"}),
             )
         )
     )
-    sentence = "type Ada into first name within individual 2 within applicant details"
+    sentence = "type Ada into first name within guest 2 within booking details"
     best = (await LlmInstructionParser(model).parse(sentence)).best
     assert best.target == Element("first name")
-    assert best.scopes == (Element("individual 2"), Element("applicant details"))
+    assert best.scopes == (Element("guest 2"), Element("booking details"))
     assert best.value == "Ada"
 
 

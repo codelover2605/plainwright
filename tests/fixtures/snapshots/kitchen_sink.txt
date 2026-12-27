@@ -10,9 +10,9 @@
           - /url: /help
   - main [ref=e9]:
     - generic [ref=e10]:
-      - heading "Applicant Details" [level=2] [ref=e11]
+      - heading "Booking Details" [level=2] [ref=e11]
       - generic [ref=e12]:
-        - heading "Individual 1" [level=3] [ref=e13]
+        - heading "Guest 1" [level=3] [ref=e13]
         - generic [ref=e15]:
           - text: First Name
           - textbox "First Name" [ref=e16]:
@@ -51,7 +51,7 @@
             - cell "Ann" [ref=e44]
             - cell "Live" [ref=e45]
       - textbox "Comment" [ref=e46]: hello world
-    - dialog "Edit applicant" [ref=e47]:
+    - dialog "Edit guest" [ref=e47]:
       - button "Save" [ref=e48]
     - iframe [ref=e49]:
       - button "Inside frame" [ref=f1e2]

@@ -72,7 +72,7 @@ def test_iframe_children_keep_frame_refs() -> None:
 
 def test_ancestors_and_document_order() -> None:
     """Ancestors run up to the root and nodes are numbered in page order."""
-    tree = load_tree("applicants")
+    tree = load_tree("guests")
     textbox = find_all(tree, "textbox", "First Name")[0]
     roles = [a.role for a in textbox.ancestors()]
     assert roles[0] == "generic"
@@ -140,5 +140,5 @@ def test_empty_snapshot_has_no_nodes() -> None:
 
 def test_every_fixture_parses() -> None:
     """Every saved fixture snapshot parses without error."""
-    for name in ("kitchen_sink", "login_register", "applicants"):
+    for name in ("kitchen_sink", "login_register", "guests"):
         assert load_tree(name).nodes

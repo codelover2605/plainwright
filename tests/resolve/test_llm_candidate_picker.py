@@ -76,7 +76,7 @@ async def test_a_candidate_outside_its_group_is_sent_back() -> None:
         {"group": "g2", "candidate_id": "c1", "reason": ""},
         {"group": "g1", "candidate_id": "c1", "reason": ""},
     )
-    instruction, result = find_candidates("First Name", "Individual 1", page="applicants")
+    instruction, result = find_candidates("First Name", "Guest 1", page="guests")
     selection = await CandidateChooser(LlmCandidatePicker(model)).choose(instruction, result)
     assert selection.candidate is result.candidates[0]
     assert len(prompts) == 2
@@ -94,9 +94,9 @@ async def test_a_candidate_with_no_group_is_sent_back() -> None:
 
 
 async def test_the_chosen_group_gives_the_selection_its_scope_regions() -> None:
-    """Choosing g2 and its candidate selects the Guarantor Details region, not Applicant Details."""
+    """Choosing g2 and its candidate selects the Payment Details region, not Booking Details."""
     model, _ = scripted_model({"group": "g2", "candidate_id": "c2", "reason": ""})
-    instruction, result = find_candidates("First Name", "Individual 1", page="applicants")
+    instruction, result = find_candidates("First Name", "Guest 1", page="guests")
     selection = await CandidateChooser(LlmCandidatePicker(model)).choose(instruction, result)
     assert selection.group is result.groups[1]
     assert selection.candidate is result.candidates[1]
