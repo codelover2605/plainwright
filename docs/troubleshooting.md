@@ -41,10 +41,11 @@ Understood as: visible "Your Cart"
 [Choosing a provider](settings.md#choosing-a-provider).
 
 **"No model is configured."** Add the model to `.env`, in the folder that you run the tests from. See
-[Getting started](getting-started.md#3-add-your-model-key).
+[Getting started](getting-started.md#2-add-your-model-key).
 
-**"async def functions are not natively supported."** Add the pytest settings. See
-[Getting started](getting-started.md#2-set-up-pytest).
+**"async def functions are not natively supported."** The test does not use `ui`, so plainwright leaves it alone.
+Add `asyncio_mode = "auto"` under `[tool.pytest.ini_options]` in `pyproject.toml`. Do the same if you write
+`async` fixtures of your own.
 
 **A click on something visible fails with `NotFoundError`.** The page may show it to the browser as plain
 text. Give it `role="button"`.
