@@ -274,6 +274,7 @@ several matched, and what the page calls an element when it does not use the aut
 | `engine/executors/extract.py` | `Extract` and `ExtractResult` |
 | `engine/executors/conditions/` | What Wait and Assert share: `ConditionExecutor`, `ConditionSearch`, `PresenceMatcher`, `ConditionJudge` |
 | `plainwright.py` | `Plainwright`: the entry point authors use |
+| `flow.py` | `Flow`: the base class for steps that an author's tests share. It only holds `ui` |
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |

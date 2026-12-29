@@ -99,27 +99,35 @@ has the rules, and what to do about cards that repeat.
 
 ## Share steps between tests
 
-Put them in a function that takes `ui`, and pass in what changes. There are no selectors to keep, so a page
-object is not needed. `flows/shop.py`:
+Put them in a class that extends `Flow`. It holds `ui`, so you do not pass it to every step. There are no
+selectors to keep, so a page object is not needed. `flows/shop_flow.py`:
 
 ```python
-async def log_in(ui, username, password):
-    await ui.act("open https://www.saucedemo.com")
-    await ui.act("type {username} into the Username field", values={"username": username})
-    await ui.act("type {password} into the Password field", values={"password": password})
-    await ui.act("click the Login button")
+from plainwright import Flow
+
+
+class ShopFlow(Flow):
+    async def log_in(self, *, username, password):
+        await self.ui.act("open https://www.saucedemo.com")
+        await self.ui.act("type {username} into the Username field", values={"username": username})
+        await self.ui.act("type {password} into the Password field", values={"password": password})
+        await self.ui.act("click the Login button")
 ```
 
-And use it in a test:
+And use it in a test. Make a new one each time, because every test has its own browser:
 
 ```python
-from flows.shop import log_in
+from flows.shop_flow import ShopFlow
 
 
 async def test_products_are_shown(ui):
-    await log_in(ui, "standard_user", "secret_sauce")
+    shop = ShopFlow(ui)
+    await shop.log_in(username="standard_user", password="secret_sauce")
     await ui.expect("Products is displayed")
 ```
+
+The `*` makes a test write the name of each value, so a reader sees what is sent. A plain function that takes
+`ui` works too.
 
 Keep the checks in the test, so that a reader sees what it proves.
 
