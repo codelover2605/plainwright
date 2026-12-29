@@ -11,7 +11,7 @@ from plainwright.config import ProjectConfig
 
 # How new sentences and new pages are treated:
 #   record  ask the model, and save its answer once the step passes
-#   locked  refuse a new sentence. Ask about a page that differs, and warn
+#   locked  refuse a new sentence. Ask about a page that differs, warn, and save nothing
 #   strict  never ask the model
 #   off     ask every time and save nothing
 CacheMode = Literal["record", "locked", "strict", "off"]

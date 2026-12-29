@@ -12,7 +12,7 @@ from plainwright.engine.cache.cache_folder import CacheFolder
 from plainwright.engine.cache.cache_settings import CacheMode
 from plainwright.engine.cache.caller import Caller
 from plainwright.engine.parser import Element, LlmInstructionParser, ParseResult
-from plainwright.errors import CacheError, CacheWarning
+from plainwright.errors import CacheError, CacheWarning, HealedWarning
 
 
 class StepCache:
@@ -110,8 +110,8 @@ class StepCache:
         self._new_choices[SavedChoice.fingerprint(shown)] = SavedChoice(candidate, element)
 
     def may_ask_for_name(self) -> bool:
-        """True only where a person will see the answer, in the diff of the cache."""
-        return self._mode == "record"
+        """True unless the model must never be asked. ``save`` tells a person what it answered."""
+        return self._mode != "strict"
 
     def keep_name(self, name: Element) -> None:
         """Note what the page calls the target, as the model recognised it."""
@@ -132,12 +132,7 @@ class StepCache:
         if self._entry is None or (self._is_saved and not choices and not name):
             return
         if self._mode != "record":
-            elements = ", ".join(choice.element for choice in choices.values())
-            self._warn(
-                f"The matches for {self._sentence!r} are not the ones saved in "
-                f"{self._file.path.as_posix()}, so the model was asked. It chose {elements}. "
-                "Run the test locally and commit the cache to save this."
-            )
+            self._report_unsaved(choices, name)
             return
         found_as = self._entry.found_as + ((name,) if name else ())
         if not self._file.add(replace(self._entry, choices=choices, found_as=found_as)):
@@ -150,7 +145,25 @@ class StepCache:
             self._warn(
                 f"Nothing on the page has the name in {self._sentence!r}, so the model was asked "
                 f"what is meant. It found {name}, which is now saved in "
-                f"{self._file.path.as_posix()}. Check that it is right."
+                f"{self._file.path.as_posix()}. Check that it is right.",
+                HealedWarning,
+            )
+
+    def _report_unsaved(self, choices: dict[str, SavedChoice], name: str | None) -> None:
+        """Say what the model answered in a build, where nothing is saved."""
+        if name:
+            self._warn(
+                f"Nothing on the page has the name in {self._sentence!r}, so the model was asked "
+                f"what is meant. It found {name}, and the step went on. If that is right, run the "
+                "test locally and commit the cache, or use the new name in the sentence.",
+                HealedWarning,
+            )
+        if choices:
+            elements = ", ".join(choice.element for choice in choices.values())
+            self._warn(
+                f"The matches for {self._sentence!r} are not the ones saved in "
+                f"{self._file.path.as_posix()}, so the model was asked. It chose {elements}. "
+                "Run the test locally and commit the cache to save this."
             )
 
     async def _read(self) -> CacheEntry:
@@ -169,6 +182,6 @@ class StepCache:
             means=await self._parser.read(self._sentence),
         )
 
-    def _warn(self, message: str) -> None:
+    def _warn(self, message: str, kind: type[CacheWarning] = CacheWarning) -> None:
         """Warn about the author's line, not about this one."""
-        warnings.warn_explicit(message, CacheWarning, self._caller.path, self._caller.line)
+        warnings.warn_explicit(message, kind, self._caller.path, self._caller.line)

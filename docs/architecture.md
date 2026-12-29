@@ -180,10 +180,12 @@ several matched, and what the page calls an element when it does not use the aut
 - **It is written** as one line, by `Instruction.described`, and read back by `MeaningReader`. Errors use the
   same line. The words in no part of it are not saved. They are worked out again from the sentence, because
   `longer_labels` needs them.
-- **A name** (`found as`) comes from `ElementSearch`, once time is up and nothing matched. Only an act step in
-  `record` mode asks, and only when the author's words label nothing on the page. The answer is one of the
+- **A name** (`found as`) comes from `ElementSearch`, once time is up and nothing matched. Only an act step
+  asks, in `record` and `locked` mode, and only when the author's words label nothing on the page. The answer is one of the
   controls offered, and only its label is used: it is looked for on a fresh capture like any other. The
-  author's words are always tried first. At most 3 are kept for a sentence.
+  author's words are always tried first. At most 3 are kept for a sentence. In `locked` mode nothing is saved.
+  Both modes give a `HealedWarning`, and `HealedReport` lists those at the end of the run. If the model cannot be
+  reached, the step still fails with `NotFoundError`, because the missing control is what the author must know.
 - **A choice** is found by a fingerprint of everything the model was shown: the sentence, the task and every
   match with its surroundings. If anything differs, it is another choice. Only one that a second look at the
   page confirmed is saved. A sentence keeps at most 20, so a page that always differs does not change the
@@ -278,7 +280,7 @@ several matched, and what the page calls an element when it does not use the aut
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |
-| `testing/` | The `ui` fixture for pytest, and `AwaitChecker`, which finds a step that never ran because `await` is missing |
+| `testing/` | The `ui` fixture for pytest, `HealedReport`, which lists healed steps, and `AwaitChecker`, which finds a step that never ran because `await` is missing |
 | `playwright/` | `PlaywrightManager`: starts the browser, context and page |
 
 ## Configuration

@@ -181,3 +181,7 @@ class CacheError(PlainwrightError):
 
 class CacheWarning(UserWarning):
     """The model was asked something about the page that a person should look at."""
+
+
+class HealedWarning(CacheWarning):
+    """A control was renamed. The step used its new name, and a person should check that name."""

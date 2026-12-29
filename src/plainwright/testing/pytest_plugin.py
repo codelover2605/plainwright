@@ -30,6 +30,13 @@ if TYPE_CHECKING:
     from plainwright import Plainwright
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """List healed steps at the end of the run."""
+    from plainwright.testing.healed_report import HealedReport
+
+    config.pluginmanager.register(HealedReport(), "plainwright-healed-report")
+
+
 @pytest.fixture
 def plainwright_options() -> dict[str, Any]:
     """Options for ``Plainwright``, such as ``{"wait_seconds": 60}``.
