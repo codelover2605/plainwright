@@ -43,7 +43,7 @@ LLM_MODEL=gpt-6-luna
 OPENAI_API_KEY=your-key
 ```
 
-For Anthropic, Meta or Grok, see [Choosing a provider](settings.md#choosing-a-provider). Anthropic and Grok need
+For Anthropic, Meta or Grok, see [Choosing a provider](12-settings.md#choosing-a-provider). Anthropic and Grok need
 one more package.
 
 Then add these lines to `.gitignore`, so that the key is never committed. Create the file if there is none:
@@ -57,7 +57,7 @@ plainwright-cache/**/*.tmp
 
 **What is sent to the provider:** your sentences, and sometimes the names of a few things on the page. Never a
 screenshot or the page itself. Secrets stay out when you put them in `values=`, as the test below does. See
-[What the model sees](step-reference.md#what-the-model-sees).
+[What the model sees](07-rules-for-every-step.md#what-the-model-sees).
 
 ## 3. Write a test
 
@@ -85,12 +85,12 @@ It ends like this:
 
 ```text
 tests/test_shop.py .                                    [100%]
-===================== 1 passed in 20.69s =====================
+===================== 1 passed ===========================
 ```
 
-The first run is the slow one, because the model reads each sentence. Later runs take a few seconds.
+The first run is the slow one, because the model reads each sentence. Later runs are much faster.
 
-**If it failed**, see [Troubleshooting](troubleshooting.md). To watch the browser, add
+**If it failed**, see [Troubleshooting](11-troubleshooting.md). To watch the browser, add
 `PLAINWRIGHT_HEADLESS=false` to `.env`.
 
 ## 5. Commit the cache
@@ -103,9 +103,9 @@ The run made a folder called `plainwright-cache`. It holds what each sentence wa
 ```
 
 Check that the meanings are right, and commit the folder with your test. If one is wrong, delete the entry, make
-the sentence clearer and run the test again. [The cache](cache.md) says more.
+the sentence clearer and run the test again. [The cache](08-cache.md) says more.
 
 ## Next
 
-- [Common steps](common-steps.md): copy what you need.
-- [Running in CI](ci.md): run the test in a build.
+- [How to write good tests](02-good-tests.md): five habits, and everything a step can do.
+- [Running in CI](10-ci.md): run the test in a build.

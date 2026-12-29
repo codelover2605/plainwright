@@ -4,6 +4,19 @@ Read [docs/architecture.md](docs/architecture.md) first. It follows one step thr
 lists the rules that every change keeps. `tests/project/test_conventions.py` checks the ones that
 a test can check.
 
+## Set up
+
+You need [uv](https://docs.astral.sh/uv/).
+
+```
+uv sync
+uv run playwright install chromium
+uv run pytest
+```
+
+`tests/` checks plainwright itself and needs no model key. The examples need one when you change a sentence: copy
+`.env.example` to `.env` and fill it in.
+
 ## In one minute
 
 A step is a sentence. It goes through four packages in `src/plainwright/engine/`:
@@ -67,10 +80,6 @@ uv run ruff format .
 uv run pytest
 ```
 
-If you changed the documentation, build the site. It fails on a broken link:
-
-```
-uv run --group docs zensical build --strict
-```
+A broken link in the documentation fails a test, and so does a sentence in a guide that the live tests do not read.
 
 Live tests need a model key and cost a little: set `PLAINWRIGHT_LIVE=1` and run `tests/live`.

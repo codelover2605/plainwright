@@ -38,7 +38,7 @@ Set the provider, a model that your account offers, and that provider's key. You
 | xAI (Grok) | `xai` | `grok-4.7` | `plainwright[xai]` |
 
 Anthropic and xAI need a package that plainwright does not install by itself. Once plainwright is
-[installed](getting-started.md#1-install), add the name in brackets:
+[installed](01-getting-started.md#1-install), add the name in brackets:
 
 ```powershell
 uv add "plainwright[pytest,anthropic]"
@@ -47,7 +47,7 @@ uv add "plainwright[pytest,anthropic]"
 `meta` is Meta's own API, with its Muse models. It does not serve Llama.
 
 Models differ in how well they read a sentence. After changing the model, check what new sentences are taken to
-mean in [the cache](cache.md). Meanings already saved there are kept.
+mean in [the cache](08-cache.md). Meanings already saved there are kept.
 
 ### Sharing the choice
 
@@ -72,7 +72,7 @@ To share the choice with a team, commit it in `config/llm.json`. Never put a key
 | `PLAINWRIGHT_CACHE` | `record`, `locked`, `strict` or `off` | `locked` where `CI` is set, otherwise `record` |
 | `PLAINWRIGHT_CACHE_FOLDER` | Where the cache is | `plainwright-cache` |
 
-[The cache](cache.md#modes) says what each mode does.
+[The cache](08-cache.md#modes) says what each mode does.
 
 ## The browser
 
@@ -102,11 +102,11 @@ Set a viewport when tests must see the same layout on every machine.
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `PLAINWRIGHT_LOG` | File that gets one line of JSON per step | none |
-| `PLAINWRIGHT_FAILURES` | Folder for [a screenshot and a trace](running-tests.md#when-a-step-fails) of each step that fails | none |
+| `PLAINWRIGHT_FAILURES` | Folder for [a screenshot and a trace](09-running-tests.md#when-a-step-fails) of each step that fails | none |
 
 ## Options in code
 
-Return these from a `plainwright_options` fixture, as [Running tests](running-tests.md#the-ui-fixture) shows:
+Return these from a `plainwright_options` fixture, as [Running tests](09-running-tests.md#the-ui-fixture) shows:
 
 | Option | Meaning | Default |
 | --- | --- | --- |

@@ -285,7 +285,7 @@ several matched, and what the page calls an element when it does not use the aut
 
 ## Configuration
 
-[Settings](settings.md) lists every variable and file. `ProjectConfig` reads them, with the environment
+[Settings](12-settings.md) lists every variable and file. `ProjectConfig` reads them, with the environment
 winning, and each settings class checks its own.
 
 ## Conventions
@@ -297,9 +297,9 @@ winning, and each settings class checks its own.
 - Each package's `__init__.py` lists its files and says where to start.
 - The README stays short. What a test author needs in detail is in the other pages of `docs/`, and
   each rule is written in one place. A test checks the links.
-- The pages of `docs/` are also the documentation site, set up in `mkdocs.yml`. They must read well on GitHub
-  too, so use plain Markdown. They are for people who use plainwright. This page is the exception, and is left
-  out of the site.
+- The pages of `docs/` are read on GitHub, so use plain Markdown. They are for people who use plainwright, and
+  are numbered in reading order, which `docs/README.md` lists. This page is the exception, and has no number.
+- A sentence that a guide shows is also in `tests/live/reading/guide_sentences.py`, so that a real model reads it.
 - No generators: use a plain loop and return a list. (A pytest fixture must still use `yield`.)
 - A new executor subclasses `Executor`, returns a `StepResult` subclass, raises a
   `PlainwrightError` and takes `seconds`. It is one file in `engine/executors/`. How long each

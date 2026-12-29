@@ -1,8 +1,8 @@
 # Running tests
 
 Options for a run, how long a step waits, and what to look at when one fails. To write the steps, see
-[Common steps](common-steps.md). For the saved meanings, see [The cache](cache.md). The variables are listed in
-[Settings](settings.md).
+[How to write good tests](02-good-tests.md). For the saved meanings, see [The cache](08-cache.md). The variables are listed in
+[Settings](12-settings.md).
 
 ## The `ui` fixture
 

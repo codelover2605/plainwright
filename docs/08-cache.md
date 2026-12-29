@@ -22,7 +22,7 @@ An entry may have more lines:
 
 | Line | Meaning |
 | --- | --- |
-| `found as` | What the page calls the element, when it [does not use your words](step-reference.md#when-the-page-uses-another-name). Check that it is the same thing |
+| `found as` | What the page calls the element, when it [does not use your words](07-rules-for-every-step.md#when-the-page-uses-another-name). Check that it is the same thing |
 | `or` | A second way to read the sentence, tried when the first finds nothing |
 | `choices` | The element that the model chose when several matched |
 
@@ -59,7 +59,7 @@ cache files are looked for from there.
 | Mode | A new sentence | Matches that differ | A name not on the page | Model key |
 | --- | --- | --- | --- | --- |
 | `record`, the default | asks, and saves | asks, and saves | asks, and saves | needed |
-| `locked`, the default where `CI` is set | fails | asks, and warns | asks, and [tells you](step-reference.md#when-the-page-uses-another-name) | needed |
+| `locked`, the default where `CI` is set | fails | asks, and warns | asks, and [tells you](07-rules-for-every-step.md#when-the-page-uses-another-name) | needed |
 | `strict` | fails | fails | fails | not needed |
 | `off` | asks | asks | fails | needed |
 

@@ -14,7 +14,7 @@ Understood as: visible "Your Cart"
 
 - If that is not what you meant, make the sentence clearer and run the test again. If the error also says "That
   is saved in" a file, delete the entry there first. A step that has never passed has none.
-- If it is what you meant, the page is not as the test expects. [Save a screenshot](running-tests.md#when-a-step-fails)
+- If it is what you meant, the page is not as the test expects. [Save a screenshot](09-running-tests.md#when-a-step-fails)
   to see it.
 
 ## What each error means
@@ -22,7 +22,7 @@ Understood as: visible "Your Cart"
 | Error | Meaning | What to do |
 | --- | --- | --- |
 | `NotFoundError` | Nothing on the page has that name | Use the page's own words. If it is slow to appear, pass `seconds=` |
-| `AmbiguousError` | Several things match | [Say where it is](common-steps.md#choose-between-things-with-the-same-name), or pass `index=` |
+| `AmbiguousError` | Several things match | [Say where it is](07-rules-for-every-step.md#scopes), or pass `index=` |
 | `InstructionError` | The sentence cannot be read | Follow the message. Often it asks for two things: write two steps |
 | `AssertionFailedError` | The check is not true | "Found" says what is on the page |
 | `WaitTimeoutError` | It did not happen in time | Pass a longer `seconds=` |
@@ -38,10 +38,10 @@ Understood as: visible "Your Cart"
 **"These steps never ran."** Write `await` before the step.
 
 **"its package is not installed."** Anthropic and Grok need an extra. See
-[Choosing a provider](settings.md#choosing-a-provider).
+[Choosing a provider](12-settings.md#choosing-a-provider).
 
 **"No model is configured."** Add the model to `.env`, in the folder that you run the tests from. See
-[Getting started](getting-started.md#2-add-your-model-key).
+[Getting started](01-getting-started.md#2-add-your-model-key).
 
 **"async def functions are not natively supported."** The test does not use `ui`, so plainwright leaves it alone.
 Add `asyncio_mode = "auto"` under `[tool.pytest.ini_options]` in `pyproject.toml`. Do the same if you write
@@ -55,4 +55,4 @@ check that something is displayed before you check that it is gone.
 
 **The run ends with "plainwright healed 1 step(s)".** A control was renamed, and the step went on with its new
 name. The same message is a `HealedWarning`. See
-[When the page uses another name](step-reference.md#when-the-page-uses-another-name).
+[When the page uses another name](07-rules-for-every-step.md#when-the-page-uses-another-name).

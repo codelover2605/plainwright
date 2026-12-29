@@ -1,6 +1,7 @@
 """The links between the README and the docs lead somewhere."""
 
 import re
+import runpy
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def test_every_variable_is_in_the_settings_page() -> None:
     """A setting that is not written down is not found."""
     source = "".join(path.read_text(encoding="utf-8") for path in ROOT.glob("src/**/*.py"))
     used = set(re.findall(r"[\"`]((?:LLM|PLAINWRIGHT)_[A-Z_]+)[\"`]", source))
-    page = (ROOT / "docs" / "settings.md").read_text(encoding="utf-8")
+    page = (ROOT / "docs" / "12-settings.md").read_text(encoding="utf-8")
     assert used
     assert [name for name in sorted(used) if f"`{name}`" not in page] == []
 
@@ -63,13 +64,30 @@ def test_every_error_is_in_the_troubleshooting_page() -> None:
     """An author can look up whatever a step raises."""
     source = (ROOT / "src" / "plainwright" / "errors.py").read_text(encoding="utf-8")
     names = re.findall(r"^class (\w+)\((?!Exception|UserWarning)", source, re.MULTILINE)
-    page = (ROOT / "docs" / "troubleshooting.md").read_text(encoding="utf-8")
+    page = (ROOT / "docs" / "11-troubleshooting.md").read_text(encoding="utf-8")
     assert names
     assert [name for name in names if f"`{name}`" not in page] == []
 
 
-def test_every_guide_is_in_the_menu_of_the_site() -> None:
-    """The site's own check does not notice a page that is missing from the menu."""
-    menu = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    guides = {page.name for page in ROOT.glob("docs/*.md")} - {"architecture.md"}
-    assert [name for name in sorted(guides) if f": {name}\n" not in menu] == []
+def test_the_guides_are_listed_in_order() -> None:
+    """The numbers in the file names and in the reading list agree."""
+    page = without_code(ROOT / "docs" / "README.md")
+    listed = re.findall(r"^(\d+)\. \[.*?\]\((\d\d)(-[^)]+)\)", page, re.MULTILINE)
+    assert [int(number) for number, _, _ in listed] == [int(name) for _, name, _ in listed]
+    guides = sorted(path.name for path in ROOT.glob("docs/[0-9]*.md"))
+    assert [number + rest for _, number, rest in listed] == guides
+
+
+def test_every_sentence_in_the_guides_is_tested() -> None:
+    """The live tests ask a real model to read them, so no guide teaches one that is misread."""
+    tested = runpy.run_path(str(ROOT / "tests" / "live" / "reading" / "guide_sentences.py"))
+    known = {item[0] for group in ("ACT", "CONDITION", "EXTRACT") for item in tested[group]}
+    shown = set()
+    for name in ("02-good-tests", "03-act", "04-expect", "05-wait", "06-extract"):
+        page = (ROOT / "docs" / f"{name}.md").read_text(encoding="utf-8")
+        shown.update(re.findall(r"\bui\.(?:act|expect|wait|extract)\(\s*\"([^\"]+)\"", page))
+        rows = re.findall(r"^\|.*\|$", page, re.MULTILINE)
+        quoted = {text for row in rows for text in re.findall(r"`([^`]+)`", row)}
+        shown.update(text for text in quoted if " " in text)
+    assert shown
+    assert sorted(shown - known) == []

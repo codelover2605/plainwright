@@ -36,9 +36,6 @@ dev = [
     # Every provider, so that the tests cover them all.
     "pydantic-ai-slim[anthropic,xai]>=2.84.0,<3",
 ]
-docs = [
-    "zensical>=0.1.8,<0.2",
-]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/plainwright"]
