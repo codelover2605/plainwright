@@ -8,11 +8,14 @@ from playwright.async_api import Page
 from executor_helpers import Scripted, clicked, reading
 from plainwright.engine.cache import CacheFile, CacheFolder, CacheMode, Caller, SentenceCache
 from plainwright.engine.executors.shared import Executor
+from plainwright.engine.resolve.choose.llm_candidate_picker import LlmCandidatePicker
 from plainwright.errors import (
     ActionError,
     AssertionFailedError,
     CacheWarning,
     ExtractError,
+    HealedWarning,
+    ModelUnavailableError,
     NotFoundError,
 )
 
@@ -66,16 +69,74 @@ async def test_the_name_is_asked_for_once_and_saved(browser_page: Page, test_fil
         assert again.name_prompts == []
 
 
-@pytest.mark.parametrize("mode", ["locked", "strict"])
-async def test_a_build_never_asks(browser_page: Page, test_file: Caller, mode: CacheMode) -> None:
-    """Nobody would see the answer. A control that was renamed fails there."""
+@pytest.fixture
+async def renamed(browser_page: Page, test_file: Caller) -> Page:
+    """The sentence was saved while the page said Postcode. Now the page says Zip code."""
     await browser_page.set_content(FORM.replace("Zip code", "Postcode"))
-    scripted = Scripted(browser_page, POSTCODE, name=ZIP)
-    await with_cache(scripted.act(), "record").run(SENTENCE, caller=test_file)
+    act = with_cache(Scripted(browser_page, POSTCODE).act(), "record")
+    await act.run(SENTENCE, caller=test_file)
     await browser_page.set_content(FORM)
+    return browser_page
+
+
+async def test_a_build_heals_a_renamed_control(renamed: Page, test_file: Caller) -> None:
+    """The step goes on, a person is told, and the cache is as it was."""
+    saved = CACHE.read_text()
+    scripted = Scripted(renamed, POSTCODE, name=ZIP)
+    with pytest.warns(HealedWarning, match='found field "Zip code", and the step went on') as told:
+        await with_cache(scripted.act(seconds=0.2), "locked").run(SENTENCE, caller=test_file)
+    assert (told[0].filename, told[0].lineno) == (test_file.path, 7)
+    assert await renamed.input_value("#zip") == "ME4"
+    assert len(scripted.name_prompts) == 1
+    assert CACHE.read_text() == saved
+
+
+async def test_a_control_can_be_renamed_again(browser_page: Page, test_file: Caller) -> None:
+    """The name that was found before is no longer there either."""
+    await browser_page.set_content(FORM)
+    scripted = Scripted(browser_page, POSTCODE, name=ZIP)
+    act = with_cache(scripted.act(seconds=0.2), "record")
+    with pytest.warns(HealedWarning):
+        await act.run(SENTENCE, caller=test_file)
+    await browser_page.set_content(FORM.replace("Zip code", "Postal code"))
+    act = with_cache(scripted.act(seconds=0.2), "locked")
+    with pytest.warns(HealedWarning, match="Postal code"):
+        await act.run(SENTENCE, caller=test_file)
+    assert await browser_page.input_value("#zip") == "ME4"
+
+
+async def test_strict_never_asks(renamed: Page, test_file: Caller) -> None:
+    """A build that must not use a model fails instead."""
+    scripted = Scripted(renamed, POSTCODE, name=ZIP)
     with pytest.raises(NotFoundError, match="Postcode"):
-        await with_cache(scripted.act(seconds=0.2), mode).run(SENTENCE, caller=test_file)
+        await with_cache(scripted.act(seconds=0.2), "strict").run(SENTENCE, caller=test_file)
     assert scripted.name_prompts == []
+
+
+async def test_a_build_fails_when_nothing_is_the_same_thing(
+    renamed: Page, test_file: Caller
+) -> None:
+    """A control that was taken away is a fault, and not a new name."""
+    scripted = Scripted(renamed, POSTCODE, name=NOTHING)
+    with pytest.raises(NotFoundError, match="Postcode"):
+        await with_cache(scripted.act(seconds=0.2), "locked").run(SENTENCE, caller=test_file)
+    assert await renamed.input_value("#zip") == ""
+
+
+async def test_the_missing_control_is_reported_when_the_model_is_down(
+    renamed: Page, test_file: Caller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The author must not be sent to look at the network when the page has changed."""
+
+    async def down(*_: object) -> None:
+        """No answer."""
+        raise ModelUnavailableError("no network")
+
+    monkeypatch.setattr(LlmCandidatePicker, "pick", down)
+    scripted = Scripted(renamed, POSTCODE, name=ZIP)
+    with pytest.raises(NotFoundError, match="Postcode") as caught:
+        await with_cache(scripted.act(seconds=0.2), "locked").run(SENTENCE, caller=test_file)
+    assert any("no network" in note for note in caught.value.__notes__)
 
 
 async def test_no_name_is_saved_unless_the_step_passes(
@@ -148,18 +209,26 @@ async def test_only_what_could_be_meant_is_offered(browser_page: Page, test_file
         assert unwanted not in scripted.name_prompts[0]
 
 
-async def test_a_check_never_asks(browser_page: Page, test_file: Caller) -> None:
+@pytest.mark.parametrize("mode", ["record", "locked"])
+async def test_a_check_never_asks(browser_page: Page, test_file: Caller, mode: CacheMode) -> None:
     """Something that is missing may be the very fault that the test is there to find."""
-    await browser_page.set_content(FORM)
-    scripted = Scripted(browser_page, reading("enabled", "Postcode"), name=ZIP)
-    check = with_cache(scripted.expect(seconds=0.2), "record", "condition")
-    with pytest.raises(AssertionFailedError):
-        await check.run("Postcode is enabled", caller=test_file)
-    scripted = Scripted(browser_page, reading("read", "Postcode"), name=ZIP)
-    extract = with_cache(scripted.extract(), "record", "extract")
-    with pytest.raises((NotFoundError, ExtractError)):
-        await extract.run("get the Postcode", caller=test_file)
-    assert scripted.name_prompts == []
+    there = FORM.replace("Zip code", "Postcode").replace("id=zip", "id=zip value=ME4")
+    steps = (
+        ("condition", reading("enabled", "Postcode"), "Postcode is enabled"),
+        ("extract", reading("read", "Postcode"), "get the Postcode"),
+    )
+    for kind, step, sentence in steps:
+        for page, using in ((there, "record"), (FORM, mode)):
+            await browser_page.set_content(page)
+            scripted = Scripted(browser_page, step, name=ZIP)
+            executor = scripted.expect(seconds=0.2) if kind == "condition" else scripted.extract()
+            run = with_cache(executor, using, kind).run(sentence, seconds=0.2, caller=test_file)
+            if page == there:
+                await run
+                continue
+            with pytest.raises((AssertionFailedError, NotFoundError, ExtractError)):
+                await run
+            assert scripted.name_prompts == []
 
 
 async def test_index_never_asks(browser_page: Page, test_file: Caller) -> None:

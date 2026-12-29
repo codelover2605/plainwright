@@ -59,7 +59,7 @@ cache files are looked for from there.
 | Mode | A new sentence | Matches that differ | A name not on the page | Model key |
 | --- | --- | --- | --- | --- |
 | `record`, the default | asks, and saves | asks, and saves | asks, and saves | needed |
-| `locked`, the default where `CI` is set | fails | asks, and warns | fails | needed |
+| `locked`, the default where `CI` is set | fails | asks, and warns | asks, and [tells you](step-reference.md#when-the-page-uses-another-name) | needed |
 | `strict` | fails | fails | fails | not needed |
 | `off` | asks | asks | fails | needed |
 

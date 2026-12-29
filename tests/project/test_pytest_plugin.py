@@ -120,3 +120,45 @@ def test_a_project_without_pytest_asyncio_can_still_run_pytest(project: pytest.P
     result = project.runpytest_subprocess("-p", "no:asyncio")
     result.assert_outcomes(passed=1, errors=1)
     result.stdout.fnmatch_lines(["*Install plainwright[[]pytest]*"])
+
+
+def test_healed_steps_are_listed_at_the_end(project: pytest.Pytester) -> None:
+    """The tests pass, so nobody would look for the warning. A shared step is listed once."""
+    project.makepyfile("""
+        import warnings
+        import pytest
+        from plainwright.errors import CacheWarning, HealedWarning
+
+        @pytest.mark.parametrize("number", [1, 2])
+        def test_order(number):
+            warnings.warn_explicit("It found 'Sign in'", HealedWarning, "flows/shop.py", 7)
+
+        def test_other():
+            warnings.warn("something else", CacheWarning)
+    """)
+    result = project.runpytest_subprocess()
+    result.assert_outcomes(passed=3, warnings=3)
+    result.stdout.fnmatch_lines(
+        ["*plainwright healed 1 step(s)*", "flows/shop.py:7", "  It found 'Sign in'"]
+    )
+    result.stdout.fnmatch_lines(["  Used by: *test_order?1?, *test_order?2?"])
+
+
+def test_a_build_can_fail_on_a_healed_step(project: pytest.Pytester) -> None:
+    """With the option that the CI guide gives."""
+    project.makepyfile("""
+        import warnings
+        from plainwright.errors import HealedWarning
+
+        def test_order():
+            warnings.warn("It found 'Sign in'", HealedWarning)
+    """)
+    result = project.runpytest_subprocess("-W", "error::plainwright.errors.HealedWarning")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*It found 'Sign in'*"])
+
+
+def test_nothing_is_listed_when_nothing_was_healed(project: pytest.Pytester) -> None:
+    """The usual run says nothing about it."""
+    project.makepyfile("def test_plain(): pass")
+    project.runpytest_subprocess().stdout.no_fnmatch_line("*plainwright healed*")

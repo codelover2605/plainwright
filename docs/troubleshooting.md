@@ -51,3 +51,7 @@ text. Give it `role="button"`.
 
 **A check passes, and should not.** Look at its meaning in the cache. A misspelt name counts as gone, so
 check that something is displayed before you check that it is gone.
+
+**The run ends with "plainwright healed 1 step(s)".** A control was renamed, and the step went on with its new
+name. The same message is a `HealedWarning`. See
+[When the page uses another name](step-reference.md#when-the-page-uses-another-name).

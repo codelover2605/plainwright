@@ -42,14 +42,18 @@ Without the quotes, that can be read as "Overview" within "Checkout".
 
 ### When the page uses another name
 
-"Postcode" may be "Zip code" on the page. The first time you run an `act` step whose words are nowhere on the
-page, the model is asked whether one of the controls is the same thing. If so, the step goes on, and a warning
-says which control it was. Its name is saved in [the cache](cache.md) as `found as`: **check that it is right**,
-as you would any other change.
+"Postcode" may be "Zip code" on the page, or "Log in" may be renamed to "Sign in" one day. When the words of an
+`act` step are nowhere on the page, the model is asked whether one of the controls is the same thing. If so,
+the step heals: it goes on with that control, and you are told.
 
-- This happens only on your machine. In CI, a name that is not saved fails the step.
-- Checks, waits and `extract` need the page's own words. Something they cannot find may be a fault.
-- So do scopes, a drag, and a step with `index=`.
+- **On your machine**, the new name is saved in [the cache](cache.md) as `found as`. **Check that it is right**, as
+  you would any other change.
+- **In a build**, nothing is saved. The end of the run lists every healed step, under "plainwright healed". To
+  accept a new name, run the test on your machine and commit the cache, or use the name in your sentence.
+- **If nothing is the same thing**, the step fails. A button that was taken away is a fault.
+
+Checks, waits and `extract` never heal. "Order confirmed" that now reads "Order failed" is what a test is there to
+find. Scopes, a drag and a step with `index=` do not heal either.
 
 ### Kinds
 

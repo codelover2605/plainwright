@@ -1,7 +1,14 @@
 # Running in CI
 
 Run a new test on your machine first, and commit the `plainwright-cache` folder. The build then uses the saved
-meanings, and needs no model key.
+meanings. Choose whether it may also ask the model when the page has changed:
+
+| `PLAINWRIGHT_CACHE` | When a control was renamed | Model key |
+| --- | --- | --- |
+| `locked`, the default in a build | [The step heals](step-reference.md#when-the-page-uses-another-name), and the end of the run lists it | needed |
+| `strict` | The step fails | not needed |
+
+Neither asks about a new sentence, and neither saves anything.
 
 ## GitHub Actions
 
@@ -21,7 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      PLAINWRIGHT_CACHE: strict
+      LLM_PROVIDER: openai
+      LLM_MODEL: gpt-6-luna
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SHOP_PASSWORD: ${{ secrets.SHOP_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +40,11 @@ jobs:
       - run: uv run pytest
 ```
 
-`strict` means that the model is never asked.
+For a build with no model, put `PLAINWRIGHT_CACHE: strict` in place of the three model lines. Do that for a
+public repository, where pull requests from forks are not given the key.
+
+To make a build fail when a step was healed, so that nobody misses it, run
+`uv run pytest -W error::plainwright.errors.HealedWarning`.
 
 ## Keep files from a failed run
 
@@ -57,5 +70,4 @@ step at the end:
 | "these matches are not in the cache" | The page shows other data in the build. Make the sentence more exact, or set `PLAINWRIGHT_CACHE` to `locked` |
 | A timeout | The site is slower there. Pass `seconds=` |
 
-`locked` may ask the model when a page has changed, so it needs the model settings and key in the build. See
-[the cache modes](cache.md#modes).
+See also [the cache modes](cache.md#modes).

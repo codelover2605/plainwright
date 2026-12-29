@@ -9,7 +9,7 @@ from plainwright.engine.resolve.choose import PickMemory, SavedChoices
 from plainwright.engine.resolve.find import FoundCandidates
 from plainwright.engine.resolve.outcome import Outcome
 from plainwright.engine.resolve.page_view import PageView
-from plainwright.errors import AmbiguousError, NotFoundError
+from plainwright.errors import AmbiguousError, ModelUnavailableError, NotFoundError
 
 
 class ElementSearch:
@@ -95,7 +95,15 @@ class ElementSearch:
                 self._memory.saved.keep_name(self._new_name)
             return Outcome(True, instruction, number, selection)
         if self._is_asking:
-            await self._ask_for_name(view)
+            try:
+                await self._ask_for_name(view)
+            except ModelUnavailableError as problem:
+                # What the author must know first is that the element is not there.
+                if first_error is None:
+                    raise
+                first_error.add_note(
+                    f"The model could not be asked whether it was renamed: {problem}"
+                )
         return Outcome(False, self._parsed.best, error=first_error)
 
     def allow_fallbacks(self) -> bool:
