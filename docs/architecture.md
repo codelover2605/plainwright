@@ -280,7 +280,7 @@ several matched, and what the page calls an element when it does not use the aut
 | `llm.py` | `LlmSettings` (which model) and `LlmRunner` (the one way every model call is made) |
 | `usage.py` | `UsageLedger`: tokens per model, stage and prompt version |
 | `config.py` | Reads `.env` and `config/*.json` for every settings class |
-| `testing/` | The `ui` fixture for pytest, `HealedReport`, which lists healed steps, and `AwaitChecker`, which finds a step that never ran because `await` is missing |
+| `testing/` | The `ui` fixture for pytest, the hook that lets plain `pytest` run a test that uses it, `HealedReport`, which lists healed steps, and `AwaitChecker`, which finds a step that never ran because `await` is missing |
 | `playwright/` | `PlaywrightManager`: starts the browser, context and page |
 
 ## Configuration

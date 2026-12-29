@@ -126,6 +126,13 @@ async def test_products_are_shown(ui):
     await ui.expect("Products is displayed")
 ```
 
+If pytest says `No module named 'flows'`, add this to `pyproject.toml`, so that tests can import your own files:
+
+```toml
+[tool.pytest.ini_options]
+pythonpath = ["."]
+```
+
 The `*` makes a test write the name of each value, so a reader sees what is sent. A plain function that takes
 `ui` works too.
 

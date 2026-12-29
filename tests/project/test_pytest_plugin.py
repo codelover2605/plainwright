@@ -25,7 +25,6 @@ def project(
     """An empty project whose sentences are saved, with no model and no key."""
     monkeypatch.setenv("PLAINWRIGHT_CACHE", "strict")
     monkeypatch.setenv("HOME", HOME)
-    pytester.makeini("[pytest]\nasyncio_mode = auto\n")
     pytester.mkdir("plainwright-cache")
     # makepyfile names its file after the test.
     (pytester.path / "plainwright-cache" / f"{request.node.name}.yaml").write_text(READINGS)
@@ -162,3 +161,50 @@ def test_nothing_is_listed_when_nothing_was_healed(project: pytest.Pytester) -> 
     """The usual run says nothing about it."""
     project.makepyfile("def test_plain(): pass")
     project.runpytest_subprocess().stdout.no_fnmatch_line("*plainwright healed*")
+
+
+@pytest.mark.parametrize("settings", ["", "[pytest]\nasyncio_mode = auto\n"], ids=["none", "auto"])
+def test_no_settings_are_needed(project: pytest.Pytester, settings: str) -> None:
+    """Every way to write a test that uses ``ui``, with and without the setting of pytest-asyncio."""
+    if settings:
+        project.makeini(settings)
+    project.makepyfile("""
+        import pytest
+
+        @pytest.fixture
+        def shop(ui):
+            return ui
+
+        async def test_plain(ui):
+            assert ui.page.url == "about:blank"
+
+        @pytest.mark.parametrize("number", [1, 2])
+        async def test_through_another_fixture(shop, number):
+            assert shop.page.url == "about:blank"
+
+        class TestShop:
+            async def test_method(self, ui):
+                assert ui.page.url == "about:blank"
+
+        def test_that_is_not_async(ui):
+            assert ui.page is not None
+    """)
+    result = project.runpytest_subprocess("--strict-markers")
+    result.assert_outcomes(passed=5)
+    assert "asyncio_default_fixture_loop_scope" not in result.stderr.str()
+
+
+def test_other_async_tests_are_left_alone(project: pytest.Pytester) -> None:
+    """A project may run those with another plugin."""
+    project.makepyfile("async def test_other(): pass")
+    result = project.runpytest_subprocess()
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*async def functions are not natively supported*"])
+
+
+def test_it_says_what_to_install(project: pytest.Pytester) -> None:
+    """Without pytest-asyncio, and with no complaint about its marker."""
+    project.makepyfile("async def test_plain(ui): pass")
+    result = project.runpytest_subprocess("-p", "no:asyncio", "--strict-markers")
+    assert "asyncio' not found in `markers`" not in result.stdout.str()
+    assert result.ret == pytest.ExitCode.TESTS_FAILED

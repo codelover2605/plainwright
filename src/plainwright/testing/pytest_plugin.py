@@ -6,7 +6,9 @@ source code has no module-level functions and no ``yield``.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
+import inspect
+import warnings
+from collections.abc import AsyncIterator, Callable, Generator
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -30,11 +32,41 @@ if TYPE_CHECKING:
     from plainwright import Plainwright
 
 
+@pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
-    """List healed steps at the end of the run."""
+    """List healed steps at the end of the run, and leave out a notice about a setting.
+
+    pytest-asyncio asks every project to say how long an async fixture's event loop lives. For ``ui``
+    both answers mean the same, so nobody should have to set it before a first test.
+    """
+    warnings.filterwarnings(
+        "ignore", message='The configuration option "asyncio_default_fixture_loop_scope" is unset'
+    )
     from plainwright.testing.healed_report import HealedReport
 
     config.pluginmanager.register(HealedReport(), "plainwright-healed-report")
+
+
+@pytest.hookimpl(wrapper=True, trylast=True)
+def pytest_pycollect_makeitem(collector: pytest.Collector) -> Generator[None, Any, Any]:
+    """Let plain ``pytest`` run an async test that uses ``ui``, with nothing to configure.
+
+    pytest-asyncio runs only the tests that have its marker, unless a project sets
+    ``asyncio_mode = auto``. ``trylast`` puts the marker on before pytest-asyncio looks for it.
+    Tests that do not use ``ui`` are left as they are.
+    """
+    made = yield
+    if not collector.config.pluginmanager.hasplugin("asyncio"):
+        return made
+    for item in made if isinstance(made, list) else [made]:
+        if (
+            isinstance(item, pytest.Function)
+            and "ui" in item.fixturenames
+            and inspect.iscoroutinefunction(item.obj)
+            and not any(item.get_closest_marker(name) for name in ("asyncio", "anyio"))
+        ):
+            item.add_marker("asyncio")
+    return made
 
 
 @pytest.fixture

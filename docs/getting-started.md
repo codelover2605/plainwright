@@ -25,21 +25,7 @@ uv add "plainwright[pytest] @ git+https://github.com/codelover2605/plainwright.g
 uv run playwright install chromium
 ```
 
-## 2. Set up pytest
-
-Add this to the end of `pyproject.toml`. If it has a `[tool.pytest.ini_options]` part already, add the three
-lines to that:
-
-```toml
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-pythonpath = ["."]
-```
-
-The first two let pytest run `async` tests. The last lets tests import your own files.
-
-## 3. Add your model key
+## 2. Add your model key
 
 Create a file called `.env` in the same folder. For Google:
 
@@ -73,7 +59,7 @@ plainwright-cache/**/*.tmp
 screenshot or the page itself. Secrets stay out when you put them in `values=`, as the test below does. See
 [What the model sees](step-reference.md#what-the-model-sees).
 
-## 4. Write a test
+## 3. Write a test
 
 Save this as `tests/test_shop.py`. The site is a public demo, and shows this login on its own page.
 
@@ -89,7 +75,7 @@ async def test_a_customer_can_log_in(ui):
 There is nothing to import: pytest finds `ui` by itself. **Write `await` before every step**, or it does not
 run.
 
-## 5. Run it
+## 4. Run it
 
 ```powershell
 uv run pytest
@@ -107,7 +93,7 @@ The first run is the slow one, because the model reads each sentence. Later runs
 **If it failed**, see [Troubleshooting](troubleshooting.md). To watch the browser, add
 `PLAINWRIGHT_HEADLESS=false` to `.env`.
 
-## 6. Commit the cache
+## 5. Commit the cache
 
 The run made a folder called `plainwright-cache`. It holds what each sentence was taken to mean:
 
