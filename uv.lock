@@ -1325,7 +1325,6 @@ wheels = [
 
 [[package]]
 name = "plainwright"
-version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "playwright" },
@@ -1369,7 +1368,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "rapidfuzz", specifier = ">=3.14.7" },
 ]
-provides-extras = ["pytest", "anthropic", "xai"]
+provides-extras = ["anthropic", "pytest", "xai"]
 
 [package.metadata.requires-dev]
 dev = [

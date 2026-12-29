@@ -83,3 +83,11 @@ uv run pytest
 A broken link in the documentation fails a test, and so does a sentence in a guide that the live tests do not read.
 
 Live tests need a model key and cost a little: set `PLAINWRIGHT_LIVE=1` and run `tests/live`.
+
+## Release a version
+
+1. Change `__version__` in `src/plainwright/__init__.py`, and merge that to `main`.
+2. On GitHub, publish a release from `main` with the tag `v` and the version, such as `v0.1.0`.
+
+`.github/workflows/release.yml` then builds the package and publishes it to PyPI. A published version can be hidden
+there, but never replaced: to fix it, release the next one.

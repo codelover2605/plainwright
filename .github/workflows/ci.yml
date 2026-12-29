@@ -21,3 +21,20 @@ jobs:
       - run: uv run playwright install --with-deps chromium
       # Scripted models only: no API key is needed and nothing is billed.
       - run: uv run pytest
+
+  # The other versions of Python that the package says it works with.
+  newer-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest

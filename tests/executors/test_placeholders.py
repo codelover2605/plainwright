@@ -48,10 +48,10 @@ async def test_a_failed_step_does_not_print_the_value(browser_page: Page) -> Non
     """Playwright's own error quotes what it tried to type, and would show in the traceback."""
     await browser_page.set_content("<label>Password <input type=password disabled></label>")
     step = Scripted(browser_page, reading("type", "Password", value="{password}"))
+    # A traceback also quotes the source of this call, so the value is not written in it.
+    values = {"password": "made-up-9"}
     with pytest.raises(ActionError) as caught:
-        await step.act(action_timeout_ms=200).run(
-            "type {password} into Password", values={"password": "made-up-9"}
-        )
+        await step.act(action_timeout_ms=200).run("type {password} into Password", values=values)
     assert "made-up-9" not in "".join(traceback.format_exception(caught.value))
 
 
