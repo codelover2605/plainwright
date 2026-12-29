@@ -16,14 +16,17 @@
 - act: click the Login button
   means: click button "Login"
 
+- act: click the Remove button
+  means: click button "Remove"
+
 - act: open https://www.saucedemo.com
   means: navigate "https://www.saucedemo.com"
 
-- act: type {first} into the First Name field
-  means: type "{first}" in field "First Name"
+- act: type {first_name} into the First Name field
+  means: type "{first_name}" in field "First Name"
 
-- act: type {last} into the Last Name field
-  means: type "{last}" in field "Last Name"
+- act: type {last_name} into the Last Name field
+  means: type "{last_name}" in field "Last Name"
 
 - act: type {password} into the Password field
   means: type "{password}" in field "Password"
