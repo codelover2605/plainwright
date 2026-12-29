@@ -4,10 +4,13 @@ Tests of a [demo shop](https://www.saucedemo.com), written as they would be in a
 
 | File | What it shows |
 | --- | --- |
-| `flows/shop.py` | Steps that many tests share, as functions |
-| `test_order_summary.py` | One whole journey, from login to the order summary |
-| `test_cart.py` | Short tests of one page |
-| `test_cart_badge.py` | Checking a number that changes |
+| `test_checkout.py` | One whole journey, from login to the order summary. Start here |
+| `test_cart_contents.py` | Short tests of one page |
+| `test_cart_count.py` | Checking a number that changes |
+| `flows/shop_flow.py` | Steps that many tests share, as a `Flow` class |
+
+The shop prints its demo login on its own page, so the tests can too. Take a real login from the environment,
+and never write it in a test.
 
 Set up the project as the [README](../README.md#development) says. Then run them from the
 repository's own folder:

@@ -10,9 +10,6 @@
 - act: click the Continue Shopping button
   means: click button "Continue Shopping"
 
-- act: click the Remove button
-  means: click button "Remove"
-
 - condition: Products is displayed
   means: visible "Products"
 

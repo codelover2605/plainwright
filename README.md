@@ -16,6 +16,8 @@ use that. A step that is not sure which element you mean fails, and says why.
 
 **[Get started](docs/getting-started.md)**: install it and run this test.
 
+**[See the examples](examples/README.md)**: whole tests of a demo shop, to copy from.
+
 ## Documentation
 
 - [Getting started](docs/getting-started.md): add it to your project
@@ -27,11 +29,11 @@ use that. A step that is not sure which element you mean fails, and says why.
 - [Troubleshooting](docs/troubleshooting.md): what an error means
 - [Settings](docs/settings.md): every variable
 
-These pages start at [docs/index.md](docs/index.md). For whole tests, see the [examples](examples/README.md).
+These pages start at [docs/index.md](docs/index.md).
 
 ## Development
 
-To change plainwright itself, read [CONTRIBUTING.md](CONTRIBUTING.md) and [how it works](docs/architecture.md).
+`tests/` checks plainwright itself. To change plainwright, read [CONTRIBUTING.md](CONTRIBUTING.md) and [how it works](docs/architecture.md).
 
 ```powershell
 uv sync
