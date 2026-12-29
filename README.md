@@ -54,7 +54,7 @@ You need Python 3.11 or later.
 **1. Install it**
 
 ```bash
-pip install "plainwright[pytest] @ git+https://github.com/codelover2605/plainwright.git"
+pip install "plainwright[pytest]"
 python -m playwright install chromium
 ```
 

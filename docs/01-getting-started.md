@@ -18,7 +18,7 @@ uv init --bare
 Then, for any project:
 
 ```powershell
-uv add "plainwright[pytest] @ git+https://github.com/codelover2605/plainwright.git"
+uv add "plainwright[pytest]"
 ```
 
 ```powershell

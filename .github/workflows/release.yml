@@ -1,0 +1,46 @@
+name: release
+
+# Publishes to PyPI when a release is published on GitHub. PyPI trusts this file and the "pypi"
+# environment, so there is no token to keep.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build
+      - name: The tag and the version are the same
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test -f "dist/plainwright-${TAG#v}-py3-none-any.whl"
+      - name: The package installs and loads
+        run: uv run --isolated --no-project --with "$(ls dist/*.whl)[pytest]" python -c "import plainwright"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/plainwright
+    permissions:
+      id-token: write
+    steps:
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: uv publish --trusted-publishing always

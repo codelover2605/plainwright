@@ -1,15 +1,28 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "plainwright"
-version = "0.1.0"
-description = "Natural-language web automation on top of Playwright."
-readme = "README.md"
+description = "Write web tests as plain sentences, and run them with pytest and Playwright."
+dynamic = ["version", "readme"]
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+authors = [{ name = "Sudarshan Srinath" }]
+keywords = ["testing", "pytest", "playwright", "browser", "end-to-end", "natural language", "ai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
 dependencies = [
     "playwright>=1.65,<1.66",
     "pydantic>=2.8",
@@ -25,6 +38,12 @@ pytest = ["pytest>=8", "pytest-asyncio>=0.24"]
 anthropic = ["pydantic-ai-slim[anthropic]>=2.84.0,<3"]
 xai = ["pydantic-ai-slim[xai]>=2.84.0,<3"]
 
+[project.urls]
+Homepage = "https://github.com/codelover2605/plainwright"
+Documentation = "https://github.com/codelover2605/plainwright/tree/main/docs"
+Issues = "https://github.com/codelover2605/plainwright/issues"
+Releases = "https://github.com/codelover2605/plainwright/releases"
+
 [project.entry-points.pytest11]
 plainwright = "plainwright.testing.pytest_plugin"
 
@@ -37,8 +56,28 @@ dev = [
     "pydantic-ai-slim[anthropic,xai]>=2.84.0,<3",
 ]
 
+[tool.hatch.version]
+path = "src/plainwright/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/plainwright"]
+
+[tool.hatch.build.targets.sdist]
+# Only what is named here, so that no local file is ever published.
+only-include = ["src/plainwright", "README.md", "LICENSE", "pyproject.toml"]
+
+# PyPI shows the README on its own, so its links are made to point at this version on GitHub.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(\]\(|src=")(docs/images/)'
+replacement = '\1https://raw.githubusercontent.com/codelover2605/plainwright/v$HFPR_VERSION/\2'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)'
+replacement = '](https://github.com/codelover2605/plainwright/blob/v$HFPR_VERSION/'
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
