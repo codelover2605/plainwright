@@ -1,6 +1,70 @@
-# plainwright
+<h1 align="center">Plainwright</h1>
 
-Write web tests as plain sentences, on top of Playwright. No selectors. Early development.
+<p align="center"><strong>Write the test the way you'd explain it.</strong></p>
+
+Imagine showing a new colleague how to check your shop:
+
+> *Open the shop. Log in. Add the backpack to the cart. The cart should show one item.*
+
+They'd understand. So does Plainwright.
+
+## What is Plainwright?
+
+Plainwright turns sentences like those into real browser tests. You say what to do and what should be true. It
+opens the browser, follows along, and tells you whether your app did what you said.
+
+**It learns a sentence once.** The first time, AI works out what you mean. After that, Plainwright remembers, so
+your tests run fast and do the same thing every time.
+
+**It stops rather than guesses.** If it can't tell which button you meant, the test fails and says why.
+
+**It's just Python.** Your tests live in your project and run with pytest.
+
+## Why Plainwright?
+
+**Everyone can read the tests.** A tester, a developer and a product owner can look at the same test and agree on
+what it checks. When someone asks "do we test that?", you can show them.
+
+**Redesigns hurt less.** Plainwright looks for what people see: the *Login* button, the *Email* field. Move it,
+restyle it or rebuild the page around it, and your test still finds it. If a button or field is renamed,
+Plainwright looks for the new name, carries on and [tells you](docs/07-rules-for-every-step.md#when-the-page-uses-another-name).
+
+**Run them as often as you like.** AI is needed when you write a new sentence, not each time you run it. A low-cost
+model is all you need: in [our benchmark](tests/live/reading/benchmark.py), one read all 54 sentences correctly, ten
+times out of ten. Learning a thousand new ones costs about 30 cents. Running them again is normally free.
+
+**Failures explain themselves.** When a test fails, you see what it looked for and what it found:
+
+```text
+AssertionFailedError: Assertion failed:
+  'Your Cart is displayed'.
+Found: nothing matches the target
+  'Your Cart' on screen
+Understood as: visible "Your Cart"
+```
+
+## Write your first test
+
+You need Python 3.11 or later.
+
+**1. Install it**
+
+```bash
+pip install "plainwright[pytest] @ git+https://github.com/codelover2605/plainwright.git"
+python -m playwright install chromium
+```
+
+**2. Add your AI key**, in a file called `.env`. Keep that file out of Git:
+
+```ini
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-6-luna
+OPENAI_API_KEY=your-key
+```
+
+Google, Anthropic, Meta and Grok [work too](docs/12-settings.md).
+
+**3. Write what should happen**, in `test_shop.py`:
 
 ```python
 async def test_a_customer_can_log_in(ui):
@@ -11,38 +75,47 @@ async def test_a_customer_can_log_in(ui):
     await ui.expect("Products is displayed")
 ```
 
-A model reads each sentence once. What it meant is saved in a file that you review and commit, and later runs
-use that. A step that is not sure which element you mean fails, and says why.
+**4. Run it**
 
-**[Get started](docs/getting-started.md)**: install it and run this test.
+```bash
+pytest
+```
 
-**[See the examples](examples/README.md)**: whole tests of a demo shop, to copy from.
+You've just tested a real website. The first run is slower, while Plainwright learns your sentences. In our
+run of this test, the next one took about 80% less time. Yours will vary with the site and the model.
+
+What it learned is in a folder called `plainwright-cache`. [Check it](docs/08-cache.md) and commit it with your test.
+
+The [examples](examples/README.md) are whole tests of the same shop, to copy from.
+
+## Four kinds of step
+
+| To | Write | Everything you can say |
+| --- | --- | --- |
+| Do something | `await ui.act("click the Save button")` | [act](docs/03-act.md) |
+| Check something | `await ui.expect("Status is Paid")` | [expect](docs/04-expect.md) |
+| Wait for something slow | `await ui.wait("Report is displayed", seconds=60)` | [wait](docs/05-wait.md) |
+| Read a value | `total = await ui.extract("get the Total")` | [extract](docs/06-extract.md) |
+
+[How to write good tests](docs/02-good-tests.md) has five habits that make them last.
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): add it to your project
-- [Common steps](docs/common-steps.md): steps to copy
-- [Step reference](docs/step-reference.md): everything a sentence can do
-- [The cache](docs/cache.md): what is saved, and how to review it
-- [Running tests](docs/running-tests.md): options, waiting, and failed steps
-- [Running in CI](docs/ci.md)
-- [Troubleshooting](docs/troubleshooting.md): what an error means
-- [Settings](docs/settings.md): every variable
+- [Getting started](docs/01-getting-started.md): add it to your project
+- [How to write good tests](docs/02-good-tests.md): five habits, and steps that tests share
+- [Rules for every step](docs/07-rules-for-every-step.md): which element is meant, values and secrets
+- [The cache](docs/08-cache.md): what is saved, and how to review it
+- [Running tests](docs/09-running-tests.md): options, waiting, and failed steps
+- [Running in CI](docs/10-ci.md)
+- [Troubleshooting](docs/11-troubleshooting.md): what an error means
+- [Settings](docs/12-settings.md): every variable
 
-These pages start at [docs/index.md](docs/index.md).
+[All guides, in reading order](docs/README.md).
 
-## Development
+## Contributing
 
-`tests/` checks plainwright itself. To change plainwright, read [CONTRIBUTING.md](CONTRIBUTING.md) and [how it works](docs/architecture.md).
-
-```powershell
-uv sync
-uv run playwright install chromium
-uv run pytest
-```
-
-These tests need no model key. The examples do when you change a sentence: copy `.env.example` to `.env` and
-fill it in.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to change Plainwright itself, and
+[how it works](docs/architecture.md) follows one step through the code.
 
 ## Licence
 

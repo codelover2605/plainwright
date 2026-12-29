@@ -1,31 +1,15 @@
-# Step reference
+# Rules for every step
 
-Everything a sentence can do, and the rules. For steps to copy, start with [Common steps](common-steps.md).
+What [`act`](03-act.md), [`expect`](04-expect.md), [`wait`](05-wait.md) and [`extract`](06-extract.md) share: how to say which
+element you mean, how to pass values, and what the model sees.
 
-Write freely: "navigate to Settings" and "click Settings" mean the same. This page lists the things a
-step can do, not the words it must use. A sentence that asks for anything else fails and says why.
+Each of them takes a sentence, and three options:
 
-## Actions
-
-- **On an element:** click, double click, right click, hover, type, add to a field, clear, select, check,
-  uncheck, press a key in it, upload a file, scroll to it, drag it onto another.
-- **On the page:** press a key, scroll, open a web address, reload, go back, go forward.
-
-Some of them have rules of their own:
-
-- **Typing is checked.** A step fails when the field did not keep what was typed. Digits may be
-  regrouped and case may change. A date box takes `2027-01-31`, whatever format it shows.
-- **Dropdowns:** the option's whole name is needed. A dropdown that the page builds itself works
-  when its options have a role such as `option`.
-- **Files:** a path is looked for from the folder the tests run in.
-
-## Conditions
-
-`expect` and `wait` take the same ones: displayed, gone, enabled, disabled, ticked, unticked, "is X",
-"is not X", "contains X", "does not contain X", empty, not empty.
-
-A misspelt name counts as gone. Where you can, check that something is displayed before you check
-that it is gone.
+| Option | What it does |
+| --- | --- |
+| `index=` | [Picks one of several matches](#position): `2` is the second on the page, `-1` is the last |
+| `values=` | [Fills in placeholders](#values-and-secrets) such as `{password}` |
+| `seconds=` | How long this step keeps looking. Without it, 30 for `wait` and 5 for the others |
 
 ## Saying which element
 
@@ -46,7 +30,7 @@ Without the quotes, that can be read as "Overview" within "Checkout".
 `act` step are nowhere on the page, the model is asked whether one of the controls is the same thing. If so,
 the step heals: it goes on with that control, and you are told.
 
-- **On your machine**, the new name is saved in [the cache](cache.md) as `found as`. **Check that it is right**, as
+- **On your machine**, the new name is saved in [the cache](08-cache.md) as `found as`. **Check that it is right**, as
   you would any other change.
 - **In a build**, nothing is saved. The end of the run lists every healed step, under "plainwright healed". To
   accept a new name, run the test on your machine and commit the cache, or use the name in your sentence.
@@ -122,12 +106,12 @@ It never sees a screenshot or the whole page. Text to type or compare is sent as
 in an element's **name**, such as `click Delete {customer}`, is filled in when the model has to choose. So keep
 secrets out of names, and use made-up data if names on the page could be personal.
 
-Once a sentence is in [the cache](cache.md), it is sent again only if several elements match and they are not the
+Once a sentence is in [the cache](08-cache.md), it is sent again only if several elements match and they are not the
 same as before.
 
 ## Not supported
 
 - Two things in one step. Write two steps.
-- Browser alerts. Use Playwright: `ui.page.on("dialog", ...)`.
+- Browser alerts. [Use Playwright](02-good-tests.md#use-playwright-itself): `ui.page.on("dialog", ...)`.
 - Other browser tabs. Use a second `Plainwright(new_page)`.
 - Neighbour words such as "next to". Use a scope or `index=`.
