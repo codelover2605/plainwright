@@ -2,6 +2,10 @@
 
 <p align="center"><strong>Write the test the way you'd explain it.</strong></p>
 
+<p align="center">
+  <img src="docs/images/first-test.gif" width="860" alt="A test of six sentences runs in a browser. It opens a shop, logs in, adds a backpack to the cart and checks that the cart holds one item. Each line is ticked as it passes.">
+</p>
+
 Imagine showing a new colleague how to check your shop:
 
 > *Open the shop. Log in. Add the backpack to the cart. The cart should show one item.*
