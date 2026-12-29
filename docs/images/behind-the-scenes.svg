@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 122" width="840" height="122" role="img" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+  <title>You write a sentence. Plainwright understands it and remembers it, finds the button by the name people see, and clicks it in a real browser. AI reads the sentence the first time, and helps to find the button if Plainwright isn't sure.</title>
+  <rect x="6" y="6" width="192" height="110" rx="8" fill="#ffffff" stroke="#7d8590"/>
+  <text x="102" y="50" font-size="17" font-weight="600" fill="#1f2328">You write</text>
+  <text x="102" y="72" font-size="13.5" fill="#1f2328">click the Login button</text>
+  <path d="M202 61h8m-5-5 5 5-5 5" fill="none" stroke="#7d8590" stroke-width="2"/>
+  <rect x="218" y="6" width="192" height="110" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="314" y="36" font-size="17" font-weight="600" fill="#04342c">Understand it</text>
+  <text x="314" y="58" font-size="13.5" fill="#04342c">then remember it</text>
+  <rect x="226" y="76" width="176" height="30" rx="6" fill="#d9d6fb"/>
+  <text x="314" y="95.5" font-size="13" fill="#26215c">AI reads it the first time</text>
+  <path d="M414 61h8m-5-5 5 5-5 5" fill="none" stroke="#7d8590" stroke-width="2"/>
+  <rect x="430" y="6" width="192" height="110" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="526" y="36" font-size="17" font-weight="600" fill="#04342c">Find the button</text>
+  <text x="526" y="58" font-size="13.5" fill="#04342c">by the name people see</text>
+  <rect x="438" y="76" width="176" height="30" rx="6" fill="#d9d6fb"/>
+  <text x="526" y="95.5" font-size="13" fill="#26215c">AI helps if it isn't sure</text>
+  <path d="M626 61h8m-5-5 5 5-5 5" fill="none" stroke="#7d8590" stroke-width="2"/>
+  <rect x="642" y="6" width="192" height="110" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="738" y="50" font-size="17" font-weight="600" fill="#04342c">Click it</text>
+  <text x="738" y="72" font-size="13.5" fill="#04342c">in a real browser</text>
+</svg>

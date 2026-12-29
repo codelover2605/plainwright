@@ -47,8 +47,9 @@ LOGIN, LOGIN_FORM = field_in("Login", "Ada"), field_in("Login form", "Bob")
         (LOGIN, "Login form", "Ada"),
         (LOGIN_FORM, "Login", "Bob"),
         (LOGIN_FORM, "Login form", "Bob"),
-        # With both on the page, the name as it was read comes first.
-        (LOGIN_FORM + LOGIN, "Login", "Ada"),
+        # With both on the page, the author's whole wording comes first, however it was read.
+        (LOGIN_FORM + LOGIN, "Login", "Bob"),
+        (LOGIN + LOGIN_FORM, "Login", "Bob"),
         (LOGIN + LOGIN_FORM, "Login form", "Bob"),
     ],
 )

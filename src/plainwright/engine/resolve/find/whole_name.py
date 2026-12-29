@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from plainwright.engine.parser import Element, Instruction
+from plainwright.engine.parser import Element, Instruction, Kind
 from plainwright.engine.resolve.find.text_matcher import TextMatcher
 from plainwright.engine.resolve.snapshot import SnapshotTree
 
@@ -17,6 +17,9 @@ class WholeName:
     nothing on the page is called "basket" and something is called "Your basket", that is what
     was meant. The longer name is always the author's own neighbouring words, so the question
     becomes stricter and never looser.
+
+    The word may also have been read as a kind of thing: "Order summary" as a summary called "Order".
+    A page can have a region called "Order" as well, so for a scope the whole name comes first.
     """
 
     # One word of the sentence, with whatever punctuation touches it.
@@ -40,7 +43,10 @@ class WholeName:
         return replace(
             instruction,
             target=self._whole(instruction.target, instruction),
-            scopes=tuple(self._whole(scope, instruction) for scope in instruction.scopes),
+            scopes=tuple(
+                self._with_kind_word(scope, instruction) or self._whole(scope, instruction)
+                for scope in instruction.scopes
+            ),
         )
 
     def _whole(self, element: Element, instruction: Instruction) -> Element:
@@ -50,7 +56,23 @@ class WholeName:
         for name in self._longer_names(element.text, instruction):
             if self._is_on_page(name):
                 return replace(element, text=name)
-        return element
+        return self._with_kind_word(element, instruction) or element
+
+    def _with_kind_word(self, element: Element, instruction: Instruction) -> Element | None:
+        """The element with its kind word at the end of its name, when the page says it so.
+
+        Only for a word that the page cannot be checked for, such as "summary". "Button" and the
+        like say what the element must be. The word stays the kind as well, so that a scope can
+        still be found without it when the longer name labels no region.
+        """
+        if element.partial or not element.control or Kind.named(element.control):
+            return None
+        name = f"{element.text} {element.control}"
+        written = " ".join(self._bare(word) for word in instruction.source.split())
+        wanted = " ".join(self._bare(word) for word in name.split())
+        if f" {wanted} " not in f" {written} " or not self._is_on_page(name):
+            return None
+        return replace(element, text=name)
 
     def _is_on_page(self, name: str) -> bool:
         """True when something on the page is called this."""

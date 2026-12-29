@@ -88,6 +88,29 @@ What it learned is in a folder called `plainwright-cache`. [Check it](docs/08-ca
 
 The [examples](examples/README.md) are whole tests of the same shop, to copy from.
 
+## What happens behind the scenes?
+
+Say your test runs `click the Login button`.
+
+![You write a sentence. Plainwright understands it and remembers it, finds the button by the name people see, and clicks it in a real browser. AI reads the sentence the first time, and helps to find the button if Plainwright isn't sure.](docs/images/behind-the-scenes.svg)
+
+**1. Understand it.** The first time, AI reads the sentence. What it understood is saved in a file you can check:
+
+```yaml
+- act: click the Login button
+  means: click button "Login"
+```
+
+**2. Find the button.** Plainwright looks at the page as it is right now, for a button called Login, much as you would.
+It saves no selectors or IDs, so there's nothing to update when the page is rebuilt.
+
+**3. Click it**, in a real browser, using [Playwright](https://playwright.dev/python/).
+
+**When does AI help?** When a sentence is new, when several things have the same name, or when a button or field seems
+to have been renamed. If it still can't tell which one you mean, the test stops and says why.
+
+**AI never decides whether your test passed.** Code compares the page with what you said should be true.
+
 ## Four kinds of step
 
 | To | Write | Everything you can say |

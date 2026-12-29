@@ -248,6 +248,8 @@ several matched, and what the page calls an element when it does not use the aut
   name, a word the model left out right beside it is put back if the page then has the name: "basket"
   becomes "Your basket" (`WholeName`). Only the author's own neighbouring words are used, so a check gets
   stricter and never looser. If the page has the short name and not the long one, the slip is not seen.
+  The same goes for a last word read as a kind of thing: "Order summary" is not a summary called "Order". For a
+  scope the whole name comes first, because the page may have a region called "Order" too.
 - **What labels a region:** a heading (its own section only, never the page's banner or footer), legend, caption, the name of a
   container, a plain or bold title heading one of several like cards, a cell of a table row, or a kind alone
   ("the dialog") when there is exactly one.
